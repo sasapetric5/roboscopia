@@ -142,6 +142,9 @@ test("CC BY-SA derivative is restricted when attribution and ShareAlike are appl
 test("CC BY-NC blocks commercial use", () => {
   assert.equal(decide({ operation: "COMMERCIAL_USE", document: { rightsEvidence: { licenseId: "CC-BY-NC-4.0" } }, context: { commercialUse: true } }).reasonCodes[0], "NONCOMMERCIAL_LICENSE_CONFLICT");
 });
+test("CC BY-NC blocks COMMERCIAL_USE even when context is omitted", () => {
+  assert.equal(decide({ operation: "COMMERCIAL_USE", document: { rightsEvidence: { licenseId: "CC-BY-NC-4.0" } } }).reasonCodes[0], "NONCOMMERCIAL_LICENSE_CONFLICT");
+});
 test("CC BY-ND blocks derivatives", () => {
   assert.equal(decide({ operation: "DERIVATIVE", document: { rightsEvidence: { licenseId: "CC-BY-ND-4.0" } }, context: { attributionProvided: true } }).reasonCodes[0], "NO_DERIVATIVES_LICENSE_CONFLICT");
 });

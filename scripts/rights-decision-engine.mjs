@@ -163,7 +163,7 @@ export function evaluateRightsDecision({
     }
     conditions.push("ATTRIBUTION_REQUIRED");
   }
-  if (isNc && context.commercialUse === true) {
+  if (isNc && (operation === "COMMERCIAL_USE" || context.commercialUse === true)) {
     return result("QUARANTINED", "NONCOMMERCIAL_LICENSE_CONFLICT", "The license does not permit the requested commercial use.", operation);
   }
   if (isNd && operation === "DERIVATIVE") {
