@@ -30,6 +30,9 @@ fn parse(input: Input) -> Output {
     let Some(locale) = input.locale.as_deref() else {
         return Output { raw: input.raw, locale: None, status: "ambiguous", value: None, reason: Some("LOCALE_REQUIRED") };
     };
+    if locale.is_empty() {
+        return Output { raw: input.raw, locale: None, status: "ambiguous", value: None, reason: Some("LOCALE_REQUIRED") };
+    }
     let Some((decimal, group)) = separators(locale) else {
         return Output { raw: input.raw, locale: Some(locale.to_string()), status: "ambiguous", value: None, reason: Some("UNSUPPORTED_LOCALE") };
     };
@@ -57,7 +60,10 @@ fn parse(input: Input) -> Output {
         integer_part.to_string()
     };
 
-    if integer_clean.is_empty() || !integer_clean.chars().all(|c| c.is_ascii_digit()) || fraction_part.map(|f| !f.chars().all(|c| c.is_ascii_digit())).unwrap_or(false) {
+    if fraction_part.map(|f| !f.chars().all(|c| c.is_ascii_digit())).unwrap_or(false) {
+        return Output { raw: input.raw, locale: Some(locale.to_string()), status: "invalid", value: None, reason: Some("INVALID_DECIMAL") };
+    }
+    if integer_clean.is_empty() || !integer_clean.chars().all(|c| c.is_ascii_digit()) {
         return Output { raw: input.raw, locale: Some(locale.to_string()), status: "invalid", value: None, reason: Some("INVALID_NUMBER") };
     }
 
@@ -91,6 +97,8 @@ mod tests {
     #[test] fn en_grouping_and_decimal() { assert_eq!(p("1,750", Some("en-US")).value, Some(1750.0)); assert_eq!(p("1.75", Some("en-US")).value, Some(1.75)); }
     #[test] fn sr_and_de_decimal_and_grouping() { assert_eq!(p("1,750", Some("sr-Latn")).value, Some(1.75)); assert_eq!(p("1.750", Some("de-DE")).value, Some(1750.0)); }
     #[test] fn missing_locale_is_ambiguous() { assert_eq!(p("1,750", None).status, "ambiguous"); }
+    #[test] fn empty_locale_is_treated_as_missing() { assert_eq!(p("1,750", Some("")).reason, Some("LOCALE_REQUIRED")); }
+    #[test] fn malformed_fraction_has_decimal_reason() { assert_eq!(p("1.2x", Some("en-US")).reason, Some("INVALID_DECIMAL")); }
     #[test] fn malformed_grouping_is_rejected() { assert_eq!(p("12,50", Some("en-US")).status, "invalid"); }
     #[test] fn unsupported_locale_is_not_guessed() { assert_eq!(p("1,5", Some("xx-ZZ")).status, "ambiguous"); }
     #[test] fn space_grouping_is_supported() { assert_eq!(p("12 500,75", Some("fr-FR")).value, Some(12500.75)); }
