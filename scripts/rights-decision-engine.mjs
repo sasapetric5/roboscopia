@@ -103,11 +103,14 @@ export function evaluateRightsDecision({
   }
 
   const sourceRights = source.rights;
-  if (sourceRights?.processingPermitted !== true ||
+  if (typeof sourceRights?.processingPermitted !== "boolean" ||
       !hasText(sourceRights.reviewedBy) ||
       !validTimestamp(sourceRights.reviewedAt) ||
       !hasText(sourceRights.basis)) {
-    return result("QUARANTINED", "SOURCE_PROCESSING_RIGHTS_INCOMPLETE", "Canonical source processing permission and its review provenance are required.", operation);
+    return result("QUARANTINED", "SOURCE_RIGHTS_REVIEW_INCOMPLETE", "Canonical source rights review and its provenance are required.", operation);
+  }
+  if (operation === "PROCESS" && sourceRights.processingPermitted !== true) {
+    return result("QUARANTINED", "SOURCE_PROCESSING_NOT_PERMITTED", "The canonical source record does not permit processing.", operation);
   }
   if (Date.parse(sourceRights.reviewedAt) > Date.parse(now)) {
     return result("QUARANTINED", "SOURCE_RIGHTS_REVIEW_FROM_FUTURE", "The source rights review timestamp is in the future.", operation);
@@ -120,6 +123,12 @@ export function evaluateRightsDecision({
   if (evidence.documentId !== document.id ||
       (evidence.assetId != null && evidence.assetId !== document.assetId)) {
     return result("QUARANTINED", "RIGHTS_EVIDENCE_SCOPE_MISMATCH", "Rights evidence does not match the exact document and asset.", operation);
+  }
+  if (!SHA256.test(document.sha256 ?? "")) {
+    return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISSING", "The exact document or asset must have its own SHA-256 identity.", operation);
+  }
+  if (evidence.documentSha256 !== document.sha256) {
+    return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISMATCH", "The rights evidence is not bound to the exact document or asset hash.", operation);
   }
   if (!validHttps(evidence.url) || !SHA256.test(evidence.sha256 ?? "") ||
       !hasText(evidence.locator) || !hasText(evidence.evidenceKind)) {
@@ -146,10 +155,6 @@ export function evaluateRightsDecision({
   if (operation === "REDISTRIBUTE" && sourceRights.redistributionPermitted !== "permitted") {
     return result("QUARANTINED", "SOURCE_REDISTRIBUTION_NOT_PERMITTED", "The canonical source record does not permit redistribution.", operation);
   }
-  if (operation === "PROCESS" && sourceRights.processingPermitted !== true) {
-    return result("QUARANTINED", "SOURCE_PROCESSING_NOT_PERMITTED", "The canonical source record does not permit processing.", operation);
-  }
-
   const licenseId = evidence.licenseId;
   const conditions = [];
   const requiresAttribution = licenseId.startsWith("CC-BY-") || licenseId === "CC-BY-4.0";
@@ -163,7 +168,7 @@ export function evaluateRightsDecision({
     }
     conditions.push("ATTRIBUTION_REQUIRED");
   }
-  if (isNc && (operation === "COMMERCIAL_USE" || context.commercialUse === true)) {
+  if (isNc && (operation === "COMMERCIAL_USE" || context.commercialUse !== false)) {
     return result("QUARANTINED", "NONCOMMERCIAL_LICENSE_CONFLICT", "The license does not permit the requested commercial use.", operation);
   }
   if (isNd && operation === "DERIVATIVE") {
@@ -183,7 +188,7 @@ export function evaluateRightsDecision({
   }
 
   if (evidence.licenseId === "MIT" && ["PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE"].includes(operation) &&
-      context.attributionProvided !== true) {
+      context.noticeRetained !== true) {
     return result("QUARANTINED", "MIT_NOTICE_REQUIREMENT_UNMET", "The required copyright and permission notice must be retained.", operation);
   }
   if (evidence.licenseId === "MIT" && ["PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE"].includes(operation)) {

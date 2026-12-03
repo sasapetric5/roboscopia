@@ -22,11 +22,13 @@ function fixture(overrides = {}) {
     id: "doc-test-001",
     sourceId: "src-test-001",
     assetId: "asset-test-001",
+    sha256: "b".repeat(64),
     rightsEvidence: {
       documentId: "doc-test-001",
       assetId: "asset-test-001",
       url: "https://manufacturer.example/legal/license",
       sha256: HASH,
+      documentSha256: "b".repeat(64),
       locator: "License notice, section 2",
       evidenceKind: "official_license_text",
       licenseId: "CC-BY-4.0",
@@ -94,10 +96,18 @@ test("requires documented rights basis", () => {
   assert.equal(decide({ source: { rights: { basis: "" } } }).reasonCodes[0], "SOURCE_PROCESSING_RIGHTS_INCOMPLETE");
 });
 test("requires document-scoped rights evidence", () => {
-  assert.equal(decide({ document: { rightsEvidence: null } }).reasonCodes[0], "LICENSE_EVIDENCE_MISSING");
+  const input = fixture();
+  input.document.rightsEvidence = null;
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "LICENSE_EVIDENCE_MISSING");
 });
 test("SPDX identifier alone is not evidence", () => {
-  assert.equal(decide({ document: { rightsEvidence: { licenseId: "CC-BY-4.0" } } }).reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
+  const input = fixture();
+  input.document.rightsEvidence = {
+    documentId: input.document.id,
+    assetId: input.document.assetId,
+    licenseId: "CC-BY-4.0"
+  };
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
 });
 test("rejects evidence for a different document", () => {
   assert.equal(decide({ document: { rightsEvidence: { documentId: "other-document" } } }).reasonCodes[0], "RIGHTS_EVIDENCE_SCOPE_MISMATCH");
@@ -148,6 +158,14 @@ test("CC BY-NC blocks COMMERCIAL_USE even when context is omitted", () => {
 test("CC BY-ND blocks derivatives", () => {
   assert.equal(decide({ operation: "DERIVATIVE", document: { rightsEvidence: { licenseId: "CC-BY-ND-4.0" } }, context: { attributionProvided: true } }).reasonCodes[0], "NO_DERIVATIVES_LICENSE_CONFLICT");
 });
+test("rejects a document without its own SHA-256", () => {
+  const input = fixture();
+  delete input.document.sha256;
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "DOCUMENT_CONTENT_HASH_MISSING");
+});
+test("rejects rights evidence bound to a different document hash", () => {
+  assert.equal(decide({ document: { rightsEvidence: { documentSha256: "c".repeat(64) } } }).reasonCodes[0], "DOCUMENT_CONTENT_HASH_MISMATCH");
+});
 test("revoked evidence is rejected", () => {
   assert.equal(decide({ document: { rightsEvidence: { revokedAt: "2026-12-02T00:00:00.000Z" } } }).reasonCodes[0], "RIGHTS_REVOKED");
 });
@@ -173,7 +191,7 @@ test("MIT distribution requires retention of copyright notice", () => {
   assert.equal(decide({ operation: "REDISTRIBUTE", document: { rightsEvidence: { licenseId: "MIT" } } }).reasonCodes[0], "MIT_NOTICE_REQUIREMENT_UNMET");
 });
 test("MIT distribution records notice condition", () => {
-  const result = decide({ operation: "REDISTRIBUTE", document: { rightsEvidence: { licenseId: "MIT" } }, context: { attributionProvided: true } });
+  const result = decide({ operation: "REDISTRIBUTE", document: { rightsEvidence: { licenseId: "MIT" } }, context: { noticeRetained: true } });
   assert.equal(result.status, "RESTRICTED");
   assert.ok(result.conditions.includes("RETAIN_COPYRIGHT_AND_PERMISSION_NOTICE"));
 });
@@ -186,6 +204,15 @@ test("invalid decision timestamp fails closed", () => {
 });
 test("source-level redistribution restriction does not block separately permitted processing", () => {
   assert.equal(decide({ source: { rights: { redistributionPermitted: "not_permitted" } } }).status, "APPROVED");
+});
+test("noncommercial license requires an explicit noncommercial context for processing", () => {
+  assert.equal(decide({ document: { rightsEvidence: { licenseId: "CC-BY-NC-4.0" } } }).reasonCodes[0], "NONCOMMERCIAL_LICENSE_CONFLICT");
+});
+test("noncommercial license can pass processing only when noncommercial context is explicit", () => {
+  assert.equal(decide({ document: { rightsEvidence: { licenseId: "CC-BY-NC-4.0" } }, context: { commercialUse: false } }).status, "APPROVED");
+});
+test("processing permission is independent from public display permission", () => {
+  assert.equal(decide({ operation: "PUBLIC_DISPLAY", source: { rights: { processingPermitted: false } }, context: { attributionProvided: true } }).status, "RESTRICTED");
 });
 test("source registry and document inputs are not mutated", () => {
   const input = fixture({ operation: "PUBLIC_DISPLAY", context: { attributionProvided: true } });
