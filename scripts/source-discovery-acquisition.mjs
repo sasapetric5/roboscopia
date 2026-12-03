@@ -162,7 +162,7 @@ export async function discoverManufacturerDocuments({
   }};
 }
 
-export async function resolveCanonicalAcquisitionAuthorization(candidate, {
+export function resolveCanonicalAcquisitionAuthorization(candidate, {
   sourceRegistry, documentRegistry, now = new Date().toISOString()
 } = {}) {
   if (!candidate?.sourceId || !candidate?.documentId) throw new Error("CANONICAL_SOURCE_AND_DOCUMENT_IDS_REQUIRED");

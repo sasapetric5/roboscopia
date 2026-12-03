@@ -163,10 +163,11 @@ test("CC BY-ND blocks derivatives", () => {
   assert.equal(decide({ operation: "DERIVATIVE", document: { rightsEvidence: { licenseId: "CC-BY-ND-4.0" } }, context: { attributionProvided: true } }).reasonCodes[0], "NO_DERIVATIVES_LICENSE_CONFLICT");
 });
 test("download authorization is bound to the exact canonical document URL", () => {
-  const input = fixture({ operation: "DOWNLOAD" });
+  const input = fixture({ operation: "DOWNLOAD", context: { downloadAuthorizationConfirmed: true } });
   input.document.url = "https://manufacturer.example/manual.pdf";
   input.document.rightsEvidence.documentUrl = input.document.url;
-  assert.equal(evaluateRightsDecision(input).status, "APPROVED");
+  const decision = evaluateRightsDecision(input);
+  assert.equal(decision.status, "APPROVED", decision.reasonCodes.join(","));
 });
 test("download authorization rejects a different document URL", () => {
   const input = fixture({ operation: "DOWNLOAD" });
@@ -217,7 +218,11 @@ test("download requires separate authorization confirmation", () => {
   assert.equal(decide({ operation: "DOWNLOAD" }).reasonCodes[0], "DOWNLOAD_AUTHORIZATION_NOT_CONFIRMED");
 });
 test("download passes only with explicit permission and authorization confirmation", () => {
-  assert.equal(decide({ operation: "DOWNLOAD", context: { downloadAuthorizationConfirmed: true } }).status, "APPROVED");
+  const input = fixture({ operation: "DOWNLOAD", context: { downloadAuthorizationConfirmed: true } });
+  input.document.url = "https://manufacturer.example/manual.pdf";
+  input.document.rightsEvidence.documentUrl = input.document.url;
+  const decision = evaluateRightsDecision(input);
+  assert.equal(decision.status, "APPROVED", decision.reasonCodes.join(","));
 });
 test("MIT distribution requires retention of copyright notice", () => {
   assert.equal(decide({ operation: "REDISTRIBUTE", document: { rightsEvidence: { licenseId: "MIT" } } }).reasonCodes[0], "MIT_NOTICE_REQUIREMENT_UNMET");
