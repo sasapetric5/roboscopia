@@ -67,7 +67,14 @@
         "redistributionPermitted"
       ],
       "properties": {
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
         "processingPermitted": {
+          "type": "boolean"
+        },
+        "automatedAccessPermitted": {
           "type": "boolean"
         },
         "redistributionPermitted": {
@@ -84,6 +91,22 @@
         "reviewedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "publicDisplayPermitted": {
+          "type": "string",
+          "minLength": 1
+        },
+        "licenseUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "legalTermsUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "nextAction": {
+          "type": "string",
+          "minLength": 1
         },
         "basis": {
           "type": "string",
