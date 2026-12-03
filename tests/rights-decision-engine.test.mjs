@@ -22,10 +22,12 @@ function fixture(overrides = {}) {
     id: "doc-test-001",
     sourceId: "src-test-001",
     assetId: "asset-test-001",
+    url: "https://manufacturer.example/manual.pdf",
     sha256: "b".repeat(64),
     rightsEvidence: {
       documentId: "doc-test-001",
       assetId: "asset-test-001",
+      documentUrl: "https://manufacturer.example/manual.pdf",
       url: "https://manufacturer.example/legal/license",
       sha256: HASH,
       documentSha256: "b".repeat(64),
