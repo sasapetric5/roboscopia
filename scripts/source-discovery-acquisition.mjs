@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
 
 const DEFAULT_UA = "ROBOSCOPIA-ResearchBot/1.0 (+https://roboscopia.com/robots)";
@@ -145,6 +146,7 @@ export async function discoverManufacturerDocuments({
         url: url.toString(),
         host: url.hostname,
         sourceId,
+        documentId: typeof sourceEntry === "object" && sourceEntry ? sourceEntry.documentId : null,
         discoveredFrom: source.toString(),
         robotsAllowed: true,
         rightsStatus: "not_established",
@@ -160,43 +162,50 @@ export async function discoverManufacturerDocuments({
   }};
 }
 
-export async function downloadApprovedPdf(candidate, {
-  fetchImpl = fetch, sourceRegistry, documentRecord, maxBytes = DEFAULT_MAX_DOCUMENT_BYTES,
-  minIntervalMs = 1500, now = () => Date.now(), lastRequestByHost = new Map()
+export async function resolveCanonicalAcquisitionAuthorization(candidate, {
+  sourceRegistry, documentRegistry, now = new Date().toISOString()
 } = {}) {
-  if (!candidate || typeof candidate.url !== "string") throw new TypeError("candidate.url is required");
-  if (!candidate.sourceId || !sourceRegistry || !Array.isArray(sourceRegistry.sources)) {
-    throw new Error("CANONICAL_SOURCE_REGISTRY_REQUIRED");
-  }
-  if (!documentRecord || typeof documentRecord !== "object") {
-    throw new Error("CANONICAL_DOCUMENT_RECORD_REQUIRED");
-  }
+  if (!candidate?.sourceId || !candidate?.documentId) throw new Error("CANONICAL_SOURCE_AND_DOCUMENT_IDS_REQUIRED");
+  if (!Array.isArray(sourceRegistry?.sources) || !Array.isArray(documentRegistry?.sources)) throw new Error("CANONICAL_REGISTRIES_INVALID");
   const source = sourceRegistry.sources.find(entry => entry?.id === candidate.sourceId);
+  const documentRecord = documentRegistry.sources.find(entry => entry?.id === candidate.documentId);
   if (!source) throw new Error("CANONICAL_SOURCE_ID_NOT_FOUND");
-  const canonicalDocumentSourceId = documentRecord.canonicalSourceId ?? documentRecord.sourceId;
-  if (!documentRecord.id || canonicalDocumentSourceId !== source.id ||
-      documentRecord.downloadUrl !== candidate.url) {
-    throw new Error("CANONICAL_DOCUMENT_SCOPE_MISMATCH");
-  }
+  if (!documentRecord) throw new Error("CANONICAL_DOCUMENT_ID_NOT_FOUND");
+  if (documentRecord.canonicalSourceId !== source.id || documentRecord.downloadUrl !== candidate.url ||
+      documentRecord.officialHost !== candidate.host) throw new Error("CANONICAL_DOCUMENT_SCOPE_MISMATCH");
   if (candidate.robotsAllowed !== true) throw new Error("ROBOTS_PERMISSION_REQUIRED");
   const url = publicHttps(candidate.url);
   if (!url || url.hostname !== candidate.host) throw new Error("UNSAFE_OR_UNBOUND_CANDIDATE");
   const decision = evaluateRightsDecision({
     source,
-    document: {
-      id: documentRecord.id,
-      sourceId: source.id,
-      assetId: documentRecord.assetId,
-      url: url.toString(),
-      rightsEvidence: documentRecord.rightsEvidence
-    },
+    document: { id: documentRecord.id, sourceId: source.id, assetId: documentRecord.assetId,
+      url: url.toString(), rightsEvidence: documentRecord.rightsEvidence },
     operation: "DOWNLOAD",
     context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
-    now: new Date(now()).toISOString()
+    now
   });
   if (!["APPROVED", "RESTRICTED"].includes(decision.status)) {
     throw new Error("RIGHTS_DECISION_DENIED_" + (decision.reasonCodes?.[0] ?? "UNKNOWN"));
   }
+  return { source, documentRecord, decision };
+}
+
+export async function downloadApprovedPdf(candidate, {
+  fetchImpl = fetch, maxBytes = DEFAULT_MAX_DOCUMENT_BYTES,
+  minIntervalMs = 1500, now = () => Date.now(), lastRequestByHost = new Map()
+} = {}) {
+  if (!candidate || typeof candidate.url !== "string") throw new TypeError("candidate.url is required");
+  const [sourceText, documentText] = await Promise.all([
+    readFile(new URL("../data/robots.json", import.meta.url), "utf8"),
+    readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8")
+  ]);
+  let sourceRegistry, documentRegistry;
+  try { sourceRegistry = JSON.parse(sourceText); documentRegistry = JSON.parse(documentText); }
+  catch { throw new Error("CANONICAL_REGISTRY_PARSE_FAILED"); }
+  const { source, documentRecord, decision } = await resolveCanonicalAcquisitionAuthorization(candidate, {
+    sourceRegistry, documentRegistry, now: new Date(now()).toISOString()
+  });
+  const url = publicHttps(candidate.url);
   const last = lastRequestByHost.get(url.hostname) ?? 0;
   const wait = minIntervalMs - (now() - last);
   if (wait > 0) throw new Error("HOST_RATE_LIMITED_RETRY_AFTER_" + wait + "MS");
@@ -207,20 +216,11 @@ export async function downloadApprovedPdf(candidate, {
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (type && !["application/pdf", "application/octet-stream"].includes(type)) throw new Error("UNSUPPORTED_CONTENT_TYPE_" + type);
   if (bytes.length < 8 || bytes.subarray(0, 5).toString("ascii") !== "%PDF-") throw new Error("PDF_SIGNATURE_MISMATCH");
-  return {
-    bytes,
-    metadata: {
-      sourceId: source.id,
-      documentId: documentRecord.id,
-      sourceUrl: candidate.url,
-      finalUrl,
-      contentType: type || "signature-verified",
-      byteSize: bytes.length,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-      rightsDecision: decision,
-      rightsEvidenceSha256: documentRecord.rightsEvidence.sha256,
-      redistribution: source.rights.redistributionPermitted,
-      catalogMutation: false
-    }
-  };
+  return { bytes, metadata: {
+    sourceId: source.id, documentId: documentRecord.id, sourceUrl: candidate.url, finalUrl,
+    contentType: type || "signature-verified", byteSize: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"), rightsDecision: decision,
+    rightsEvidenceSha256: documentRecord.rightsEvidence.sha256,
+    redistribution: source.rights.redistributionPermitted, catalogMutation: false
+  }};
 }

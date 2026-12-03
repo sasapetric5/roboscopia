@@ -12,6 +12,7 @@ function fixture(overrides = {}) {
     reviewStatus: "verified",
     rights: {
       processingPermitted: true,
+      automatedAccessPermitted: true,
       redistributionPermitted: "permitted",
       reviewedBy: "rights-reviewer",
       reviewedAt: "2026-12-01T10:00:00.000Z",
@@ -202,6 +203,9 @@ test("future rights evidence is rejected", () => {
 });
 test("expired rights evidence is rejected", () => {
   assert.equal(decide({ document: { rightsEvidence: { validUntil: "2026-12-02T00:00:00.000Z" } } }).reasonCodes[0], "RIGHTS_EXPIRED");
+});
+test("automated access also requires canonical source permission", () => {
+  assert.equal(decide({ operation: "AUTOMATED_ACCESS", source: { rights: { automatedAccessPermitted: false } }, context: { robotsAllowed: true } }).reasonCodes[0], "SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED");
 });
 test("automated access requires robots permission", () => {
   assert.equal(decide({ operation: "AUTOMATED_ACCESS" }).reasonCodes[0], "AUTOMATED_ACCESS_NOT_CLEARED");

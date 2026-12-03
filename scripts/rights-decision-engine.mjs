@@ -109,8 +109,11 @@ export function evaluateRightsDecision({
       !hasText(sourceRights.basis)) {
     return result("QUARANTINED", "SOURCE_RIGHTS_REVIEW_INCOMPLETE", "Canonical source rights review and its provenance are required.", operation);
   }
-  if (operation === "PROCESS" && sourceRights.processingPermitted !== true) {
+  if (["PROCESS", "DOWNLOAD"].includes(operation) && sourceRights.processingPermitted !== true) {
     return result("QUARANTINED", "SOURCE_PROCESSING_NOT_PERMITTED", "The canonical source record does not permit processing.", operation);
+  }
+  if (["AUTOMATED_ACCESS", "DOWNLOAD"].includes(operation) && sourceRights.automatedAccessPermitted !== true) {
+    return result("QUARANTINED", "SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED", "The canonical source record does not permit automated access or download.", operation);
   }
   if (Date.parse(sourceRights.reviewedAt) > Date.parse(now)) {
     return result("QUARANTINED", "SOURCE_RIGHTS_REVIEW_FROM_FUTURE", "The source rights review timestamp is in the future.", operation);
