@@ -81,19 +81,19 @@ test("rejects non-primary authority", () => {
   assert.equal(decide({ source: { authorityTier: "third_party_secondary" } }).reasonCodes[0], "SOURCE_AUTHORITY_NOT_APPROVED");
 });
 test("rejects absent source processing permission", () => {
-  assert.equal(decide({ source: { rights: { processingPermitted: false } } }).reasonCodes[0], "SOURCE_PROCESSING_RIGHTS_INCOMPLETE");
+  assert.equal(decide({ source: { rights: { processingPermitted: false } } }).reasonCodes[0], "SOURCE_PROCESSING_NOT_PERMITTED");
 });
 test("requires rights reviewer identity", () => {
-  assert.equal(decide({ source: { rights: { reviewedBy: "" } } }).reasonCodes[0], "SOURCE_PROCESSING_RIGHTS_INCOMPLETE");
+  assert.equal(decide({ source: { rights: { reviewedBy: "" } } }).reasonCodes[0], "SOURCE_RIGHTS_REVIEW_INCOMPLETE");
 });
 test("requires rights review timestamp", () => {
-  assert.equal(decide({ source: { rights: { reviewedAt: "invalid" } } }).reasonCodes[0], "SOURCE_PROCESSING_RIGHTS_INCOMPLETE");
+  assert.equal(decide({ source: { rights: { reviewedAt: "invalid" } } }).reasonCodes[0], "SOURCE_RIGHTS_REVIEW_INCOMPLETE");
 });
 test("rejects future source review timestamp", () => {
   assert.equal(decide({ source: { rights: { reviewedAt: "2027-01-01T00:00:00.000Z" } } }).reasonCodes[0], "SOURCE_RIGHTS_REVIEW_FROM_FUTURE");
 });
 test("requires documented rights basis", () => {
-  assert.equal(decide({ source: { rights: { basis: "" } } }).reasonCodes[0], "SOURCE_PROCESSING_RIGHTS_INCOMPLETE");
+  assert.equal(decide({ source: { rights: { basis: "" } } }).reasonCodes[0], "SOURCE_RIGHTS_REVIEW_INCOMPLETE");
 });
 test("requires document-scoped rights evidence", () => {
   const input = fixture();
@@ -105,7 +105,8 @@ test("SPDX identifier alone is not evidence", () => {
   input.document.rightsEvidence = {
     documentId: input.document.id,
     assetId: input.document.assetId,
-    licenseId: "CC-BY-4.0"
+    licenseId: "CC-BY-4.0",
+    documentSha256: input.document.sha256
   };
   assert.equal(evaluateRightsDecision(input).reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
 });
@@ -168,6 +169,14 @@ test("rejects rights evidence bound to a different document hash", () => {
 });
 test("revoked evidence is rejected", () => {
   assert.equal(decide({ document: { rightsEvidence: { revokedAt: "2026-12-02T00:00:00.000Z" } } }).reasonCodes[0], "RIGHTS_REVOKED");
+});
+test("invalid revocation date fails closed", () => {
+  assert.equal(decide({ document: { rightsEvidence: { revokedAt: "not-a-date" } } }).reasonCodes[0], "RIGHTS_REVOCATION_DATE_INVALID");
+});
+test("evidence must be bound to the exact asset when the document is asset-scoped", () => {
+  const input = fixture();
+  delete input.document.rightsEvidence.assetId;
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "RIGHTS_EVIDENCE_SCOPE_MISMATCH");
 });
 test("future rights evidence is rejected", () => {
   assert.equal(decide({ document: { rightsEvidence: { validFrom: "2027-01-01T00:00:00.000Z" } } }).reasonCodes[0], "RIGHTS_NOT_YET_VALID");

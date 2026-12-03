@@ -120,14 +120,14 @@ export function evaluateRightsDecision({
   if (!evidence || typeof evidence !== "object") {
     return result("QUARANTINED", "LICENSE_EVIDENCE_MISSING", "A document-scoped rights evidence record is required; an SPDX label alone is insufficient.", operation);
   }
-  if (evidence.documentId !== document.id ||
-      (evidence.assetId != null && evidence.assetId !== document.assetId)) {
+  if (evidence.documentId !== document.id || evidence.assetId !== (document.assetId ?? undefined)) {
     return result("QUARANTINED", "RIGHTS_EVIDENCE_SCOPE_MISMATCH", "Rights evidence does not match the exact document and asset.", operation);
   }
   if (!SHA256.test(document.sha256 ?? "")) {
     return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISSING", "The exact document or asset must have its own SHA-256 identity.", operation);
   }
-  if (evidence.documentSha256 !== document.sha256) {
+  if (typeof evidence.documentSha256 !== "string" ||
+      evidence.documentSha256.toLowerCase() !== document.sha256.toLowerCase()) {
     return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISMATCH", "The rights evidence is not bound to the exact document or asset hash.", operation);
   }
   if (!validHttps(evidence.url) || !SHA256.test(evidence.sha256 ?? "") ||
@@ -137,8 +137,13 @@ export function evaluateRightsDecision({
   if (!LICENSES.has(evidence.licenseId)) {
     return result("QUARANTINED", "LICENSE_NOT_RECOGNIZED", "The license identifier is unsupported or missing; no permission is inferred.", operation);
   }
-  if (evidence.revokedAt && validTimestamp(evidence.revokedAt) && Date.parse(evidence.revokedAt) <= Date.parse(now)) {
-    return result("QUARANTINED", "RIGHTS_REVOKED", "The recorded rights evidence has been revoked.", operation);
+  if (evidence.revokedAt != null) {
+    if (!validTimestamp(evidence.revokedAt)) {
+      return result("QUARANTINED", "RIGHTS_REVOCATION_DATE_INVALID", "The recorded revocation date is invalid; rights cannot be treated as active.", operation);
+    }
+    if (Date.parse(evidence.revokedAt) <= Date.parse(now)) {
+      return result("QUARANTINED", "RIGHTS_REVOKED", "The recorded rights evidence has been revoked.", operation);
+    }
   }
   if (evidence.validFrom && (!validTimestamp(evidence.validFrom) || Date.parse(evidence.validFrom) > Date.parse(now))) {
     return result("QUARANTINED", "RIGHTS_NOT_YET_VALID", "The rights evidence is not yet valid.", operation);
