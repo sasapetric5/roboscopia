@@ -123,12 +123,18 @@ export function evaluateRightsDecision({
   if (evidence.documentId !== document.id || evidence.assetId !== (document.assetId ?? undefined)) {
     return result("QUARANTINED", "RIGHTS_EVIDENCE_SCOPE_MISMATCH", "Rights evidence does not match the exact document and asset.", operation);
   }
-  if (!SHA256.test(document.sha256 ?? "")) {
-    return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISSING", "The exact document or asset must have its own SHA-256 identity.", operation);
-  }
-  if (typeof evidence.documentSha256 !== "string" ||
-      evidence.documentSha256.toLowerCase() !== document.sha256.toLowerCase()) {
-    return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISMATCH", "The rights evidence is not bound to the exact document or asset hash.", operation);
+  if (operation === "DOWNLOAD") {
+    if (!validHttps(document.url) || evidence.documentUrl !== document.url) {
+      return result("QUARANTINED", "RIGHTS_EVIDENCE_DOCUMENT_URL_MISMATCH", "Download authorization must be bound to the exact canonical document URL.", operation);
+    }
+  } else {
+    if (!SHA256.test(document.sha256 ?? "")) {
+      return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISSING", "The exact document or asset must have its own SHA-256 identity.", operation);
+    }
+    if (typeof evidence.documentSha256 !== "string" ||
+        evidence.documentSha256.toLowerCase() !== document.sha256.toLowerCase()) {
+      return result("QUARANTINED", "DOCUMENT_CONTENT_HASH_MISMATCH", "The rights evidence is not bound to the exact document or asset hash.", operation);
+    }
   }
   if (!validHttps(evidence.url) || !SHA256.test(evidence.sha256 ?? "") ||
       !hasText(evidence.locator) || !hasText(evidence.evidenceKind)) {

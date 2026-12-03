@@ -159,6 +159,23 @@ test("CC BY-NC blocks COMMERCIAL_USE even when context is omitted", () => {
 test("CC BY-ND blocks derivatives", () => {
   assert.equal(decide({ operation: "DERIVATIVE", document: { rightsEvidence: { licenseId: "CC-BY-ND-4.0" } }, context: { attributionProvided: true } }).reasonCodes[0], "NO_DERIVATIVES_LICENSE_CONFLICT");
 });
+test("download authorization is bound to the exact canonical document URL", () => {
+  const input = fixture({ operation: "DOWNLOAD" });
+  input.document.url = "https://manufacturer.example/manual.pdf";
+  input.document.rightsEvidence.documentUrl = input.document.url;
+  assert.equal(evaluateRightsDecision(input).status, "APPROVED");
+});
+test("download authorization rejects a different document URL", () => {
+  const input = fixture({ operation: "DOWNLOAD" });
+  input.document.url = "https://manufacturer.example/manual.pdf";
+  input.document.rightsEvidence.documentUrl = "https://manufacturer.example/other.pdf";
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "RIGHTS_EVIDENCE_DOCUMENT_URL_MISMATCH");
+});
+test("processing still requires the acquired document hash", () => {
+  const input = fixture();
+  delete input.document.sha256;
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "DOCUMENT_CONTENT_HASH_MISSING");
+});
 test("rejects a document without its own SHA-256", () => {
   const input = fixture();
   delete input.document.sha256;

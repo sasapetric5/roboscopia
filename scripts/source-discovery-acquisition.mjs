@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
 
 const DEFAULT_UA = "ROBOSCOPIA-ResearchBot/1.0 (+https://roboscopia.com/robots)";
 const MAX_ROBOTS_BYTES = 512 * 1024;
@@ -96,7 +97,9 @@ export async function discoverManufacturerDocuments({
   const candidates = [];
   const rejected = [];
   const seen = new Set();
-  for (const sourceUrl of sourceUrls) {
+  for (const sourceEntry of sourceUrls) {
+    const sourceUrl = typeof sourceEntry === "string" ? sourceEntry : sourceEntry?.url;
+    const sourceId = typeof sourceEntry === "object" && sourceEntry ? sourceEntry.id : null;
     const source = publicHttps(sourceUrl);
     if (!source) { rejected.push({ url: sourceUrl, reason: "UNSAFE_SOURCE_URL" }); continue; }
     const origin = source.origin;
@@ -141,6 +144,7 @@ export async function discoverManufacturerDocuments({
       candidates.push({
         url: url.toString(),
         host: url.hostname,
+        sourceId,
         discoveredFrom: source.toString(),
         robotsAllowed: true,
         rightsStatus: "not_established",
@@ -157,16 +161,42 @@ export async function discoverManufacturerDocuments({
 }
 
 export async function downloadApprovedPdf(candidate, {
-  fetchImpl = fetch, rightsReview, maxBytes = DEFAULT_MAX_DOCUMENT_BYTES,
+  fetchImpl = fetch, sourceRegistry, documentRecord, maxBytes = DEFAULT_MAX_DOCUMENT_BYTES,
   minIntervalMs = 1500, now = () => Date.now(), lastRequestByHost = new Map()
 } = {}) {
   if (!candidate || typeof candidate.url !== "string") throw new TypeError("candidate.url is required");
-  if (rightsReview?.processingPermitted !== true || !rightsReview?.reviewer || !rightsReview?.basis) {
-    throw new Error("EXPLICIT_PROCESSING_RIGHTS_REVIEW_REQUIRED");
+  if (!candidate.sourceId || !sourceRegistry || !Array.isArray(sourceRegistry.sources)) {
+    throw new Error("CANONICAL_SOURCE_REGISTRY_REQUIRED");
+  }
+  if (!documentRecord || typeof documentRecord !== "object") {
+    throw new Error("CANONICAL_DOCUMENT_RECORD_REQUIRED");
+  }
+  const source = sourceRegistry.sources.find(entry => entry?.id === candidate.sourceId);
+  if (!source) throw new Error("CANONICAL_SOURCE_ID_NOT_FOUND");
+  const canonicalDocumentSourceId = documentRecord.canonicalSourceId ?? documentRecord.sourceId;
+  if (!documentRecord.id || canonicalDocumentSourceId !== source.id ||
+      documentRecord.downloadUrl !== candidate.url) {
+    throw new Error("CANONICAL_DOCUMENT_SCOPE_MISMATCH");
   }
   if (candidate.robotsAllowed !== true) throw new Error("ROBOTS_PERMISSION_REQUIRED");
   const url = publicHttps(candidate.url);
   if (!url || url.hostname !== candidate.host) throw new Error("UNSAFE_OR_UNBOUND_CANDIDATE");
+  const decision = evaluateRightsDecision({
+    source,
+    document: {
+      id: documentRecord.id,
+      sourceId: source.id,
+      assetId: documentRecord.assetId,
+      url: url.toString(),
+      rightsEvidence: documentRecord.rightsEvidence
+    },
+    operation: "DOWNLOAD",
+    context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
+    now: new Date(now()).toISOString()
+  });
+  if (!["APPROVED", "RESTRICTED"].includes(decision.status)) {
+    throw new Error("RIGHTS_DECISION_DENIED_" + (decision.reasonCodes?.[0] ?? "UNKNOWN"));
+  }
   const last = lastRequestByHost.get(url.hostname) ?? 0;
   const wait = minIntervalMs - (now() - last);
   if (wait > 0) throw new Error("HOST_RATE_LIMITED_RETRY_AFTER_" + wait + "MS");
@@ -180,10 +210,16 @@ export async function downloadApprovedPdf(candidate, {
   return {
     bytes,
     metadata: {
-      sourceUrl: candidate.url, finalUrl, contentType: type || "signature-verified",
-      byteSize: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"),
-      rightsReview: { processingPermitted: true, reviewer: rightsReview.reviewer, basis: rightsReview.basis },
-      redistribution: rightsReview.redistribution ?? "unknown",
+      sourceId: source.id,
+      documentId: documentRecord.id,
+      sourceUrl: candidate.url,
+      finalUrl,
+      contentType: type || "signature-verified",
+      byteSize: bytes.length,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      rightsDecision: decision,
+      rightsEvidenceSha256: documentRecord.rightsEvidence.sha256,
+      redistribution: source.rights.redistributionPermitted,
       catalogMutation: false
     }
   };
