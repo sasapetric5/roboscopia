@@ -76,7 +76,7 @@ fn main() {
     if io::stdin().read_to_string(&mut input).is_err() { std::process::exit(2); }
     let values: Vec<Input> = match serde_json::from_str(&input) {
         Ok(values) => values,
-        Err(_) => { eprintln!("expected JSON array of {raw, locale}"); std::process::exit(2); }
+        Err(_) => { eprintln!("expected JSON array of {{raw, locale}}"); std::process::exit(2); }
     };
     let output: Vec<Output> = values.into_iter().map(parse).collect();
     println!("{}", serde_json::to_string(&output).expect("serialize output"));
