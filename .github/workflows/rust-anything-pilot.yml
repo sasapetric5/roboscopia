@@ -1,4 +1,4 @@
-name: ROBOSCOPIA Rust numeric parser pilot
+name: ROBOSCOPIA Rust Anything pilot (read-only)
 
 on:
   workflow_dispatch:
@@ -7,16 +7,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: roboscopia-rust-numeric-parser-pilot
+  group: roboscopia-rust-anything-pilot
   cancel-in-progress: false
 
 jobs:
-  rust-numeric-parser:
-    name: Compile, test and benchmark isolated Rust parser
+  inspect-and-profile:
+    name: Analyze and profile the evidence extractor
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout main
+      - name: Checkout selected commit
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -29,35 +29,37 @@ jobs:
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Install pinned Rust Anything release
+        run: cargo install rust-anything --version 5.1.0 --locked
+
       - name: Verify toolchain
         run: |
           node --version
           rustc --version
           cargo --version
+          rust-anything --version
 
-      - name: Prepare report directory
-        run: mkdir -p artifacts/rust-numeric-parser
+      - name: Run focused JavaScript baseline
+        run: node --test tests/technical-evidence-extraction-engine.test.mjs
 
-      - name: Run Rust unit tests
-        run: cargo test --manifest-path rust/numeric-parser/Cargo.toml
+      - name: Create report directory
+        run: mkdir -p artifacts/rust-anything
 
-      - name: Build optimized Rust binary
-        run: cargo build --release --manifest-path rust/numeric-parser/Cargo.toml
+      - name: Analyze repository without changing source
+        run: |
+          rust-anything analyze . --json > artifacts/rust-anything/analyze.json
+          cat artifacts/rust-anything/analyze.json
 
-      - name: Run Node adapter and fallback tests
-        run: node --test tests/rust-numeric-parser-adapter.test.mjs
+      - name: Profile focused extractor tests
+        run: |
+          rust-anything profile . --json -- node --test tests/technical-evidence-extraction-engine.test.mjs > artifacts/rust-anything/profile.json
+          cat artifacts/rust-anything/profile.json
 
-      - name: Run existing extraction, matching and end-to-end regressions
-        run: node --test tests/technical-evidence-extraction-engine.test.mjs tests/evidence-matching-review-engine.test.mjs tests/data-engine-end-to-end.test.mjs
-
-      - name: Run end-to-end batch benchmark
-        run: node scripts/benchmark-rust-numeric-parser.mjs | tee artifacts/rust-numeric-parser/benchmark.json
-
-      - name: Upload benchmark report
+      - name: Upload pilot reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: roboscopia-rust-numeric-parser-pilot
-          path: artifacts/rust-numeric-parser/
+          name: roboscopia-rust-anything-readonly-pilot
+          path: artifacts/rust-anything/
           if-no-files-found: warn
           retention-days: 14
