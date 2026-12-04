@@ -90,8 +90,10 @@ Proposed target model:
 
 - Archive-local validators and index builders: **passed**.
 - Archive factual/source verification: **not established**.
-- Read-only cross-catalog archive audit: **implemented and locally tested**; canonical catalog integration remains **not implemented**.
-- New tests for valid links, missing counterpart catalogs, unresolved model/media references, placeholder data and uncleared media: **5/5 passed locally**.
+- The initial audit implementation expected the wrong model-directory level; that defect was found during source inspection and corrected before claiming a valid archive-wide audit result.
+- The earlier provisional warning/error totals must not be used as an audit result; a fresh run against the actual archive directories is required.
+- Read-only cross-catalog archive audit: **implemented; implementation was corrected to match the actual archive layout** (`data/<domain>/models/*.json` plus generated `index.json`).
+- Five integration tests are committed; GitHub Actions validation is **pending**. No local pass is claimed for these new tests.
 - Media ownership/permission proof: **not established by the archive validator**.
 - Production publication readiness: **not established**.
 - Canonical catalog mutation: **none performed**.
