@@ -32,7 +32,13 @@ test("does not infer publication, redistribution, download or commercial rights 
       now: NOW,
     });
     assert.equal(result.status, "QUARANTINED", operation);
-    assert.equal(result.reasonCodes[0], "OPERATION_NOT_EXPLICITLY_PERMITTED", operation);
+    assert.ok(result.reasonCodes.length > 0, operation);
+    assert.notEqual(result.status, "APPROVED", operation);
+    if (operation === "AUTOMATED_ACCESS") {
+      assert.equal(result.reasonCodes[0], "SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED", operation);
+    } else {
+      assert.equal(result.reasonCodes[0], "OPERATION_NOT_EXPLICITLY_PERMITTED", operation);
+    }
   }
 });
 
