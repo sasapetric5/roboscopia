@@ -21,7 +21,7 @@ async function fixture(t) {
   await writeFile(join(robotsDir, "index.json"), JSON.stringify({ models: [{ id: robot.id }] }));
   await writeFile(join(cncDir, "index.json"), JSON.stringify({ models: [{ id: cnc.id }] }));
   const mediaFile = join(root, "media.json");
-  await writeFile(mediaFile, JSON.stringify({ media: [{ id: "asset-a", entityType: "cnc", entityId: "cnc-a", rightsStatus: "licensed", published: true }] }));
+  await writeFile(mediaFile, JSON.stringify({ media: [{ id: "asset-a", entityType: "cnc", entityId: "cnc-a", rightsStatus: "licensed", rightsEvidence: { evidenceUrl: "https://rights.example/license" }, permittedUse: ["display"], published: true }] }));
   return { root, robotsDir, cncDir, mediaFile };
 }
 
@@ -76,4 +76,13 @@ test("blocks published media with unconfirmed rights", async (t) => {
   const report = await auditKnowledgeBaseArchives(input);
   assert.equal(report.status, "failed");
   assert.ok(report.issues.some((item) => item.code === "UNCLEARED_MEDIA_PUBLISHED"));
+});
+
+test("does not treat a declared media rights status as proof", async (t) => {
+  const input = await fixture(t);
+  await writeFile(input.mediaFile, JSON.stringify({ media: [{ id: "asset-a", entityType: "cnc", entityId: "cnc-a", rightsStatus: "own", permittedUse: ["display"], published: true }] }));
+  const report = await auditKnowledgeBaseArchives(input);
+  assert.equal(report.status, "review_required");
+  assert.equal(report.importEligible, false);
+  assert.ok(report.issues.some((item) => item.code === "MEDIA_RIGHTS_EVIDENCE_MISSING"));
 });
