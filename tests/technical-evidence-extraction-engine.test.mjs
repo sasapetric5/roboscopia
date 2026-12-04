@@ -304,7 +304,7 @@ test("extracts wrapped engineering labels, joint ranges and multi-column speed r
     "  Tool, linear       200 mm/s                           550 mm/s²                       60 mm/s",
     "  Tool,              100 °/s                            275 °/s²                       25 °/s",
     "  angular",
-  ].join("\\n");
+  ].join("\n");
   const report = extractEvidenceCandidates({
     text,
     documentSha256: sha,
@@ -321,10 +321,10 @@ test("extracts wrapped engineering labels, joint ranges and multi-column speed r
   assert.equal(jointRanges.length, 2);
   assert.ok(jointRanges.some((item) => /194.8°/.test(item.extractedValue)));
   assert.equal(jointSpeeds.length, 2);
-  assert.ok(jointSpeeds.some((item) => /132 °\\/s.*395 °\\/s².*57 °\\/s/.test(item.extractedValue)));
+  assert.ok(jointSpeeds.some((item) => /132 °\/s.*395 °\/s².*57 °\/s/.test(item.extractedValue)));
   assert.equal(toolSpeeds.length, 2);
-  assert.ok(toolSpeeds.some((item) => /200 mm\\/s.*550 mm\\/s².*60 mm\\/s/.test(item.extractedValue)));
-  assert.ok(toolSpeeds.some((item) => /100 °\\/s.*275 °\\/s².*25 °\\/s/.test(item.extractedValue)));
+  assert.ok(toolSpeeds.some((item) => /200 mm\/s.*550 mm\/s².*60 mm\/s/.test(item.extractedValue)));
+  assert.ok(toolSpeeds.some((item) => /100 °\/s.*275 °\/s².*25 °\/s/.test(item.extractedValue)));
   assert.ok(rows.every((item) => item.reviewStatus === "extracted_unverified" && item.factualVerification === "not_performed"));
   assert.equal(report.policy.automaticApproval, false);
   assert.equal(report.policy.catalogMutated, false);

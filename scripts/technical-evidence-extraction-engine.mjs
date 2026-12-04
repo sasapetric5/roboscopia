@@ -107,7 +107,7 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\\s{2,}/);
+    const cells = lines[index].trim().split(/\s{2,}/);
     if (cells.length < 2) continue;
     let label = cells[0].trim();
     const valueCells = cells.slice(1);
@@ -115,13 +115,13 @@ function extractLabelledTableRows(lines) {
 
     // PDF layout can wrap a left-column label independently of its value.
     if (/^operating$/i.test(label) && lines[index + 1]) {
-      const nextCells = lines[index + 1].trim().split(/\\s{2,}/);
+      const nextCells = lines[index + 1].trim().split(/\s{2,}/);
       if (nextCells[0]?.trim().toLowerCase() === "temperature" && nextCells.length > 1) {
         label = "Operating temperature";
         valueCells.push(nextCells.slice(1).join(" "));
         consumedLabelLine = true;
       }
-    } else if (/^tool,$/i.test(label) && /^\\s*angular\\s*$/.test(lines[index + 1] ?? "")) {
+    } else if (/^tool,$/i.test(label) && /^\s*angular\s*$/.test(lines[index + 1] ?? "")) {
       label = "Tool, angular";
       consumedLabelLine = true;
     }
@@ -139,7 +139,7 @@ function extractLabelledTableRows(lines) {
     for (; nextIndex < lines.length; nextIndex++) {
       const continuation = lines[nextIndex];
       if (!continuation.trim()) break;
-      if (!/^\\s{12,}\\S/.test(continuation)) break;
+      if (!/^\s{12,}\S/.test(continuation)) break;
       valueLines.push(normalizeSpace(continuation));
     }
     const value = normalizeSpace(valueLines.join(" "));
