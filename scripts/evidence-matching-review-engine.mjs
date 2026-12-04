@@ -26,6 +26,22 @@ const FIELD_ALIASES = new Map([
   ["height", ["height", "overall height", "standing height"]],
   ["dimensions", ["dimensions", "standing dimensions"]],
   ["torque", ["torque", "maximum joint torque", "joint torque"]],
+  ["material", ["material", "materials", "construction material"]],
+  ["motors", ["motor", "motors", "motor type", "motor configuration"]],
+  ["gearing", ["gearing", "gearbox", "gearboxes", "transmission", "drive transmission"]],
+  ["position_reference", ["position reference", "homing reference", "limit switches", "inductive sensors", "joint encoders"]],
+  ["brakes", ["brakes", "brake", "holding brake"]],
+  ["power_supply", ["power supply", "supply voltage", "input voltage", "operating voltage"]],
+  ["operating_temperature", ["operating temperature", "ambient temperature", "temperature range"]],
+  ["tool_connections", ["tool connections", "tool connector", "gripper connector", "pneumatic lines"]],
+  ["inputs_outputs", ["inputs and outputs", "i/o", "digital inputs", "digital outputs", "e-stop input"]],
+  ["pc_connection", ["pc connection", "computer connection", "serial connection", "usb connection", "command cycle"]],
+  ["joint_ranges", ["joint ranges", "joint range", "joint limits", "range of motion"]],
+  ["joint_speed_limits", ["joint speed limits", "joint-specific speed", "joint maximum speed"]],
+  ["tool_speed_limits", ["tool speed limits", "tool linear speed", "tool angular speed"]],
+  ["buses", ["buses", "can bus", "communication bus"]],
+  ["mounting", ["mounting", "mounting pattern", "base mounting"]],
+  ["control", ["controller", "control", "control board", "motor drivers"]],
 ]);
 const FIELD_BY_LABEL = new Map([...FIELD_ALIASES].flatMap(([field, labels]) => [[norm(field), field], ...labels.map((label) => [norm(label), field])]));
 const UNIT_GROUPS = {

@@ -120,3 +120,41 @@ test("accepts only explicitly declared related source IDs as source lineage", ()
   assert.equal(report.matches[0].status, "value_match_unverified");
   assert.equal(report.matches[0].identity.declaredRelatedSourceMatch, true);
 });
+
+
+test("maps PAROL6 descriptive engineering labels to distinct evidence fields", () => {
+  const cases = [
+    ["Material", "material"], ["Motors", "motors"], ["Gearing", "gearing"],
+    ["Position reference", "position_reference"], ["Brakes", "brakes"],
+    ["Power supply", "power_supply"], ["Operating temperature", "operating_temperature"],
+    ["Tool connections", "tool_connections"], ["Inputs and outputs", "inputs_outputs"],
+    ["PC connection", "pc_connection"], ["Joint ranges", "joint_ranges"],
+    ["Joint speed limits", "joint_speed_limits"], ["Tool speed limits", "tool_speed_limits"],
+    ["Buses", "buses"], ["Mounting", "mounting"], ["Controller", "control"],
+  ];
+  for (const [specification, expectedField] of cases) {
+    const localClaim = { ...claim, specification, value: "manufacturer-declared context", unit: "" };
+    const localCandidate = candidate({ field: expectedField, extractedValue: "manufacturer-declared context", unit: "", valueQualifier: true });
+    const report = buildEvidenceMatchingReport(db, { claims: [localClaim] }, [{ candidates: [localCandidate] }]);
+    assert.equal(report.matches[0].field, expectedField, specification);
+    assert.equal(report.matches[0].reviewRequired, true, specification);
+    assert.equal(report.matches[0].catalogMutationAllowed, false, specification);
+  }
+});
+
+test("preserves PAROL6 payload, reach and software-specific speed qualifiers for human review", () => {
+  const cases = [
+    ["Payload", "payload", "1 kg near base; 0.5 kg across full workspace; tool included"],
+    ["Reach", "reach", "408 mm to flange; 434 mm to standard pneumatic gripper TCP"],
+    ["Joint speed limits", "joint_speed_limits", "Python API 132 °/s; Commander 57 °/s"],
+    ["Tool speed limits", "tool_speed_limits", "Linear 200 mm/s API; Commander 60 mm/s"],
+  ];
+  for (const [specification, field, value] of cases) {
+    const localClaim = { ...claim, specification, value, unit: "" };
+    const localCandidate = candidate({ field, extractedValue: value, unit: "", valueQualifier: true });
+    const report = buildEvidenceMatchingReport(db, { claims: [localClaim] }, [{ candidates: [localCandidate] }]);
+    assert.equal(report.matches[0].field, field);
+    assert.equal(report.matches[0].status, "non_scalar_review");
+    assert.equal(report.matches[0].reviewRequired, true);
+  }
+});
