@@ -134,6 +134,15 @@ export async function auditKnowledgeBaseArchives({ robotsDir, cncDir, mediaFile 
         if (item.published === true && ["unknown", "restricted", "permission_not_confirmed"].includes(item.rightsStatus)) {
           issues.push({ severity: "error", code: "UNCLEARED_MEDIA_PUBLISHED", path, message: "Unknown, restricted or unconfirmed media rights cannot be published." });
         }
+        if (["own", "licensed", "permission_granted"].includes(item.rightsStatus)) {
+          const hasEvidence = Boolean(item.rightsEvidence?.evidenceUrl || item.rightsEvidence?.documentId || item.license?.evidenceUrl);
+          if (!hasEvidence) {
+            issues.push({ severity: "warning", code: "MEDIA_RIGHTS_EVIDENCE_MISSING", path, message: "A declared rights status is not proof by itself; attach a rights evidence URL or document ID before production migration." });
+          }
+          if (!Array.isArray(item.permittedUse) || item.permittedUse.length === 0) {
+            issues.push({ severity: "warning", code: "MEDIA_PERMITTED_USE_MISSING", path, message: "Permitted use is not explicitly enumerated." });
+          }
+        }
         if (item._sample === true) {
           issues.push({ severity: "warning", code: "SAMPLE_MEDIA_RECORD", path, message: "Sample media metadata must be reviewed before migration." });
         }
