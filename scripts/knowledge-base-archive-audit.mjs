@@ -43,6 +43,9 @@ async function loadModels(root, domain, issues) {
     if (model._sample === true || model.id.startsWith("primer-") || String(model.manufacturerId || "").startsWith("primer-")) {
       issues.push({ severity: "warning", code: "SAMPLE_MODEL_NOT_IMPORTABLE", path, message: "Demonstration/seed model identity must not be imported as a real manufacturer record." });
     }
+    if (!Array.isArray(model.sources) || model.sources.length === 0) {
+      issues.push({ severity: "warning", code: "MODEL_SOURCES_MISSING", path: `${path}.sources`, message: "Model has no source records; technical claims cannot be evidence-matched." });
+    }
     for (const [index, source] of (model.sources || []).entries()) {
       let url;
       try { url = new URL(source.url); } catch { url = null; }
@@ -53,22 +56,35 @@ async function loadModels(root, domain, issues) {
       }
     }
   }
+
+  const indexPath = join(root, "index.json");
+  try {
+    const index = await readJson(indexPath);
+    if (!Array.isArray(index.models)) throw new Error("index.models must be an array");
+    const indexedIds = index.models.map((item) => item?.id).filter(Boolean).sort();
+    const modelIds = [...models.keys()].sort();
+    if (JSON.stringify(indexedIds) !== JSON.stringify(modelIds)) {
+      issues.push({ severity: "error", code: "STALE_CATALOG_INDEX", path: indexPath, message: "Generated index IDs do not exactly match model files." });
+    }
+  } catch (error) {
+    issues.push({ severity: "warning", code: "CATALOG_INDEX_UNAVAILABLE", path: indexPath, message: error.message });
+  }
   return models;
 }
-
-function checkRelations(models, targets, sourceDomain, targetDomain, issues) {
+function checkRelations(models, robots, cnc, sourceDomain, issues) {
   for (const [id, model] of models) {
     for (const [index, relation] of (model.relatedModels || []).entries()) {
       const path = `${sourceDomain}:${id}.relatedModels[${index}]`;
-      if (!relation || relation.type !== targetDomain || typeof relation.id !== "string") {
-        issues.push({ severity: "error", code: "RELATION_SHAPE_INVALID", path, message: `Expected a ${targetDomain} relation with a string ID.` });
+      const targetType = relation?.type;
+      const targets = targetType === "robot" ? robots : targetType === "cnc" ? cnc : null;
+      if (!targets || typeof relation.id !== "string" || !relation.id || typeof relation.relation !== "string" || !relation.relation) {
+        issues.push({ severity: "error", code: "RELATION_SHAPE_INVALID", path, message: "Relationship requires type=robot|cnc, a target ID and a relation label." });
       } else if (!targets.has(relation.id)) {
-        issues.push({ severity: "error", code: "RELATION_TARGET_MISSING", path, message: `Referenced ${targetDomain} model "${relation.id}" does not resolve.` });
+        issues.push({ severity: "error", code: "RELATION_TARGET_MISSING", path, message: `Referenced ${targetType} model "${relation.id}" does not resolve.` });
       }
     }
   }
 }
-
 export async function auditKnowledgeBaseArchives({ robotsDir, cncDir, mediaFile }) {
   const issues = [];
   const robotsRoot = resolve(robotsDir);
@@ -95,8 +111,8 @@ export async function auditKnowledgeBaseArchives({ robotsDir, cncDir, mediaFile 
     }
   }
 
-  checkRelations(robots, cnc, "robot", "cnc", issues);
-  checkRelations(cnc, robots, "cnc", "robot", issues);
+  checkRelations(robots, robots, cnc, "robot", issues);
+  checkRelations(cnc, robots, cnc, "cnc", issues);
 
   if (mediaFile) {
     try {
