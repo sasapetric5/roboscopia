@@ -247,7 +247,7 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
     " Control              PAROL6 control board (STM32F446, six TMC5160 drivers)",
     "",
     " PC connection        USB, serial at 3 Mbaud, 100 Hz command cycle",
-  ].join("\\n");
+  ].join("\n");
   const report = extractEvidenceCandidates({
     text,
     documentSha256: sha,
@@ -278,7 +278,7 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
 
 test("does not duplicate scalar candidates when a matching labelled table row is captured", () => {
   const report = extractEvidenceCandidates({
-    text: "Specifications\\n\\n Payload              1 kg near the base, 0.5 kg across the full workspace",
+    text: "Specifications\n\n Payload              1 kg near the base, 0.5 kg across the full workspace",
   });
   const payload = report.candidates.filter((item) => item.field === "payload");
   assert.equal(payload.length, 1);

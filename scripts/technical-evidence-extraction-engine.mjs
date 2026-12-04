@@ -78,53 +78,46 @@ function findSection(lines, currentIndex) {
 
 const TABLE_FIELD_LABELS = [
   ["degrees of freedom", "degrees_of_freedom"],
-  ["reach", "reach"],
-  ["payload", "payload"],
+  ["position reference", "position_reference"],
+  ["power consumption", "power"],
+  ["power supply", "power_supply"],
+  ["operating temperature", "operating_temperature"],
+  ["tool connections", "tool_connections"],
+  ["inputs and outputs", "inputs_outputs"],
+  ["PC connection", "pc_connection"],
+  ["joint ranges", "joint_ranges"],
+  ["CAN bus", "buses"],
   ["repeatability", "repeatability"],
-  ["weight", "mass"],
-  ["mass", "mass"],
+  ["payload", "payload"],
   ["material", "material"],
   ["motors", "motors"],
   ["gearing", "gearing"],
-  ["position reference", "position_reference"],
   ["brakes", "brakes"],
-  ["power supply", "power_supply"],
-  ["power consumption", "power"],
   ["control", "control"],
-  ["PC connection", "pc_connection"],
-  ["I/O", "inputs_outputs"],
-  ["inputs and outputs", "inputs_outputs"],
-  ["buses", "buses"],
-  ["CAN bus", "buses"],
-  ["tool connections", "tool_connections"],
   ["mounting", "mounting"],
-  ["operating temperature", "operating_temperature"],
-  ["joint ranges", "joint_ranges"],
+  ["buses", "buses"],
+  ["reach", "reach"],
+  ["weight", "mass"],
+  ["mass", "mass"],
+  ["I/O", "inputs_outputs"],
 ];
 
 function extractLabelledTableRows(lines) {
   const rows = [];
-  const alternatives = TABLE_FIELD_LABELS
-    .map(([label]) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\function containsExactModelName(documentText, modelName) {"))
-    .sort((a, b) => b.length - a.length)
-    .join("|");
-  const rowPattern = new RegExp("^\\s{0,8}(" + alternatives + ")\\s{2,}(.+?)\\s*$", "i");
   for (let index = 0; index < lines.length; index++) {
-    const match = lines[index].match(rowPattern);
+    const match = lines[index].match(/^\s{0,8}(.{2,30}?)\s{2,}(.+?)\s*$/);
     if (!match) continue;
-    const label = match[1].toLowerCase();
-    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label)?.[1];
+    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === match[1].trim().toLowerCase())?.[1];
     if (!field) continue;
     const valueLines = [normalizeSpace(match[2])];
     for (let next = index + 1; next < lines.length; next++) {
       const continuation = lines[next];
       if (!continuation.trim()) break;
-      if (!/^\\s{12,}\\S/.test(continuation)) break;
-      if (rowPattern.test(continuation)) break;
+      if (!/^\s{12,}\S/.test(continuation)) break;
       valueLines.push(normalizeSpace(continuation));
     }
     const value = normalizeSpace(valueLines.join(" "));
-    if (value) rows.push({ field, fieldLabel: match[1], value, line: index + 1, quote: normalizeSpace([match[1], ...valueLines].join(" | ")) });
+    if (value) rows.push({ field, fieldLabel: match[1].trim(), value, line: index + 1, quote: normalizeSpace([match[1].trim(), ...valueLines].join(" | ")) });
   }
   return rows;
 }
@@ -216,7 +209,7 @@ export function extractEvidenceCandidates({
   // Preserve complete engineering table cells (including conditions and wrapped lines).
   // When a table row is found, it replaces any narrower scalar match from the same row.
   for (const page of pages) {
-    const lines = page.text.split(/\\r?\\n/);
+    const lines = page.text.split(/\r?\n/);
     for (const row of extractLabelledTableRows(lines)) {
       const candidateMaterial = [
         documentSha256 ?? sha256(text), page.page, row.line, row.field, row.value,
