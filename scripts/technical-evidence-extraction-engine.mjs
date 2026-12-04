@@ -105,19 +105,20 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const match = lines[index].match(/^\s{0,8}(.{2,30}?)\s{2,}(.+?)\s*$/);
-    if (!match) continue;
-    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === match[1].trim().toLowerCase())?.[1];
+    const cells = lines[index].trim().split(/\\s{2,}/);
+    if (cells.length < 2) continue;
+    const label = cells[0].trim();
+    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label.toLowerCase())?.[1];
     if (!field) continue;
-    const valueLines = [normalizeSpace(match[2])];
+    const valueLines = [normalizeSpace(cells.slice(1).join(" "))];
     for (let next = index + 1; next < lines.length; next++) {
       const continuation = lines[next];
       if (!continuation.trim()) break;
-      if (!/^\s{12,}\S/.test(continuation)) break;
+      if (!/^\\s{12,}\\S/.test(continuation)) break;
       valueLines.push(normalizeSpace(continuation));
     }
     const value = normalizeSpace(valueLines.join(" "));
-    if (value) rows.push({ field, fieldLabel: match[1].trim(), value, line: index + 1, quote: normalizeSpace([match[1].trim(), ...valueLines].join(" | ")) });
+    if (value) rows.push({ field, fieldLabel: label, value, line: index + 1, quote: normalizeSpace([label, ...valueLines].join(" | ")) });
   }
   return rows;
 }
