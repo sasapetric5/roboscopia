@@ -126,3 +126,11 @@ scripts/parol6-evidence-pipeline.mjs already contains a read-only bridge for Evi
 - Deployment, DNS, paid services and infrastructure changes: **none performed**.
 
 This audit is a guardrail for the next implementation phase, not a declaration that either archive is production-ready.
+
+## 10. Local PAROL6 execution path added (2026-12-04)
+
+Added `scripts/run-parol6-evidence-pipeline.mjs` (commit `f54dc060303ed8cd840879c1dc8dd9d1120e704c`). This is a local-only runner: it accepts a local PDF path, verifies the complete file SHA-256 against the registered Evidence Package before extraction, uses the existing `pdftotext`-based extraction engine, applies the scoped PROCESS rights decision, runs deterministic Evidence Matching and produces a pilot-only JSON report. It refuses a different PDF, does not fetch URLs, does not use OCR, does not approve claims and cannot mutate the catalog. Output creation is exclusive (`wx`) with restrictive file mode.
+
+The Library copy `483727036.pdf` was materialized for a read-only source check. Its actual SHA-256 is `e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f`, byte size 13,776,175 and page count 402, matching the Evidence Package metadata. `pdfinfo` and `pdftotext -layout` succeeded. Pages 53–55 and 215 were inspected directly: the specifications table, joint-range table, multi-column speed table, and the explanatory payload passage are present at the registered locators. This validates the local source file and its page structure; it is not yet a completed run of the repository's Node pipeline against the real PDF.
+
+**Execution status:** the new runner commit has no associated GitHub Actions run visible through the workflow-run lookup. Do not mark its automated tests or real-PDF matching as passed until a run is observed or the runner is executed in a checkout with the local PDF available. The original PDF remains outside the repository.
