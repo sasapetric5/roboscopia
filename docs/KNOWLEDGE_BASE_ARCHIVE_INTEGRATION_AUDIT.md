@@ -78,18 +78,20 @@ Proposed target model:
 1. Define and version the canonical CNC schema and manufacturer/family/model identity rules.
 2. Define the shared typed relationship contract and strict cross-catalog resolver.
 3. Define one media asset and rights-evidence contract; preserve unknown rights as blocked.
-4. Build read-only import adapters for the two archive formats. Emit a migration report; do not write canonical data.
-5. Add fixtures for missing catalogs, unresolved IDs, duplicate IDs, invalid source URLs, contradictory verification states, unknown rights and expired permissions.
-6. Add integration tests proving that unresolved references and uncleared media cannot become publication-eligible.
-7. Only after the migration report contains real, attributable records, review each proposed canonical mapping and migrate approved records.
-8. Run the complete existing test suite, Data Quality Audit, Evidence Registry audit and Publication Readiness checks.
-9. Deployment remains a separate final action requiring explicit approval.
+4. Run the new read-only cross-catalog audit (`scripts/knowledge-base-archive-audit.mjs`) against extracted archives. It checks catalog presence, model/manufacturer IDs, bidirectional robot↔CNC references, placeholder sources and media entity/rights references. It emits a report and never writes canonical data.
+5. Build format-specific read-only migration adapters only after the archive schemas and real source records are stable. Emit a migration report; do not write canonical data.
+6. Add/extend fixtures for duplicate IDs, invalid source URLs, contradictory verification states and expired permissions as the migration adapter is implemented.
+7. Keep integration tests proving that unresolved references and uncleared media cannot become publication-eligible.
+8. Only after the migration report contains real, attributable records, review each proposed canonical mapping and migrate approved records.
+9. Run the complete existing test suite, Data Quality Audit, Evidence Registry audit and Publication Readiness checks.
+10. Deployment remains a separate final action requiring explicit approval.
 
 ## 7. Current outcome
 
 - Archive-local validators and index builders: **passed**.
 - Archive factual/source verification: **not established**.
-- Cross-catalog integration: **not implemented**.
+- Read-only cross-catalog archive audit: **implemented and locally tested**; canonical catalog integration remains **not implemented**.
+- New tests for valid links, missing counterpart catalogs, unresolved model/media references, placeholder data and uncleared media: **5/5 passed locally**.
 - Media ownership/permission proof: **not established by the archive validator**.
 - Production publication readiness: **not established**.
 - Canonical catalog mutation: **none performed**.
