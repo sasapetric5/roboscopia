@@ -43,6 +43,19 @@ test("preserves page boundaries and document hash in candidate IDs", () => {
   assert.equal(report.candidates[0].documentSha256, sha);
 });
 
+test("does not count pdftotext trailing form-feed as an extra PDF page", () => {
+  const pages = Array.from({ length: 402 }, (_, index) => index === 52 ? "Payload: 1 kg" : "Page content");
+  const report = extractEvidenceCandidates({
+    text: pages.join("\\f") + "\\f",
+    documentSha256: sha,
+    documentName: "parol6-manual.pdf",
+    documentContentType: "application/pdf",
+  });
+  assert.equal(report.counts.pages, 402);
+  assert.equal(report.document.pageCount, 402);
+  assert.equal(report.candidates[0].evidenceLocator.page, 53);
+});
+
 test("does not classify an official-looking URL as verified evidence", () => {
   const report = extractEvidenceCandidates({
     text: "Payload: 10 kg",
