@@ -44,7 +44,7 @@ test("preserves page boundaries and document hash in candidate IDs", () => {
 });
 
 test("does not count pdftotext trailing form-feed as an extra PDF page", () => {
-  const pages = Array.from({ length: 402 }, (_, index) => index === 52 ? "Payload: 1 kg" : "Page content");
+  const pages = Array.from({ length: 402 }, (_, index) => index === 52 ? "Payload: 1 kg" : index === 401 ? "End of document" : "Page content");
   const report = extractEvidenceCandidates({
     text: pages.join("\f") + "\f",
     documentSha256: sha,
