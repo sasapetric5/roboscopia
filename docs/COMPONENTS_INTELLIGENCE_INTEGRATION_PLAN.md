@@ -1,0 +1,124 @@
+# Components + Intelligence — integration contract and staged plan
+
+Status: architecture proposal; no runtime integration enabled.
+Target branch: main.
+Scope: integrate the Components and Intelligence modules from the 2026-12-04 ZIP archives with the existing ROBOSCOPIA data model without copying canonical records or changing publication state.
+
+## 1. Current repository facts
+
+- Robotics canonical catalog: `data/robots.json`, schema version 2.1.0.
+- Robot model identity is the stable `records[].id`; manufacturer and family identity are normalized through `manufacturerId` and `familyId`.
+- The same file currently contains the normalized source registry in `sources[]`; specification-level source references use `sourceId` and provenance metadata.
+- Evidence-document registry is separate at `data/evidence-document-registry.json`; evidence packages are kept separately.
+- Existing comparison runtime is read-only and uses `agents/comparison-compatibility-agent.mjs` and `agents/roboscopia-supervisor.mjs`.
+- The current repository listing does not contain `data/robots/models` or `data/cnc/models`. Do not assume either path exists.
+- The canonical CNC model schema and storage path have not yet been confirmed. CNC research agents are not themselves a canonical CNC catalog.
+
+## 2. Source-of-truth boundaries
+
+| Domain | Authoritative owner | Integration rule |
+|---|---|---|
+| Robot identity and specifications | `data/robots.json` | Components and Intelligence reference stable robot IDs; never clone or overwrite records. |
+| CNC identity and specifications | To be established by a separate canonical CNC schema decision | Do not import ZIP demo data or create production CNC identities until the canonical source is confirmed. |
+| Manufacturers and families | Canonical domain registry | Reuse existing IDs; no inferred manufacturers or family merges. |
+| Sources | Existing Source Registry | Reuse `sourceId`; a URL alone does not make a claim verified. |
+| Documents and extracted evidence | Evidence Document Registry / Evidence Packages | Reference document/evidence IDs; do not duplicate source or document registries. |
+| Components | New linked domain, pending schema approval | A component has its own identity only when supported by documentation; links to robot/CNC models are foreign references. |
+| Intelligence | Read-only derived service | Query canonical records and registries; do not own a parallel catalog. |
+| Marketplace | Separate future commercial domain | Seller claims, listing prices and availability must never overwrite canonical technical facts. |
+
+## 3. Proposed shared identifier contract
+
+- `modelRef`: `{ domain: "robot" | "cnc", modelId: string }`. The ID must resolve in the corresponding canonical domain.
+- `componentId`: stable, non-recycled component identity. Manufacturer part numbers remain aliases/identifiers, not substitutes for source-backed identity.
+- `sourceId`: must resolve in the existing Source Registry. Unknown IDs fail validation.
+- `documentId` / `evidencePackageId`: optional references to the existing evidence registries; no duplicate document objects.
+- `configurationId`: optional and valid only when the canonical model defines that configuration. Do not infer applicability from the parent model.
+- `verificationStatus`: preserve existing states such as `source_linked_unverified`, `verified`, `conflicting`, `outdated`, `missing_source`, and `rejected`. Never upgrade status automatically because a module test passed.
+
+This is a proposed interface contract, not a migration instruction. Exact field names must be reconciled with the ZIP module schemas before implementation.
+
+## 4. Components module integration
+
+1. Keep the ZIP's component taxonomy and UI code isolated while reviewing it; do not copy its sample catalog into canonical data.
+2. Replace permissive compatibility-target validation with strict domain-aware resolution. Missing canonical model directories or registries must produce an explicit integration-blocked result, not a successful "target exists" fallback.
+3. Keep standalone demo validation separate from strict repository integration validation.
+4. Reject production component records whose source IDs do not resolve, whose source URLs are placeholders (including `example.com`), or whose target model/configuration does not exist.
+5. Require evidence for technical values and preserve original units, qualifiers, applicability and rights state.
+6. Use the existing canonical model IDs and source IDs; do not generate duplicate robot/CNC model records.
+7. Only add documented real components after the source, identity and applicability checks pass. Sample manufacturers and records remain test fixtures only.
+
+## 5. Intelligence module integration
+
+1. Replace the ZIP catalog builder's assumption that both `data/robots/models` and `data/cnc/models` exist with explicit adapters to the actual canonical schemas.
+2. The builder must fail closed or leave its output untouched when a required source domain is missing; it must never overwrite a non-empty catalog with an empty result after silently skipping missing directories.
+3. Prefer a read-only runtime over generating a second canonical catalog. Any derived index must be reproducible and disposable.
+4. Reuse the existing comparison agent and supervisor where their contracts fit. Avoid a second comparison policy or a hidden overall score.
+5. Preserve model/configuration boundaries, source provenance, qualifiers, units, conflicting claims and evidence status in all comparison results.
+6. Recommendations must state their criteria and evidence basis; they must not imply objective ranking when records are incomplete or incomparable.
+7. Keep the AI assistant optional and disabled by default until security, rate limiting, budget controls and provider approval are complete.
+
+## 6. Integration test matrix
+
+| Test | Expected result |
+|---|---|
+| Valid robot model reference | Resolves to exactly one canonical robot record. |
+| Missing robot ID | Fails; no synthetic fallback. |
+| CNC reference while canonical CNC source is absent | Explicitly blocked; not treated as valid. |
+| Unknown source ID | Fails validation. |
+| Placeholder `example.com` source | Rejected from production fixture set. |
+| Sample manufacturer/model | Remains test-only and cannot enter canonical data. |
+| Configuration-specific value without matching configuration evidence | Quarantined / not applicable; never inherited. |
+| Conflicting source claims | Both retained with conflict status; no automatic winner. |
+| Missing source directory during Intelligence build | Non-zero failure or no-write; existing output preserved. |
+| Empty input domain | Explicit empty-input failure unless an intentional empty build is separately authorized. |
+| Comparison of incomparable units/conditions | Marked incomparable or qualified; no aggregate score. |
+| Runtime query | Read-only; no canonical catalog or registry mutation. |
+| AI provider unavailable / secret absent | Assistant remains disabled; core search/comparison still work. |
+| AI rate limit exceeded | Request rejected safely; no provider call. |
+| Regression run | Existing Data Engine, evidence, rights, matching and catalog tests remain green. |
+
+## 7. AI Assistant security gate
+
+Before any public endpoint is enabled:
+- Apply edge/platform rate limiting and per-client quotas.
+- Add request-size, schema, timeout and concurrency limits.
+- Keep provider credentials in server-side secrets only; never in browser bundles or repository files.
+- Add budget ceilings and usage logging with no sensitive prompt retention by default.
+- Treat user documents and retrieved content as untrusted data; defend against prompt injection.
+- Validate response structure and evidence references; unsupported technical claims must not be emitted as facts.
+- Return a safe disabled/unavailable response when configuration is absent.
+- Verify the provider, model, pricing and any paid usage with the project owner before activation.
+
+## 8. Delivery sequence and gates
+
+- Gate 0 — confirm canonical robot/source/evidence interfaces and decide the future CNC canonical schema. Documentation only.
+- Gate 1 — strict Components integration validator and read-only adapters.
+- Gate 2 — source-backed real component candidates, initially quarantined; no automatic publication.
+- Gate 3 — read-only Intelligence adapters and fail-closed index builder.
+- Gate 4 — integration and negative tests against actual canonical records.
+- Gate 5 — AI security and rate-limit review; provider remains disabled until separately approved.
+- Gate 6 — full regression audit and artifact review.
+- Deployment is a separate final step and requires explicit approval.
+
+## 9. Explicit non-goals
+
+This plan does not authorize:
+- replacing or bulk-importing either ZIP catalog;
+- modifying canonical robot/CNC records or verification decisions;
+- inventing manufacturers, models, part numbers, specifications or source URLs;
+- enabling paid Anthropic/API usage;
+- creating Cloudflare resources, secrets, rate-limit rules or public endpoints;
+- changing DNS, production settings or deployment state;
+- automatic approval, publication or catalog mutation.
+
+## 10. Immediate next implementation task
+
+After this contract is reviewed, implement a strict, read-only repository integration validator that:
+1. validates robot IDs against `data/robots.json`;
+2. validates source IDs against the existing `sources[]` registry;
+3. reports CNC integration as blocked until a canonical CNC catalog/schema is explicitly identified;
+4. rejects placeholder sample data in production mode;
+5. never writes to canonical data.
+
+Run it against a temporary fixture first, then against the repository data. Keep the ZIP standalone validators intact for demo-module development.
