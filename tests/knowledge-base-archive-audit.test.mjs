@@ -12,8 +12,8 @@ async function fixture(t) {
   const cncDir = join(root, "cnc");
   await mkdir(join(robotsDir, "models"), { recursive: true });
   await mkdir(join(cncDir, "models"), { recursive: true });
-  const robot = { id: "robot-a", manufacturerId: "maker-robot", sources: [{ url: "https://maker.example/products/robot-a" }], relatedModels: [{ type: "cnc", id: "cnc-a" }] };
-  const cnc = { id: "cnc-a", manufacturerId: "maker-cnc", sources: [{ url: "https://maker.example/products/cnc-a" }], relatedModels: [{ type: "robot", id: "robot-a" }] };
+  const robot = { id: "robot-a", manufacturerId: "maker-robot", sources: [{ url: "https://maker.example/products/robot-a" }], relatedModels: [{ type: "cnc", id: "cnc-a", relation: "machine_tending" }] };
+  const cnc = { id: "cnc-a", manufacturerId: "maker-cnc", sources: [{ url: "https://maker.example/products/cnc-a" }], relatedModels: [{ type: "robot", id: "robot-a", relation: "machine_tending" }] };
   await writeFile(join(robotsDir, "manufacturers.json"), JSON.stringify({ manufacturers: [{ id: "maker-robot" }] }));
   await writeFile(join(cncDir, "manufacturers.json"), JSON.stringify({ manufacturers: [{ id: "maker-cnc" }] }));
   await writeFile(join(robotsDir, "models", "robot-a.json"), JSON.stringify(robot));
