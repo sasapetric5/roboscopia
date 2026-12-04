@@ -75,6 +75,60 @@ function findSection(lines, currentIndex) {
   return null;
 }
 
+
+const TABLE_FIELD_LABELS = [
+  ["degrees of freedom", "degrees_of_freedom"],
+  ["reach", "reach"],
+  ["payload", "payload"],
+  ["repeatability", "repeatability"],
+  ["weight", "mass"],
+  ["mass", "mass"],
+  ["material", "material"],
+  ["motors", "motors"],
+  ["gearing", "gearing"],
+  ["position reference", "position_reference"],
+  ["brakes", "brakes"],
+  ["power supply", "power_supply"],
+  ["power consumption", "power"],
+  ["control", "control"],
+  ["PC connection", "pc_connection"],
+  ["I/O", "inputs_outputs"],
+  ["inputs and outputs", "inputs_outputs"],
+  ["buses", "buses"],
+  ["CAN bus", "buses"],
+  ["tool connections", "tool_connections"],
+  ["mounting", "mounting"],
+  ["operating temperature", "operating_temperature"],
+  ["joint ranges", "joint_ranges"],
+];
+
+function extractLabelledTableRows(lines) {
+  const rows = [];
+  const alternatives = TABLE_FIELD_LABELS
+    .map(([label]) => label.replace(/[.*+?^${}()|[\]\\]/g, "\\function containsExactModelName(documentText, modelName) {"))
+    .sort((a, b) => b.length - a.length)
+    .join("|");
+  const rowPattern = new RegExp("^\\s{0,8}(" + alternatives + ")\\s{2,}(.+?)\\s*$", "i");
+  for (let index = 0; index < lines.length; index++) {
+    const match = lines[index].match(rowPattern);
+    if (!match) continue;
+    const label = match[1].toLowerCase();
+    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label)?.[1];
+    if (!field) continue;
+    const valueLines = [normalizeSpace(match[2])];
+    for (let next = index + 1; next < lines.length; next++) {
+      const continuation = lines[next];
+      if (!continuation.trim()) break;
+      if (!/^\\s{12,}\\S/.test(continuation)) break;
+      if (rowPattern.test(continuation)) break;
+      valueLines.push(normalizeSpace(continuation));
+    }
+    const value = normalizeSpace(valueLines.join(" "));
+    if (value) rows.push({ field, fieldLabel: match[1], value, line: index + 1, quote: normalizeSpace([match[1], ...valueLines].join(" | ")) });
+  }
+  return rows;
+}
+
 function containsExactModelName(documentText, modelName) {
   if (!modelName) return null;
   const escaped = Array.from(modelName).map((character) => "\\^$.*+?()[]{}|".includes(character) ? "\\\\" + character : character).join("");
@@ -158,8 +212,55 @@ export function extractEvidenceCandidates({
     }
   }
 
+
+  // Preserve complete engineering table cells (including conditions and wrapped lines).
+  // When a table row is found, it replaces any narrower scalar match from the same row.
+  for (const page of pages) {
+    const lines = page.text.split(/\\r?\\n/);
+    for (const row of extractLabelledTableRows(lines)) {
+      const candidateMaterial = [
+        documentSha256 ?? sha256(text), page.page, row.line, row.field, row.value,
+      ].join("|");
+      candidates.push({
+        candidateId: sha256(candidateMaterial).slice(0, 24),
+        candidateType: "technical_specification",
+        field: row.field,
+        fieldLabel: row.fieldLabel,
+        extractedValue: row.value,
+        valueQualifier: true,
+        unit: "",
+        exactMatch: row.quote,
+        evidenceQuote: row.quote.slice(0, 500),
+        evidenceLocator: { page: page.page, line: row.line, section: findSection(lines, row.line - 1) },
+        documentSha256: documentSha256 ?? sha256(text),
+        documentName: documentName ?? null,
+        sourceUrl: source.value,
+        sourceId: sourceId ?? null,
+        relatedSourceIds: Array.isArray(relatedSourceIds) ? relatedSourceIds : [],
+        sourceUrlIssue: source.issue,
+        modelId,
+        modelName: modelName ?? null,
+        modelMentionStatus: modelMatch === null ? "not_checked" : modelMatch ? "mention_found" : "not_found",
+        configurationId,
+        configurationMentionStatus: configurationMatch === null ? "not_checked" : configurationMatch ? "mention_found" : "not_found",
+        documentRevision,
+        documentDate,
+        extractionMethod: "labelled_table_row",
+        reviewStatus: "extracted_unverified",
+        factualVerification: "not_performed",
+      });
+    }
+  }
+  const tableRows = new Set(candidates
+    .filter((candidate) => candidate.extractionMethod === "labelled_table_row")
+    .map((candidate) => candidate.evidenceLocator.page + ":" + candidate.evidenceLocator.line + ":" + candidate.field));
+  const finalCandidates = candidates.filter((candidate) =>
+    candidate.extractionMethod === "labelled_table_row" ||
+    !tableRows.has(candidate.evidenceLocator.page + ":" + candidate.evidenceLocator.line + ":" + candidate.field)
+  );
+
   return {
-    extractionVersion: "1.0.0",
+    extractionVersion: "1.1.0",
     document: {
       name: documentName ?? null,
       contentType: documentContentType,
@@ -189,10 +290,10 @@ export function extractEvidenceCandidates({
     },
     counts: {
       pages: pages.length,
-      candidates: candidates.length,
-      candidateFields: [...new Set(candidates.map((candidate) => candidate.field))],
+      candidates: finalCandidates.length,
+      candidateFields: [...new Set(finalCandidates.map((candidate) => candidate.field))],
     },
-    candidates,
+    candidates: finalCandidates,
   };
 }
 

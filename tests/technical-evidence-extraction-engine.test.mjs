@@ -213,3 +213,74 @@ test("preserves registered source identity on the document and every extracted c
   assert.ok(report.candidates.length > 0);
   assert.ok(report.candidates.every((item) => item.sourceId === "src-0001" && item.relatedSourceIds.includes("src-0002")));
 });
+
+
+test("extracts aligned engineering table rows and preserves wrapped qualifiers as unverified context", () => {
+  const text = [
+    "Specifications",
+    "",
+    " Parameter            Value",
+    "",
+    " Degrees of freedom   6 revolute joints",
+    "",
+    " Reach                408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of",
+    "                      joint 1",
+    "",
+    " Payload              1 kg near the base, 0.5 kg across the full workspace",
+    "",
+    " Repeatability        0.1 mm",
+    "",
+    " Material             3D-printed PETG, steel shafts and bearings",
+    "",
+    " Motors               NEMA 17 stepper motors, one per joint",
+    "",
+    " Gearing              Planetary gearboxes (joints 2, 3, 6) and HTD3 belts (joints 1, 3, 4, 5)",
+    "",
+    " Position reference   Limit switches (joints 2, 3, 5) and inductive sensors (joints 1, 4, 6); no joint encoders",
+    "",
+    " Brakes               None: the arm falls when the motors lose power",
+    "",
+    " Power supply         24 V DC, 5 A, recommended for optimal robot performance (18 V minimum)",
+    "",
+    " Power consumption    About 40 W typical",
+    "",
+    " Control              PAROL6 control board (STM32F446, six TMC5160 drivers)",
+    "",
+    " PC connection        USB, serial at 3 Mbaud, 100 Hz command cycle",
+  ].join("\\n");
+  const report = extractEvidenceCandidates({
+    text,
+    documentSha256: sha,
+    documentName: "parol6-manual.pdf",
+    sourceUrl: "https://example.org/parol6-manual.pdf",
+    modelId: "parol6-pilot",
+    modelName: "PAROL6",
+  });
+  const rows = report.candidates.filter((item) => item.extractionMethod === "labelled_table_row");
+  const byField = Object.fromEntries(rows.map((item) => [item.field, item]));
+  assert.equal(report.extractionVersion, "1.1.0");
+  assert.equal(byField.degrees_of_freedom.extractedValue, "6 revolute joints");
+  assert.equal(byField.reach.extractedValue, "408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1");
+  assert.equal(byField.payload.extractedValue, "1 kg near the base, 0.5 kg across the full workspace");
+  assert.match(byField.material.extractedValue, /PETG, steel shafts and bearings/);
+  assert.match(byField.motors.extractedValue, /NEMA 17/);
+  assert.match(byField.position_reference.extractedValue, /no joint encoders/);
+  assert.match(byField.brakes.extractedValue, /arm falls when the motors lose power/);
+  assert.match(byField.power_supply.extractedValue, /18 V minimum/);
+  assert.match(byField.power.extractedValue, /40 W typical/);
+  assert.equal(byField.payload.evidenceLocator.page, 1);
+  assert.equal(byField.payload.evidenceLocator.line, 13);
+  assert.equal(byField.payload.reviewStatus, "extracted_unverified");
+  assert.equal(byField.payload.factualVerification, "not_performed");
+  assert.equal(report.policy.automaticApproval, false);
+  assert.equal(report.policy.catalogMutated, false);
+});
+
+test("does not duplicate scalar candidates when a matching labelled table row is captured", () => {
+  const report = extractEvidenceCandidates({
+    text: "Specifications\\n\\n Payload              1 kg near the base, 0.5 kg across the full workspace",
+  });
+  const payload = report.candidates.filter((item) => item.field === "payload");
+  assert.equal(payload.length, 1);
+  assert.equal(payload[0].extractionMethod, "labelled_table_row");
+});
