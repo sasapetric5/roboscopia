@@ -96,6 +96,7 @@ const TABLE_FIELD_LABELS = [
   ["gearing", "gearing"],
   ["brakes", "brakes"],
   ["control", "control"],
+  ["controller", "control"],
   ["mounting", "mounting"],
   ["buses", "buses"],
   ["reach", "reach"],
