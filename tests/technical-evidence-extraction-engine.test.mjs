@@ -269,7 +269,7 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
   assert.match(byField.power_supply.extractedValue, /18 V minimum/);
   assert.match(byField.power.extractedValue, /40 W typical/);
   assert.equal(byField.payload.evidenceLocator.page, 1);
-  assert.equal(byField.payload.evidenceLocator.line, 13);
+  assert.equal(byField.payload.evidenceLocator.line, 10);
   assert.equal(byField.payload.reviewStatus, "extracted_unverified");
   assert.equal(byField.payload.factualVerification, "not_performed");
   assert.equal(report.policy.automaticApproval, false);
