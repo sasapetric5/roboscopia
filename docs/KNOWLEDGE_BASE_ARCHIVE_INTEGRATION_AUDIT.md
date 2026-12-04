@@ -90,6 +90,28 @@ A design-only shared Manufacturer and Media contract is now documented in `docs/
 9. Run the complete existing test suite, Data Quality Audit, Evidence Registry audit and Publication Readiness checks.
 10. Deployment remains a separate final action requiring explicit approval.
 
+
+## 9. Latest CI and Phase 1 artifact verification (2026-12-04)
+
+The corrected fixture commit was followed by GitHub Actions workflow **#347** (47421247904) on commit 701aa70529af9cd08aaf86a9d3ccf33d27b636d4; conclusion: **success**. All 23 principal job steps completed successfully, including the full test suite, Evidence Registry integrity audit, report generation, readiness calculation, extraction/acquisition CLI validation and artifact uploads. Workflow #346 (47421218147) for the fixture-fix commit was cancelled; #347 is the successful run to use for this checkpoint.
+
+The uploaded roboscopia-phase1-audit-reports ZIP was downloaded and inspected. Its authoritative readiness result is **BLOCKED_NO_EVIDENCE**, not ready:
+
+- 7 catalog records; 0 audit errors; 15 data-quality warnings.
+- 20 registered sources; 39 catalog claims.
+- 10 document-registry entries; 9 still report DOCUMENT_NOT_ACQUIRED.
+- 0 evidence packages and 0 extracted evidence candidates in the standard Phase 1 run.
+- 39 claims without evidence; 0 eligible; 39 quarantined.
+- Review Queue: 22 open items; none resolved or in review.
+- No canonical catalog mutation; automatic approval remains disabled.
+
+The parser benchmark ZIP was also inspected. It executed Poppler, OpenDataLoader 2.5.23 and Docling 2.151.1 against **one synthetic two-page fixture**. All three found the five expected snippets and four expected table rows in that fixture. This is a successful execution/fixture-recall check only; it is not a production-document accuracy benchmark and does not establish PAROL6 extraction coverage.
+
+### PAROL6 integration boundary
+
+scripts/parol6-evidence-pipeline.mjs already contains a read-only bridge for Evidence Package → scoped Rights Decision → extraction report → Evidence Matching → review queue. It checks document SHA-256/source identity/page count, candidate document/source/model identity, page locators and claim coverage; it does not approve claims or mutate the catalog. However, the current documentation-pilot-audit.mjs deliberately keeps the PAROL6 pilot separate from catalog claims (catalogClaimMatching: false), and the standard #347 Phase 1 run did not execute this bridge with a real extraction report. The pilot audit's 21 candidates and zero structural errors therefore must not be represented as 21 matched or verified claims.
+
+**Next implementation gate:** run the bridge against an extraction report produced from the exact locally held PAROL6 PDF (matching SHA-256 e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f), inspect every candidate's field, value, qualifier and printed-page locator, then resolve any matcher/locator gaps. Keep results in a pilot-only report and review queue until a separate decision explicitly authorizes catalog mapping. The original PDF must remain outside the public repository.
 ## 8. Current outcome
 
 - Archive-local validators and index builders: **passed**.
