@@ -329,3 +329,25 @@ test("extracts wrapped engineering labels, joint ranges and multi-column speed r
   assert.equal(report.policy.automaticApproval, false);
   assert.equal(report.policy.catalogMutated, false);
 });
+
+test("maps the descriptive Controller table label to the control evidence field", () => {
+  const report = extractEvidenceCandidates({
+    text: [
+      "Technical data",
+      "",
+      " Controller            STM32F446 controller with six TMC5160 stepper drivers",
+    ].join("\n"),
+    documentSha256: sha,
+    documentName: "controller-label-fixture.txt",
+    modelId: "parol6-pilot",
+    modelName: "PAROL6",
+  });
+  const rows = report.candidates.filter((item) => item.extractionMethod === "labelled_table_row" && item.field === "control");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].fieldLabel, "Controller");
+  assert.match(rows[0].extractedValue, /STM32F446 controller with six TMC5160 stepper drivers/);
+  assert.equal(rows[0].reviewStatus, "extracted_unverified");
+  assert.equal(rows[0].factualVerification, "not_performed");
+  assert.equal(report.policy.automaticApproval, false);
+  assert.equal(report.policy.catalogMutated, false);
+});
