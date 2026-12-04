@@ -90,7 +90,7 @@ jobs:
       - name: Run evidence registry integrity audit
         run: |
           node scripts/evidence-registry-integrity-audit.mjs
-          node scripts/evidence-registry-integrity-audit.mjs --json > artifacts/evidence-registry-integrity-report.json
+          node scripts/evidence-registry-integrity-audit.mjs --json > artifacts/phase1/source-registry-audit.json
           node scripts/documentation-pilot-audit.mjs --json > artifacts/phase1/documentation-pilot-audit.json
       - name: Generate Phase 1 audit reports
         run: |
