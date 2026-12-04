@@ -146,9 +146,7 @@
               "basis"
             ],
             "properties": {
-              "processingPermitted": {
-                "const": true
-              }
+              "processingPermitted": {}
             }
           }
         }
