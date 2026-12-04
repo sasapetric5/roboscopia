@@ -105,7 +105,7 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\\s{2,}/);
+    const cells = lines[index].trim().split(/\s{2,}/);
     if (cells.length < 2) continue;
     const label = cells[0].trim();
     const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label.toLowerCase())?.[1];
@@ -114,7 +114,7 @@ function extractLabelledTableRows(lines) {
     for (let next = index + 1; next < lines.length; next++) {
       const continuation = lines[next];
       if (!continuation.trim()) break;
-      if (!/^\\s{12,}\\S/.test(continuation)) break;
+      if (!/^\s{12,}\S/.test(continuation)) break;
       valueLines.push(normalizeSpace(continuation));
     }
     const value = normalizeSpace(valueLines.join(" "));
@@ -122,6 +122,7 @@ function extractLabelledTableRows(lines) {
   }
   return rows;
 }
+
 
 function containsExactModelName(documentText, modelName) {
   if (!modelName) return null;
