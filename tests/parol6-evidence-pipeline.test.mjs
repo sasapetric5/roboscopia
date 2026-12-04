@@ -49,6 +49,7 @@ function parol6Text() {
   pages[214] = pageText([
     "Payload      1 kg near base; 0.5 kg at full reach; tool included",
   ]);
+  pages[401] = "End of document";
   return pages.join("\f");
 }
 
