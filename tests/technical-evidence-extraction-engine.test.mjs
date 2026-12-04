@@ -258,7 +258,7 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
   });
   const rows = report.candidates.filter((item) => item.extractionMethod === "labelled_table_row");
   const byField = Object.fromEntries(rows.map((item) => [item.field, item]));
-  assert.equal(report.extractionVersion, "1.1.0");
+  assert.equal(report.extractionVersion, "1.2.0");
   assert.equal(byField.degrees_of_freedom.extractedValue, "6 revolute joints");
   assert.equal(byField.reach.extractedValue, "408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1");
   assert.equal(byField.payload.extractedValue, "1 kg near the base, 0.5 kg across the full workspace");
