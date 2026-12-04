@@ -284,3 +284,48 @@ test("does not duplicate scalar candidates when a matching labelled table row is
   assert.equal(payload.length, 1);
   assert.equal(payload[0].extractionMethod, "labelled_table_row");
 });
+
+
+test("extracts wrapped engineering labels, joint ranges and multi-column speed rows", () => {
+  const text = [
+    "Technical data",
+    "  Operating                  Room temperature; printed parts limit motor temperatures (Currents and",
+    "  temperature                temperatures)",
+    "",
+    "Joint ranges",
+    "  Joint                 Range",
+    "  Joint 1               194.8° (±97.4°)",
+    "  Joint 2               113.4°",
+    "",
+    "Speeds",
+    "  Joint              Python API: maximum speed          Python API: acceleration       Commander: maximum speed",
+    "  Joint 1            132 °/s (15000 steps/s)            395 °/s²                       57 °/s (6500 steps/s)",
+    "  Joint 2            70 °/s (25000 steps/s)             211 °/s²                       51 °/s (18000 steps/s)",
+    "  Tool, linear       200 mm/s                           550 mm/s²                       60 mm/s",
+    "  Tool,              100 °/s                            275 °/s²                       25 °/s",
+    "  angular",
+  ].join("\\n");
+  const report = extractEvidenceCandidates({
+    text,
+    documentSha256: sha,
+    documentName: "parol6-manual.pdf",
+    sourceUrl: "https://docs.source-robotics.com/PAROL-docs/1/assets/PAROL6-manual.pdf",
+  });
+  const rows = report.candidates.filter((item) => item.extractionMethod === "labelled_table_row");
+  const operating = rows.find((item) => item.field === "operating_temperature");
+  const jointRanges = rows.filter((item) => item.field === "joint_ranges");
+  const jointSpeeds = rows.filter((item) => item.field === "joint_speed_limits");
+  const toolSpeeds = rows.filter((item) => item.field === "tool_speed_limits");
+  assert.equal(report.extractionVersion, "1.2.0");
+  assert.match(operating.extractedValue, /Room temperature.*motor temperatures.*temperatures/);
+  assert.equal(jointRanges.length, 2);
+  assert.ok(jointRanges.some((item) => /194.8°/.test(item.extractedValue)));
+  assert.equal(jointSpeeds.length, 2);
+  assert.ok(jointSpeeds.some((item) => /132 °\\/s.*395 °\\/s².*57 °\\/s/.test(item.extractedValue)));
+  assert.equal(toolSpeeds.length, 2);
+  assert.ok(toolSpeeds.some((item) => /200 mm\\/s.*550 mm\\/s².*60 mm\\/s/.test(item.extractedValue)));
+  assert.ok(toolSpeeds.some((item) => /100 °\\/s.*275 °\\/s².*25 °\\/s/.test(item.extractedValue)));
+  assert.ok(rows.every((item) => item.reviewStatus === "extracted_unverified" && item.factualVerification === "not_performed"));
+  assert.equal(report.policy.automaticApproval, false);
+  assert.equal(report.policy.catalogMutated, false);
+});

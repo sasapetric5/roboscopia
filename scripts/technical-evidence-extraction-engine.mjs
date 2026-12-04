@@ -86,6 +86,8 @@ const TABLE_FIELD_LABELS = [
   ["inputs and outputs", "inputs_outputs"],
   ["PC connection", "pc_connection"],
   ["joint ranges", "joint_ranges"],
+  ["tool, linear", "tool_speed_limits"],
+  ["tool, angular", "tool_speed_limits"],
   ["CAN bus", "buses"],
   ["repeatability", "repeatability"],
   ["payload", "payload"],
@@ -105,16 +107,39 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\s{2,}/);
+    const cells = lines[index].trim().split(/\\s{2,}/);
     if (cells.length < 2) continue;
-    const label = cells[0].trim();
-    const field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label.toLowerCase())?.[1];
+    let label = cells[0].trim();
+    const valueCells = cells.slice(1);
+    let consumedLabelLine = false;
+
+    // PDF layout can wrap a left-column label independently of its value.
+    if (/^operating$/i.test(label) && lines[index + 1]) {
+      const nextCells = lines[index + 1].trim().split(/\\s{2,}/);
+      if (nextCells[0]?.trim().toLowerCase() === "temperature" && nextCells.length > 1) {
+        label = "Operating temperature";
+        valueCells.push(nextCells.slice(1).join(" "));
+        consumedLabelLine = true;
+      }
+    } else if (/^tool,$/i.test(label) && /^\\s*angular\\s*$/.test(lines[index + 1] ?? "")) {
+      label = "Tool, angular";
+      consumedLabelLine = true;
+    }
+
+    let field = TABLE_FIELD_LABELS.find(([name]) => name.toLowerCase() === label.toLowerCase())?.[1];
+    // Joint rows are ambiguous without their column shape: two cells are
+    // joint-range rows; three or more cells are the multi-column speed table.
+    if (/^joint [1-6]$/i.test(label)) {
+      field = cells.length >= 3 ? "joint_speed_limits" : "joint_ranges";
+    }
     if (!field) continue;
-    const valueLines = [normalizeSpace(cells.slice(1).join(" "))];
-    for (let next = index + 1; next < lines.length; next++) {
-      const continuation = lines[next];
+
+    const valueLines = [normalizeSpace(valueCells.join(" "))];
+    let nextIndex = index + 1 + (consumedLabelLine ? 1 : 0);
+    for (; nextIndex < lines.length; nextIndex++) {
+      const continuation = lines[nextIndex];
       if (!continuation.trim()) break;
-      if (!/^\s{12,}\S/.test(continuation)) break;
+      if (!/^\\s{12,}\\S/.test(continuation)) break;
       valueLines.push(normalizeSpace(continuation));
     }
     const value = normalizeSpace(valueLines.join(" "));
@@ -122,7 +147,6 @@ function extractLabelledTableRows(lines) {
   }
   return rows;
 }
-
 
 function containsExactModelName(documentText, modelName) {
   if (!modelName) return null;
@@ -255,7 +279,7 @@ export function extractEvidenceCandidates({
   );
 
   return {
-    extractionVersion: "1.1.0",
+    extractionVersion: "1.2.0",
     document: {
       name: documentName ?? null,
       contentType: documentContentType,
