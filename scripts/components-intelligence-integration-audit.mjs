@@ -148,11 +148,12 @@ export function auditComponentsIntelligenceIntegration({
 
 async function main() {
   const args = process.argv.slice(2);
-  const robotPath = resolve(args[args.indexOf("--robots") + 1] || "data/robots.json");
-  const componentArg = args.indexOf("--components");
-  const componentPath = componentArg >= 0 ? resolve(args[componentArg + 1]) : null;
-  const cncArg = args.indexOf("--cnc");
-  const cncPath = cncArg >= 0 ? resolve(args[cncArg + 1]) : null;
+  const valueAfter = flag => { const index = args.indexOf(flag); return index >= 0 ? args[index + 1] : null; };
+  const robotPath = resolve(valueAfter("--robots") || "data/robots.json");
+  const componentValue = valueAfter("--components");
+  const componentPath = componentValue ? resolve(componentValue) : null;
+  const cncValue = valueAfter("--cnc");
+  const cncPath = cncValue ? resolve(cncValue) : null;
   const json = args.includes("--json");
   const robotDatabase = JSON.parse(await readFile(robotPath, "utf8"));
   const componentManifest = componentPath ? JSON.parse(await readFile(componentPath, "utf8")) : { components: [] };
