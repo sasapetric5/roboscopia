@@ -59,9 +59,11 @@ function parseHttpsSource(raw) {
 }
 
 function extractPages(text) {
-  return text.split("\f").map((pageText, index) => ({
+  // pdftotext emits a final form-feed after the last page; do not count it as page 403.
+  const pageText = text.replace(/\f+$/g, "");
+  return pageText.split("\f").map((content, index) => ({
     page: index + 1,
-    text: pageText,
+    text: content,
   }));
 }
 
@@ -409,7 +411,7 @@ async function main() {
     process.stdout.write([
       "ROBOSCOPIA Technical Evidence Extraction Engine",
       "Usage:",
-      '  node scripts/technical-evidence-extraction-engine.mjs --pdf "<local.pdf>" [--model-id spot] [--model-name Spot] [--configuration-id production] [--source-url https://manufacturer.example/manual.pdf] [--revision "Rev B"] [--document-date 2026-01-01] [--output evidence.json]',
+      '  node scripts/technical-evidence-extraction-engine.mjs --pdf "<local.pdf>" [--model-id spot] [--model-name Spot] [--configuration-id production] [--source-id src-0001] [--source-url https://manufacturer.example/manual.pdf] [--revision "Rev B"] [--document-date 2026-01-01] [--output evidence.json]',
       '  node scripts/technical-evidence-extraction-engine.mjs --text "<local-extracted.txt>" [same metadata options]',
       '  node scripts/technical-evidence-extraction-engine.mjs --html "<local-authorized-page.html>" [same metadata options]',
       "HTML input is local only; no URLs are fetched and no access controls are bypassed.",
@@ -456,6 +458,7 @@ async function main() {
     documentName,
     documentContentType,
     sourceUrl: args["source-url"] ?? null,
+    sourceId: args["source-id"] ?? null,
     modelId: args["model-id"] ?? null,
     modelName: args["model-name"] ?? null,
     configurationId: args["configuration-id"] ?? null,
