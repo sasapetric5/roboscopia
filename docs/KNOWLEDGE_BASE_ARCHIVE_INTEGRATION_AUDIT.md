@@ -73,7 +73,11 @@ Proposed target model:
 - Attach every specification to a source and exact evidence locator where available; archive validation status is not evidence verification.
 - Feed both catalog audits, evidence status and media-rights status into the existing publication gates. No successful gate may override a missing or failed gate.
 
-## 6. Safe integration sequence
+## 6. Shared contract baseline
+
+A design-only shared Manufacturer and Media contract is now documented in `docs/SHARED_MANUFACTURER_MEDIA_CONTRACT.md`. It defines candidate/verified manufacturer identity, a separate CNC collection boundary, typed cross-domain relations, and evidence-backed media rights. It is explicitly not yet wired into production readers or registries.
+
+## 7. Safe integration sequence
 
 1. Define and version the canonical CNC schema and manufacturer/family/model identity rules.
 2. Define the shared typed relationship contract and strict cross-catalog resolver.
@@ -86,14 +90,14 @@ Proposed target model:
 9. Run the complete existing test suite, Data Quality Audit, Evidence Registry audit and Publication Readiness checks.
 10. Deployment remains a separate final action requiring explicit approval.
 
-## 7. Current outcome
+## 8. Current outcome
 
 - Archive-local validators and index builders: **passed**.
 - Archive factual/source verification: **not established**.
 - The initial audit implementation expected the wrong model-directory level; that defect was found during source inspection and corrected before claiming a valid archive-wide audit result.
 - The earlier provisional warning/error totals must not be used as an audit result; a fresh run against the actual archive directories is required.
 - Read-only cross-catalog archive audit: **implemented; implementation was corrected to match the actual archive layout** (`data/<domain>/models/*.json` plus generated `index.json`).
-- Five integration tests are committed; GitHub Actions validation is **pending**. No local pass is claimed for these new tests.
+- GitHub Actions run #344 failed in the full suite: 314 passed, 5 failed, 1 skipped out of 320. The five failures were the new archive-audit tests; the fixture relationship objects omitted the now-required relation label. The fixtures were corrected in commit `9e423dbb01c3d561bcf6a8f43f7b2a6797194ffd`. A post-fix Actions result has not yet been returned; do not mark the suite green.
 - Media ownership/permission proof: **not established by the archive validator**.
 - Production publication readiness: **not established**.
 - Canonical catalog mutation: **none performed**.
