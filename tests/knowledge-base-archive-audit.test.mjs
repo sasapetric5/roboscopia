@@ -18,6 +18,8 @@ async function fixture(t) {
   await writeFile(join(cncDir, "manufacturers.json"), JSON.stringify({ manufacturers: [{ id: "maker-cnc" }] }));
   await writeFile(join(robotsDir, "models", "robot-a.json"), JSON.stringify(robot));
   await writeFile(join(cncDir, "models", "cnc-a.json"), JSON.stringify(cnc));
+  await writeFile(join(robotsDir, "index.json"), JSON.stringify({ models: [{ id: robot.id }] }));
+  await writeFile(join(cncDir, "index.json"), JSON.stringify({ models: [{ id: cnc.id }] }));
   const mediaFile = join(root, "media.json");
   await writeFile(mediaFile, JSON.stringify({ media: [{ id: "asset-a", entityType: "cnc", entityId: "cnc-a", rightsStatus: "licensed", published: true }] }));
   return { root, robotsDir, cncDir, mediaFile };
