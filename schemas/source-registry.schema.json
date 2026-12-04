@@ -6,15 +6,18 @@
   "required": [
     "id",
     "url",
+    "domain",
+    "label",
     "sourceType",
     "authorityTier",
     "reviewStatus",
-    "firstRecordedAt"
+    "firstRecordedAt",
+    "lastReviewedAt"
   ],
   "properties": {
     "id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^src-[0-9]{4,}$"
     },
     "url": {
       "type": "string",
@@ -25,6 +28,14 @@
       "type": "string",
       "format": "uri",
       "pattern": "^https://"
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1
     },
     "sourceType": {
       "type": "string",
@@ -43,6 +54,7 @@
       "enum": [
         "not_reviewed",
         "in_review",
+        "reviewed_restrictions_identified",
         "verified",
         "rejected",
         "outdated"
@@ -57,13 +69,30 @@
         "string",
         "null"
       ],
-      "format": "date-time"
+      "format": "date"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "reviewedBy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewedAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "reviewNote": {
+      "type": "string",
+      "minLength": 1
     },
     "rights": {
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "status",
         "processingPermitted",
+        "automatedAccessPermitted",
         "redistributionPermitted"
       ],
       "properties": {
@@ -81,7 +110,16 @@
           "enum": [
             "permitted",
             "not_permitted",
-            "unknown"
+            "unknown",
+            "permitted_with_attribution_sharealike_for_text_images"
+          ]
+        },
+        "publicDisplayPermitted": {
+          "enum": [
+            "permitted",
+            "not_permitted",
+            "unknown",
+            "permitted_with_attribution_sharealike_for_text_images"
           ]
         },
         "reviewedBy": {
@@ -90,25 +128,23 @@
         },
         "reviewedAt": {
           "type": "string",
-          "format": "date-time"
+          "format": "date"
         },
-        "publicDisplayPermitted": {
+        "basis": {
           "type": "string",
           "minLength": 1
         },
         "licenseUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "pattern": "^https://"
         },
         "legalTermsUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "pattern": "^https://"
         },
         "nextAction": {
-          "type": "string",
-          "minLength": 1
-        },
-        "basis": {
           "type": "string",
           "minLength": 1
         }
@@ -120,7 +156,12 @@
       "if": {
         "properties": {
           "reviewStatus": {
-            "const": "verified"
+            "enum": [
+              "reviewed_restrictions_identified",
+              "verified",
+              "rejected",
+              "outdated"
+            ]
           }
         },
         "required": [
@@ -133,24 +174,57 @@
           "rights"
         ],
         "properties": {
-          "authorityTier": {
-            "enum": [
-              "manufacturer_primary",
-              "independent_primary"
-            ]
-          },
           "rights": {
             "required": [
               "reviewedBy",
               "reviewedAt",
               "basis"
-            ],
-            "properties": {
-              "processingPermitted": {}
-            }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reviewStatus": {
+            "const": "verified"
+          }
+        },
+        "required": [
+          "reviewStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorityTier": {
+            "enum": [
+              "manufacturer_primary",
+              "independent_primary"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "reviewStatus": {
+            "const": "not_reviewed"
+          }
+        },
+        "required": [
+          "reviewStatus"
+        ]
+      },
+      "then": {
+        "properties": {
+          "lastReviewedAt": {
+            "const": null
           }
         }
       }
     }
-  ]
-}
+  ],
+  "additionalProperties": false
+}\n

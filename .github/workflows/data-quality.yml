@@ -145,7 +145,7 @@ jobs:
               "openReviewByPriority":{priority:sum(1 for item in queue.get("items",[]) if item.get("status")=="open" and item.get("priority")==priority) for priority in sorted({item.get("priority","unknown") for item in queue.get("items",[]) if item.get("status")=="open"})}
             },
             "reports":[
-              "data-quality-audit.json","review-queue.json","source-verification-report.json",
+              "source-registry-audit.json","data-quality-audit.json","review-queue.json","source-verification-report.json",
               "evidence-matching-report.json","automated-verification-report.json"
             ]
           }

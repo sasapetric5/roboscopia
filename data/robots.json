@@ -1478,7 +1478,10 @@
         "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
         "reviewedBy": "Roboscopia document pilot review",
         "reviewedAt": "2026-11-22"
-      }
+      },
+      "sourceType": "manufacturer_primary",
+      "firstRecordedAt": "2026-11-22",
+      "lastReviewedAt": "2026-11-22"
     }
   ],
   "dataQuality": {
@@ -1514,4 +1517,4 @@
       "automatedVerification": "URL/reference integrity only; no source content review."
     }
   ]
-}
+}\n
