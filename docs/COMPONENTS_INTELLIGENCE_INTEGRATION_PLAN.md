@@ -112,13 +112,17 @@ This plan does not authorize:
 - changing DNS, production settings or deployment state;
 - automatic approval, publication or catalog mutation.
 
-## 10. Immediate next implementation task
+## 10. Gate 1 implementation — read-only integration audit
 
-After this contract is reviewed, implement a strict, read-only repository integration validator that:
-1. validates robot IDs against `data/robots.json`;
-2. validates source IDs against the existing `sources[]` registry;
-3. reports CNC integration as blocked until a canonical CNC catalog/schema is explicitly identified;
-4. rejects placeholder sample data in production mode;
-5. never writes to canonical data.
+Implemented on `main`:
+- `scripts/components-intelligence-integration-audit.mjs`
+- `tests/components-intelligence-integration-audit.test.mjs`
+- CI invocation in `.github/workflows/data-quality.yml`; its JSON report is uploaded with the Phase 1 audit artifacts.
 
-Run it against a temporary fixture first, then against the repository data. Keep the ZIP standalone validators intact for demo-module development.
+The validator uses a deliberately small integration manifest contract: `components[]`, each with a stable `id`, `modelRef: { domain: "robot" | "cnc", modelId }`, and one or more canonical `sourceIds`. Optional `sourceUrls` are checked for placeholder domains. This is an adapter contract for future integration; it does not assume the ZIP's demo catalog is production-ready or silently translate its records.
+
+Checks include canonical robot IDs, duplicate identities, source IDs on existing robot specifications, source/provenance consistency, component model references, canonical source references, sample/demo flags and `example.com` placeholders. CNC model references fail closed until a canonical CNC database with a `records[]` collection is explicitly supplied. The repository currently supplies no such canonical CNC dataset, so no CNC model IDs are accepted by default.
+
+The audit is read-only, performs no network access, makes no rights or verification decisions, and does not write to the canonical catalog. Tests cover valid references, unknown robot/source IDs, blocked CNC references, demo placeholders, source mismatches and immutability. The ZIP standalone validators remain separate.
+
+CI execution is the authoritative runtime check; a commit or successful file write is not evidence that the workflow passed. Review the workflow run and its uploaded JSON report before treating Gate 1 as complete.
