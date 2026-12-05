@@ -85,6 +85,75 @@ jobs:
         env:
           ROBOSCOPIA_BENCHMARK_PDF: ${{ runner.temp }}/parser-fixtures/roboscopia-synthetic-spec.pdf
         run: node --test tests/*.test.mjs
+      - name: Run durable Evidence Job Queue against the original PAROL6 PDF
+        run: |
+          mkdir -p artifacts/parol6
+          python - <<'PY'
+          import hashlib, json, os, urllib.request
+          from pathlib import Path
+          package=json.loads(Path("data/evidence-packages/source-robotics-parol6-release1-2026-a.json").read_text(encoding="utf-8"))
+          document=package["document"]
+          destination=Path(os.environ["RUNNER_TEMP"])/document["localFileName"]
+          request=urllib.request.Request(document["sourceUrl"],headers={"User-Agent":"Roboscopia-Evidence-Pilot/1.0"})
+          digest=hashlib.sha256()
+          size=0
+          with urllib.request.urlopen(request,timeout=90) as response, destination.open("wb") as output:
+              while True:
+                  chunk=response.read(1024*1024)
+                  if not chunk: break
+                  size+=len(chunk)
+                  if size>25*1024*1024: raise SystemExit("PAROL6 PDF exceeded the pilot size limit")
+                  digest.update(chunk); output.write(chunk)
+          actual=digest.hexdigest()
+          if actual != document["sha256"] or size != document["byteSize"]:
+              raise SystemExit(f"Original PAROL6 PDF identity mismatch: sha256={actual}; bytes={size}")
+          print(json.dumps({"status":"downloaded_and_hash_verified","sha256":actual,"bytes":size}))
+          PY
+          node scripts/run-evidence-jobs.mjs \
+            --pdf "$RUNNER_TEMP/483727036.pdf" \
+            --ledger "$RUNNER_TEMP/roboscopia-evidence-ledger" \
+            --output-dir "$GITHUB_WORKSPACE/artifacts/parol6" \
+            --max-attempts 3 > artifacts/parol6/evidence-job-execution.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          execution=json.loads(Path("artifacts/parol6/evidence-job-execution.json").read_text(encoding="utf-8"))
+          result=execution.get("result",{})
+          if result.get("status")!="completed":
+              raise SystemExit(f"Evidence Job Queue did not complete: {result}")
+          report_path=Path(result["reportPath"])
+          report=json.loads(report_path.read_text(encoding="utf-8"))
+          assert report["packageId"]=="source-robotics-parol6-manual-release1-2026-a"
+          assert report["documentSha256"]=="e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f"
+          assert report["rightsDecision"]["status"]=="APPROVED"
+          assert report["coverage"]["packageClaims"]==21
+          assert report["coverage"]["uncoveredPackageClaims"]==0
+          assert report["policyDecision"]["factualStatus"]!="AUTO_VERIFIED"
+          assert report["policyDecision"]["publicationStatus"]=="BLOCKED"
+          assert report["policy"]["automaticPublication"] is False
+          assert report["policy"]["catalogMutationAllowed"] is False
+          assert report["decisionAudit"]["catalogMutationAllowed"] is False
+          assert report["publicationReadiness"]["publishEligible"] is False
+          audit=execution.get("audit",{})
+          assert audit.get("valid") is True and audit.get("eventCount",0)>=4
+          print(json.dumps({
+            "status":"original_pdf_pipeline_completed",
+            "jobId":result["jobId"],"attempt":result["attempt"],
+            "packageClaims":report["coverage"]["packageClaims"],
+            "locatedClaims":report["coverage"]["candidateLocatedPackageClaims"],
+            "atoms":report["atomization"]["atomCount"],
+            "factualStatus":report["policyDecision"]["factualStatus"],
+            "publicationStatus":report["policyDecision"]["publicationStatus"],
+            "auditEvents":audit["eventCount"],"catalogMutation":False,
+          },indent=2))
+          PY
+      - name: Upload original PAROL6 pipeline report and job audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: roboscopia-parol6-original-pdf-evidence-pipeline
+          path: artifacts/parol6/
+          if-no-files-found: error
+          retention-days: 14
       - name: Compile parser adapters
         run: python -m py_compile adapters/docling_adapter.py adapters/opendataloader_adapter.py scripts/create-parser-benchmark-fixtures.py
       - name: Run evidence registry integrity audit
