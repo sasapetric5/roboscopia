@@ -126,14 +126,17 @@ test("dead-letter records bounded retry metadata and preserves ambiguous starts"
   });
   assert.equal(duplicate.duplicate, true);
 
-  const second = await call(ledger, "/job/claim", {
+  // Durable Object identity is one job per instance; model the second job with
+  // its own isolated storage namespace, matching the production job:<UUID> IDs.
+  const secondLedger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const second = await call(secondLedger, "/job/claim", {
     jobId: jobId2, url: "https://docs.example.com/other", pageLimit: 5, depth: 1, now,
   });
   assert.equal(second.ok, true);
-  await call(ledger, "/job/transition", {
+  await call(secondLedger, "/job/transition", {
     jobId: jobId2, status: "starting", now: now + 1,
   });
-  const ambiguous = await call(ledger, "/job/dead-letter", {
+  const ambiguous = await call(secondLedger, "/job/dead-letter", {
     jobId: jobId2, attempts: 5, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now: now + 2,
   });
   assert.equal(ambiguous.state.status, "start_unknown");
