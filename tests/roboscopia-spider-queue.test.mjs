@@ -62,6 +62,23 @@ test("producer validates, claims once and enqueues a Roboscopia-owned job", asyn
   assert.equal(read.state.status, "queued");
 });
 
+test("producer can recover a queue send failure without duplicating successful enqueue", async () => {
+  let attempts = 0;
+  const env = {
+    ROBO_SPIDER_LEDGER: namespace(),
+    ROBO_SPIDER_QUEUE: { async send() { attempts++; if (attempts === 1) throw new Error("temporary queue outage"); } },
+  };
+  const request = { url: "https://docs.example.com/spec.pdf", jobId, now: now() };
+  const failed = await enqueueRoboscopiaCrawl(env, request);
+  const recovered = await enqueueRoboscopiaCrawl(env, request);
+  const duplicate = await enqueueRoboscopiaCrawl(env, request);
+  assert.equal(failed.ok, false);
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.requeued, true);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(attempts, 2);
+});
+
 test("producer rejects unsafe URLs and missing Roboscopia bindings", async () => {
   const env = { ROBO_SPIDER_LEDGER: namespace(), ROBO_SPIDER_QUEUE: { async send() {} } };
   assert.equal((await enqueueRoboscopiaCrawl(env, { url: "http://127.0.0.1", jobId })).code, "CRAWL_URL_REJECTED");
