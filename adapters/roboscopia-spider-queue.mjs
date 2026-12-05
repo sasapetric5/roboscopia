@@ -1,30 +1,12 @@
 // Roboscopia-only Spider Queue producer/consumer.
 // It intentionally does not import CEOAI allowlists, quota constants or bindings.
-import { startRoboscopiaCrawl } from "./crawler-provider-router.mjs";
+import { startRoboscopiaCrawl, normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value) &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-function safeSeedUrl(value) {
-  if (typeof value !== "string" || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (url.protocol !== "https:" || url.username || url.password || url.port ||
-        !host.includes(".") || host === "localhost" ||
-        /^(?:127\.|10\.|192\.168\.|169\.254\.)/.test(host) ||
-        /\.(?:localhost|local|lan|home|internal|test|invalid|onion|arpa)$/.test(host) ||
-        host.startsWith("[") || /^\d+(?:\.\d+){0,3}$/.test(host)) return null;
-    url.hash = "";
-    for (const key of [...url.searchParams.keys()]) {
-      if (/(?:token|key|auth|session|password|secret|signature|sig|cookie)/i.test(key)) {
-        url.searchParams.delete(key);
-      }
-    }
-    return url.toString();
-  } catch { return null; }
-}
+
 
 function ledgerStub(env, name) {
   const ns = env?.ROBO_SPIDER_LEDGER;
@@ -50,7 +32,7 @@ export async function enqueueRoboscopiaCrawl(env, {
   if (!env?.ROBO_SPIDER_QUEUE || typeof env.ROBO_SPIDER_QUEUE.send !== "function") {
     return { ok: false, code: "ROBO_SPIDER_QUEUE_UNAVAILABLE" };
   }
-  const safeUrl = safeSeedUrl(url);
+  const safeUrl = normalizeRoboscopiaCrawlUrl(url);
   if (!safeUrl) return { ok: false, code: "CRAWL_URL_REJECTED" };
   if (!JOB_ID.test(jobId) || !Number.isSafeInteger(pageLimit) || pageLimit < 1 || pageLimit > 20 ||
       !Number.isSafeInteger(depth) || depth < 0 || depth > 2 || !Number.isSafeInteger(now) || now < 0) {
@@ -96,7 +78,7 @@ function quotaStoreFor(env, now) {
 
 function validQueueMessage(body) {
   return plain(body) && body.schemaVersion === 1 && body.kind === "start" &&
-    JOB_ID.test(body.jobId || "") && safeSeedUrl(body.url) === body.url &&
+    JOB_ID.test(body.jobId || "") && normalizeRoboscopiaCrawlUrl(body.url) === body.url &&
     Number.isSafeInteger(body.pageLimit) && body.pageLimit >= 1 && body.pageLimit <= 20 &&
     Number.isSafeInteger(body.depth) && body.depth >= 0 && body.depth <= 2 &&
     Number.isSafeInteger(body.queuedAt) &&
