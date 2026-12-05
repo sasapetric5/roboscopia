@@ -113,7 +113,7 @@ jobs:
             --pdf "$RUNNER_TEMP/483727036.pdf" \
             --ledger "$RUNNER_TEMP/roboscopia-evidence-ledger" \
             --output-dir "$GITHUB_WORKSPACE/artifacts/parol6" \
-            --max-attempts 3 > artifacts/parol6/evidence-job-execution.json
+            --max-attempts 3 --drain > artifacts/parol6/evidence-job-execution.json
           python - <<'PY'
           import json
           from pathlib import Path
