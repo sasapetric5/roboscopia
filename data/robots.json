@@ -1482,6 +1482,19 @@
       "sourceType": "manufacturer_primary",
       "firstRecordedAt": "2026-11-22",
       "lastReviewedAt": "2026-11-22"
+    },
+    {
+      "id": "src-0021",
+      "label": "Haas Automation — VF-2SS official machine specifications",
+      "url": "https://www.haascnc.com/machines/vertical-mills/vf-series/models/small/vf-2ss.html",
+      "canonicalUrl": "https://www.haascnc.com/machines/vertical-mills/vf-series/models/small/vf-2ss.html",
+      "domain": "haascnc.com",
+      "sourceType": "manufacturer_primary",
+      "authorityTier": "manufacturer_primary",
+      "reviewStatus": "source_identified_unreviewed",
+      "firstRecordedAt": "2026-12-05",
+      "lastReviewedAt": null,
+      "notes": "Official Haas Automation product page identified as the manufacturer-controlled source for the VF-2SS model and its published standard-configuration specifications. Exact claim-to-page mapping, revision/currentness, applicability, and processing/display/redistribution rights have not yet received a separate Roboscopia review. Do not treat this source registration as claim verification or permission to reuse page media."
     }
   ],
   "dataQuality": {
