@@ -132,6 +132,7 @@ export function auditComponentsIntelligenceIntegration({
   const errors = issues.filter(issue => issue.severity === "error").length;
   const warnings = issues.filter(issue => issue.severity === "warning").length;
   const cncStatus = validObject(cncDatabase) && Array.isArray(cncDatabase.records) ? "provided" : "not_established";
+  const cncModelIds = new Set((Array.isArray(cncDatabase?.records) ? cncDatabase.records : []).map(record => record?.id).filter(id => typeof id === "string"));
   return {
     schemaVersion: "1.0.0",
     status: errors ? "blocked" : warnings ? "review_required" : "passed",
@@ -143,6 +144,7 @@ export function auditComponentsIntelligenceIntegration({
     canonicalSources: sourceIds.size,
     componentCandidates: Array.isArray(components) ? components.length : 0,
     cncCanonicalStatus: cncStatus,
+    canonicalCncModels: cncModelIds.size,
     cncReferences: cncReferenceCount,
     counts: { error: errors, warning: warnings },
     issues
