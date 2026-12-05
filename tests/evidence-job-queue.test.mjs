@@ -19,7 +19,7 @@ async function setup(t) {
     pdfPath: join(rootDir, "483727036.pdf"), outputPath, maxAttempts: 3,
     metadata: { sourceId: "src-0020" },
   });
-  return { rootDir, ledger, outputPath, now: () => now, advance: (ms) => { now += ms; } };
+  return { rootDir, ledger, outputPath, now: () => now, advance: (ms) => { now += ms; }, setNow: (value) => { now = value; } };
 }
 
 test("executes one queued evidence job and records verified output", async (t) => {
@@ -103,12 +103,12 @@ test("audit events are linked to every execution attempt", async (t) => {
 });
 
 test("queue drain waits for a scheduled transient retry and then completes", async (t) => {
-  const { ledger, outputPath } = await setup(t);
-  let current = 1_800_000_000_000;
+  const { ledger, outputPath, now, setNow } = await setup(t);
+  let current = now();
   let executions = 0;
   const queue = createEvidenceJobQueue({
     ledger, now: () => current,
-    sleep: async (ms) => { current += ms; },
+    sleep: async (ms) => { current += ms; setNow(current); },
     executePipeline: async ({ outputPath: path }) => {
       executions++;
       if (executions === 1) { const error = new Error("temporary parser timeout"); error.code = "ETIMEDOUT"; throw error; }
