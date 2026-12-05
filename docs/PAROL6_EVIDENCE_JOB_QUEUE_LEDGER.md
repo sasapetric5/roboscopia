@@ -48,7 +48,8 @@ Useful operations:
 
 ```bash
 node scripts/run-evidence-jobs.mjs --pdf /path/to/483727036.pdf --enqueue-only
-node scripts/run-evidence-jobs.mjs --run-next
+node scripts/run-evidence-jobs.mjs --pdf /path/to/483727036.pdf --drain
+node scripts/run-evidence-jobs.mjs --run-next --drain
 node scripts/run-evidence-jobs.mjs --recover-only
 ```
 
