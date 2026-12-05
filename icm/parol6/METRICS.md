@@ -30,3 +30,11 @@ No quantitative baseline has yet been measured. The repository already contains 
 - Human reviewer confirms the review packet is usable.
 
 If a gate fails, revise the ICM structure and repeat the pilot. A successful document extraction alone is not a successful ICM pilot.
+
+## Automated validation record
+
+- 2026-12-05 — GitHub Actions workflow #468 passed on commit `94ed02027705706851755e68d702fb445dda2cd2`.
+- Full repository suite: 385 tests; 384 passed, 0 failed, 1 skipped.
+- ICM-specific checks confirmed the five ordered contracts, local Markdown links, canonical PAROL6 package/source references, no invented catalogue record, and PROCESS rights preflight before `pdftotext`.
+- This is structural and regression validation only. It is **not** a cold-agent walk-test, does not measure real model-token consumption, and does not prove the local 402-page PDF extraction was executed in CI.
+- The fresh-session walk-test remains **NOT RUN** and is still a hard gate before wider ICM rollout.
