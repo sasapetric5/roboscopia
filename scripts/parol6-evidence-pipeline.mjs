@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
+import { atomizeParol6Claims } from "./parol6-claim-atomizer.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
@@ -96,6 +97,7 @@ export function runParol6EvidencePipeline({
     }
   }
 
+  const atomization = atomizeParol6Claims(evidencePackage);
   const claims = toMatchingClaims(evidencePackage);
   const sourceReport = { claims };
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
@@ -146,6 +148,7 @@ export function runParol6EvidencePipeline({
     sourceId: evidencePackage.document.sourceId,
     documentSha256: expectedSha,
     rightsDecision,
+    atomization,
     extraction: {
       pages: extractionReport.counts.pages,
       candidates: extractionReport.counts.candidates,
