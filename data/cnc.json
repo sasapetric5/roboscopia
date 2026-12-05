@@ -344,12 +344,10 @@
           }
         }
       ],
-      "relatedModels": [
-        "mazak-cv5-700"
-      ],
+      "relatedModels": [],
       "notes": [
         "Candidate seeded from official Mazak Europe CV5 product page. Four claims remain source-linked but unverified.",
-        "The related CV5-700 variant is not added as a separate record until its exact configuration and specification fields are reviewed."
+        "The CV5-700 variant is intentionally not linked as a canonical model until its exact configuration and specification fields are reviewed."
       ]
     }
   ]
