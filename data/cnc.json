@@ -16,6 +16,15 @@
         "src-0021"
       ],
       "identityStatus": "source_linked_unverified"
+    },
+    {
+      "id": "okuma",
+      "name": "Okuma Corporation",
+      "website": "https://www.okuma.com/",
+      "sourceIds": [
+        "src-0022"
+      ],
+      "identityStatus": "source_linked_unverified"
     }
   ],
   "records": [
@@ -175,6 +184,90 @@
       "notes": [
         "Candidate record seeded from one official manufacturer product page. Claim-by-claim review and document revision capture remain outstanding.",
         "No manufacturer images or media assets are included."
+      ]
+    },
+    {
+      "id": "okuma-mu-s600v",
+      "manufacturerId": "okuma",
+      "model": "MU-S600V",
+      "family": "MU-S Series",
+      "machineType": "vertical_machining_center",
+      "category": "5_axis_machining",
+      "axes": 5,
+      "description": "Compact-footprint, five-axis vertical machining center; specifications are tied to the OSP-P500 configuration stated on the manufacturer's page.",
+      "configurationScope": "OSP-P500_configuration",
+      "recordStatus": "candidate",
+      "published": false,
+      "sourceIds": [
+        "src-0022"
+      ],
+      "specifications": [
+        {
+          "name": "Maximum machining volume",
+          "value": "700 × 500 × 500",
+          "unit": "mm",
+          "sourceId": "src-0022",
+          "qualifier": "Manufacturer highlighted specification; OSP-P500 configuration.",
+          "provenance": {
+            "sourceId": "src-0022",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Table size",
+          "value": "400 × 400",
+          "unit": "mm",
+          "sourceId": "src-0022",
+          "qualifier": "Manufacturer highlighted specification; OSP-P500 configuration.",
+          "provenance": {
+            "sourceId": "src-0022",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Spindle speed",
+          "value": "50–12,000",
+          "unit": "min⁻¹",
+          "sourceId": "src-0022",
+          "qualifier": "Manufacturer highlighted range; OSP-P500 configuration.",
+          "provenance": {
+            "sourceId": "src-0022",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Spindle motor power",
+          "value": "15/11",
+          "unit": "kW",
+          "sourceId": "src-0022",
+          "qualifier": "Manufacturer publishes paired 15/11 kW values; interpretation of rating conditions requires review.",
+          "provenance": {
+            "sourceId": "src-0022",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Rapid traverse",
+          "value": 60,
+          "unit": "m/min",
+          "sourceId": "src-0022",
+          "qualifier": "Manufacturer highlighted specification; OSP-P500 configuration.",
+          "provenance": {
+            "sourceId": "src-0022",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        }
+      ],
+      "relatedModels": [],
+      "notes": [
+        "Candidate seeded from official Okuma product page. Five claims remain source-linked but unverified.",
+        "Manufacturer page separately describes a standard 16-drum tool changer and optional chain magazine; this is omitted pending resolution of the page's highlighted 16 [32] magazine-capacity notation.",
+        "No manufacturer media is imported."
       ]
     }
   ]
