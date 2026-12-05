@@ -1,7 +1,7 @@
 # 03 Evidence — match each claim to the exact source passage
 
 ## Inputs
-- Passing research manifest and extraction report from the same run.
+- Passing research manifest from `01_research/output/` and extraction report from `02_extraction/output/`, same run ID.
 - Canonical package `data/evidence-packages/source-robotics-parol6-release1-2026-a.json`.
 - Canonical registry `data/robots.json`.
 - `scripts/parol6-evidence-pipeline.mjs`, `scripts/evidence-matching-review-engine.mjs`, and `scripts/evidence-matching-review-queue.mjs`.
