@@ -82,7 +82,7 @@ export class RoboscopiaSpiderLedgerDO {
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("job");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
-      if (current.status !== "queued") return { ok: false, code: "JOB_NOT_QUEUED" };
+      if (current.status !== "queued") return { ok: true, duplicate: true, state: current };
       if (current.queueEnqueued === true) return { ok: true, duplicate: true, state: current };
       const next = { ...current, queueEnqueued: true, updatedAt: input.now };
       await txn.put("job", next);
