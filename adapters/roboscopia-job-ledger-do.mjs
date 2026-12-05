@@ -6,8 +6,6 @@ const JOB_ID = /^[A-Za-z0-9_-]{8,100}$/;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
-const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const MAX_REQUEST_BYTES = 16_384;
 const STATUSES = new Set(["queued", "starting", "running", "completed", "failed", "start_unknown", "dead_letter"]);
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -36,6 +34,8 @@ export class RoboscopiaJobLedgerDO {
     const path = new URL(request.url).pathname;
     try {
       if (path === "/job/create") return await this.createJob(input);
+      if (path === "/job/claim") return await this.claimJob(input);
+      if (path === "/job/mark-enqueued") return await this.markEnqueued(input);
       if (path === "/job/get") return await this.getJob(input);
       if (path === "/job/transition") return await this.transition(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
@@ -62,21 +62,62 @@ export class RoboscopiaJobLedgerDO {
       await txn.put("job", job);
       return { created: true, duplicate: false, job };
     });
-    if (result.created) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json({ ok: true, ...result }, result.conflict ? 409 : 200);
+  }
+
+
+  async claimJob(input) {
+    if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) ||
+        typeof input.url !== "string" || normalizeRoboscopiaCrawlUrl(input.url) !== input.url ||
+        !Number.isSafeInteger(input.pageLimit) || input.pageLimit < 1 || input.pageLimit > 20 ||
+        !Number.isSafeInteger(input.depth) || input.depth < 0 || input.depth > 2 ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(k => !["jobId","url","pageLimit","depth","now"].includes(k))) return fail("INVALID_JOB");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("job");
+      if (current) {
+        if (current.jobId !== input.jobId || current.url !== input.url ||
+            current.pageLimit !== input.pageLimit || current.depth !== input.depth) return { conflict: true };
+        return { duplicate: true, state: current };
+      }
+      const state = {
+        version: 1, jobId: input.jobId, url: input.url, pageLimit: input.pageLimit, depth: input.depth,
+        status: "queued", queueEnqueued: false, attempts: 0, providerId: null, providerJobId: null,
+        resultKey: null, resultCount: 0, errorCode: null, createdAt: input.now, updatedAt: input.now
+      };
+      await txn.put("job", state);
+      return { duplicate: false, state };
+    });
+    return json({ ok: true, ...result }, result.conflict ? 409 : 200);
+  }
+
+  async markEnqueued(input) {
+    if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(k => !["jobId","now"].includes(k))) return fail("INVALID_JOB");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const state = await txn.get("job");
+      if (!state || state.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      if (state.status !== "queued") return { ok: false, code: "JOB_STATE_CONFLICT", status: state.status };
+      const next = { ...state, queueEnqueued: true, updatedAt: input.now };
+      await txn.put("job", next);
+      return { ok: true, state: next };
+    });
+    return json(result, result.ok ? 200 : result.code === "JOB_NOT_FOUND" ? 404 : 409);
   }
 
   async getJob(input) {
     if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) ||
         Object.keys(input).some(k => k !== "jobId")) return fail("INVALID_JOB");
     const job = await this.ctx.storage.get("job");
-    return json({ ok: true, job: job?.jobId === input.jobId ? job : null });
+    const state = job?.jobId === input.jobId ? job : null;
+    return json({ ok: true, job: state, state });
   }
 
   async transition(input) {
-    const allowedKeys = ["jobId","from","to","now","providerJobId","resultKey","resultCount","errorCode","incrementAttempt"];
+    const allowedKeys = ["jobId","from","to","status","now","providerId","providerJobId","resultKey","resultCount","errorCode","incrementAttempt"];
     if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) || !Number.isSafeInteger(input.now) || input.now < 0 ||
-        !STATUSES.has(input.from) || !STATUSES.has(input.to) ||
+        !STATUSES.has(input.from || input.status) || !STATUSES.has(input.to || input.status) ||
         Object.keys(input).some(k => !allowedKeys.includes(k)) ||
         (input.errorCode !== undefined && !CODE.test(input.errorCode)) ||
         (input.providerJobId !== undefined && (typeof input.providerJobId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input.providerJobId))) ||
@@ -84,19 +125,22 @@ export class RoboscopiaJobLedgerDO {
         (input.resultCount !== undefined && (!Number.isSafeInteger(input.resultCount) || input.resultCount < 0 || input.resultCount > 100))) {
       return fail("INVALID_TRANSITION");
     }
+    const from = input.from || "queued";
+    const to = input.to || input.status;
     const transitions = {
       queued: new Set(["starting", "failed", "dead_letter"]),
       starting: new Set(["running", "failed", "start_unknown"]),
       running: new Set(["completed", "failed", "dead_letter"]),
       completed: new Set(), failed: new Set(), start_unknown: new Set(), dead_letter: new Set()
     };
-    if (!transitions[input.from].has(input.to)) return fail("TRANSITION_NOT_ALLOWED", 409);
+    if (!transitions[from].has(to)) return fail("TRANSITION_NOT_ALLOWED", 409);
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("job");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
-      if (current.status !== input.from) return { ok: false, code: "JOB_STATE_CONFLICT", status: current.status };
-      const next = { ...current, status: input.to, updatedAt: input.now };
+      if (current.status !== from) return { ok: false, code: "JOB_STATE_CONFLICT", status: current.status };
+      const next = { ...current, status: to, updatedAt: input.now };
       if (input.incrementAttempt === true) next.attempts = current.attempts + 1;
+      if (input.providerId !== undefined) next.providerId = input.providerId;
       if (input.providerJobId !== undefined) next.providerJobId = input.providerJobId;
       if (input.resultKey !== undefined) next.resultKey = input.resultKey;
       if (input.resultCount !== undefined) next.resultCount = input.resultCount;
@@ -123,7 +167,6 @@ export class RoboscopiaJobLedgerDO {
       await txn.put("quota", next);
       return { ok: true, allowed: true, duplicate: false, count: next.count };
     });
-    if (result.ok) await this.ctx.storage.setAlarm(input.now + QUOTA_TTL_MS);
     return json(result, result.ok ? 200 : 409);
   }
 
@@ -136,5 +179,4 @@ export class RoboscopiaJobLedgerDO {
     return json({ ok: true, count: state.count, jobIds: state.jobIds });
   }
 
-  async alarm() { await this.ctx.storage.deleteAll(); }
 }
