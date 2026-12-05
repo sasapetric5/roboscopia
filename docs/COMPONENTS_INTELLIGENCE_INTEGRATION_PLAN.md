@@ -126,3 +126,9 @@ Checks include canonical robot IDs, duplicate identities, source IDs on existing
 The audit is read-only, performs no network access, makes no rights or verification decisions, and does not write to the canonical catalog. Tests cover valid references, unknown robot/source IDs, blocked CNC references, demo placeholders, source mismatches and immutability. The ZIP standalone validators remain separate.
 
 CI execution is the authoritative runtime check; a commit or successful file write is not evidence that the workflow passed. Review the workflow run and its uploaded JSON report before treating Gate 1 as complete.
+
+### 10.1. ZIP schema review and non-vacuous gate
+
+The latest Library ZIPs were re-opened and inspected against the repository contract. The Components ZIP contains 11 component model files, all marked `_sample: true`; its local source IDs (`s1`, `s2`) resolve only to `example.com` placeholders, and its compatibility links include demo robot/CNC/component IDs. The Intelligence ZIP contains 13 catalog entities marked as sample data and 18 application entries, also using demo identifiers/source references. Its catalog builder assumes `data/robots/models` and `data/cnc/models`; these are not the canonical paths currently present in this repository, and a missing input must not be interpreted as an empty production catalog.
+
+Consequently, neither ZIP is eligible for production integration. The CI audit was tightened so an empty component manifest produces `review_required` with `NO_COMPONENT_CANDIDATES`, rather than a misleading `passed` status. The overall GitHub workflow may still pass because this is a non-failing readiness warning; it does not mean component data has been integrated. The ZIPs remain isolated demo packages until real, documented component records and explicit canonical references are available.
