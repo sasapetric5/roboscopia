@@ -126,6 +126,9 @@ export function auditComponentsIntelligenceIntegration({
     }
   }
 
+  if (Array.isArray(components) && components.length === 0)
+    add("warning", "NO_COMPONENT_CANDIDATES", "componentManifest.components", "No real component candidates were supplied; structural checks passed but component integration is not demonstrated.");
+
   const errors = issues.filter(issue => issue.severity === "error").length;
   const warnings = issues.filter(issue => issue.severity === "warning").length;
   const cncStatus = validObject(cncDatabase) && Array.isArray(cncDatabase.records) ? "provided" : "not_established";
