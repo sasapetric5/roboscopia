@@ -194,9 +194,10 @@ export function runParol6EvidencePipeline({
     quoteValidation: allClaimsLocated && claimCoverage.every((item) => item.locatedComparisons > 0),
     valueUnitValidation: false,
     qualifierValidation: false,
-    conflictDetected: payloadWordingConflict,
+    conflictDetected: payloadWordingConflict || (matchingReport.sourceConflicts?.length ?? 0) > 0,
   };
-  const riskSignals = payloadWordingConflict ? ["SOURCE_CONFLICT"] : [];
+  const riskSignals = payloadWordingConflict || (matchingReport.sourceConflicts?.length ?? 0) > 0
+    ? ["SOURCE_CONFLICT"] : [];
   const policyDecision = evaluateEvidencePublicationPolicy({
     evidence: evidenceChecks,
     rightsDecision: {
