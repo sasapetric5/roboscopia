@@ -156,3 +156,15 @@ test("recovery completes retry scheduling after failure event was appended but w
   assert.equal((await ledger.getJob(job().jobId)).status, "retry_scheduled");
   assert.equal((await readFile(join(rootDir, "delayed", job().jobId + ".json"), "utf8")).includes(String(now() + 4000)), true);
 });
+
+test("recovery restores a queue event when queue file exists but enqueue append was interrupted", async (t) => {
+  const { ledger, rootDir } = await setup(t);
+  await ledger.createJob(job());
+  const path = join(rootDir, "events.jsonl");
+  const events = (await readFile(path, "utf8")).trimEnd().split("\\n");
+  await writeFile(path, events[0] + "\\n");
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "RESTORED_INITIAL_ENQUEUE_EVENT");
+  assert.equal((await ledger.getJob(job().jobId)).status, "queued");
+  assert.deepEqual((await ledger.listAuditEvents(job().jobId)).map((event) => event.type), ["JOB_CREATED", "JOB_ENQUEUED"]);
+});
