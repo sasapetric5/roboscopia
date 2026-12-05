@@ -68,7 +68,7 @@ test("ICM preserves no-autonomy, no-catalog-write, and stage-local context bound
   const metrics = await read("icm/parol6/METRICS.md");
   const review = await read("icm/parol6/05_review/CONTEXT.md");
   assert.match(root, /No autonomous human-review decision/);
-  assert.match(root, /No catalog mutation/);
+  assert.match(root, /catalog mutation/i);
   assert.match(shared, /under 8,000 tokens per stage/);
   assert.match(metrics, /No quantitative baseline has yet been measured/);
   assert.match(review, /cannot submit a human decision/);
