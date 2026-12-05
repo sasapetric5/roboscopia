@@ -158,3 +158,35 @@ test("preserves PAROL6 payload, reach and software-specific speed qualifiers for
     assert.equal(report.matches[0].reviewRequired, true);
   }
 });
+
+
+test("numeric disagreement remains a hard mismatch even when the candidate is qualified", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{ candidates: [candidate({ extractedValue: 2.1, valueQualifier: true })] }]);
+  assert.equal(report.matches[0].valueComparison, "mismatch");
+  assert.equal(report.matches[0].status, "value_mismatch");
+});
+
+test("an equal but qualified scalar remains review-only, never an exact value match", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{ candidates: [candidate({ extractedValue: 1.6, valueQualifier: true })] }]);
+  assert.equal(report.matches[0].valueComparison, "non_scalar_review");
+  assert.equal(report.matches[0].status, "non_scalar_review");
+  assert.equal(report.matches[0].reviewRequired, true);
+});
+
+test("detects numeric disagreement between independent manufacturer sources", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{
+    candidates: [
+      candidate({ candidateId: "manufacturer-a", sourceId: "src-manufacturer-a", sourceUrl: "https://a.example/manual.pdf", extractedValue: 1.6 }),
+      candidate({ candidateId: "manufacturer-b", sourceId: "src-manufacturer-b", sourceUrl: "https://b.example/manual.pdf", extractedValue: 2.1 }),
+    ],
+  }]);
+  assert.equal(report.counts.sourceConflicts, 1);
+  assert.equal(report.sourceConflicts[0].status, "SOURCE_CONFLICT");
+  assert.equal(report.sourceConflicts[0].comparison, "mismatch");
+  assert.deepEqual(
+    report.sourceConflicts[0].sources.map((source) => source.sourceId).sort(),
+    ["src-manufacturer-a", "src-manufacturer-b"],
+  );
+  assert.equal(report.sourceConflicts[0].reviewRequired, true);
+  assert.equal(report.sourceConflicts[0].catalogMutationAllowed, false);
+});

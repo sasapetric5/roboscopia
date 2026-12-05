@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { extractEvidenceCandidates } from "./technical-evidence-extraction-engine.mjs";
 import { runParol6EvidencePipeline } from "./parol6-evidence-pipeline.mjs";
+import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
 
 const execFileAsync = promisify(execFile);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -21,6 +22,10 @@ function argsFrom(argv) {
     args[token.slice(2)] = value;
   }
   return args;
+}
+
+export function evaluateParol6ProcessingPreflight({ evidencePackage, canonicalSource, now } = {}) {
+  return evaluateEvidencePackageRights({ evidencePackage, canonicalSource, operation: "PROCESS", now });
 }
 
 export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
@@ -40,12 +45,17 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   if (actualSha !== evidencePackage.document.sha256) {
     throw new Error("Local PDF SHA-256 does not match the registered PAROL6 Evidence Package.");
   }
+  const canonicalSource = db.sources.find((item) => item.id === evidencePackage.document.sourceId);
+  if (!canonicalSource) throw new Error("Registered PAROL6 canonical source was not found.");
+  const rightsPreflight = evaluateParol6ProcessingPreflight({ evidencePackage, canonicalSource });
+  if (rightsPreflight.status !== "APPROVED") {
+    throw new Error("PAROL6 extraction blocked by pre-extraction Rights Decision Engine: " +
+      (rightsPreflight.reasonCodes ?? []).join(", "));
+  }
   const { stdout } = await execFileAsync("pdftotext", ["-layout", "-enc", "UTF-8", absolutePdf, "-"], {
     encoding: "utf8", timeout: 30_000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
   });
   if (!stdout.trim()) throw new Error("No selectable PDF text was extracted; OCR is not enabled in this pilot.");
-  const canonicalSource = db.sources.find((item) => item.id === evidencePackage.document.sourceId);
-  if (!canonicalSource) throw new Error("Registered PAROL6 canonical source was not found.");
   const extractionReport = extractEvidenceCandidates({
     text: stdout,
     documentContentType: "application/pdf",
@@ -61,6 +71,7 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport });
   const report = {
     ...result,
+    rightsPreflight,
     extractionDiagnostics: {
       actualPdfSha256: actualSha,
       actualPdfBytes: bytes.length,
@@ -89,6 +100,7 @@ async function main() {
   process.stdout.write(JSON.stringify({
     status: "PILOT_REPORT_GENERATED_REVIEW_REQUIRED",
     outputPath: result.outputPath,
+    rightsPreflight: { status: result.report.rightsPreflight.status, operation: result.report.rightsPreflight.operation },
     extraction: result.report.extraction,
     coverage: result.report.coverage,
     policy: result.report.policy,

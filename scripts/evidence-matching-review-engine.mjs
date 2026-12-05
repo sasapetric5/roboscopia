@@ -76,21 +76,34 @@ function numeric(value) {
 function compareValue(claim, candidate, field) {
   const claimText = String(claim.value ?? "").trim();
   const evidenceText = String(candidate.extractedValue ?? "").trim();
-  if (candidate.valueQualifier || /[±≈~]|\b(?:approx(?:imately)?|about)\b|\d\s*[–—-]\s*\d/i.test(claimText + " " + evidenceText)) return "non_scalar_review";
+  const hasApproximationOrRange = /[±≈~]|\\b(?:approx(?:imately)?|about)\\b|\\d\\s*[–—-]\\s*\\d/i.test(claimText + " " + evidenceText);
   const a = numeric(claim.value);
   const b = numeric(candidate.extractedValue);
   const claimUnit = field === "degrees_of_freedom" ? "count" : normUnit(claim.unit);
   const evidenceUnit = field === "degrees_of_freedom" ? "count" : normUnit(candidate.unit);
-  if (a === null || b === null) {
-    if (claimUnit !== evidenceUnit) return "unit_mismatch";
-    return norm(claim.value) === norm(candidate.extractedValue) ? "equal" : "non_scalar_review";
+
+  // Scalar disagreement is a hard mismatch even when the candidate carries
+  // an approximation qualifier. Qualifiers may downgrade an equal value to
+  // human review, but must never hide a numeric contradiction.
+  if (a !== null && b !== null) {
+    if (hasApproximationOrRange) return "non_scalar_review";
+    let equal;
+    if (claimUnit === evidenceUnit) {
+      equal = Math.abs(a - b) <= Math.max(0.000001, Math.abs(a) * 0.000001);
+    } else {
+      const group = UNIT_GROUPS[field];
+      const left = group?.[claimUnit];
+      const right = group?.[evidenceUnit];
+      if (left === undefined || right === undefined || left === null || right === null) return "unit_mismatch";
+      equal = Math.abs(a * left - b * right) <= Math.max(0.000001, Math.abs(a * left) * 0.000001);
+    }
+    if (!equal) return "mismatch";
+    return candidate.valueQualifier ? "non_scalar_review" : (claimUnit === evidenceUnit ? "equal" : "equal_converted");
   }
-  if (claimUnit === evidenceUnit) return Math.abs(a - b) <= Math.max(0.000001, Math.abs(a) * 0.000001) ? "equal" : "mismatch";
-  const group = UNIT_GROUPS[field];
-  const left = group?.[claimUnit];
-  const right = group?.[evidenceUnit];
-  if (left === undefined || right === undefined || left === null || right === null) return "unit_mismatch";
-  return Math.abs(a * left - b * right) <= Math.max(0.000001, Math.abs(a * left) * 0.000001) ? "equal_converted" : "mismatch";
+
+  if (hasApproximationOrRange || candidate.valueQualifier) return "non_scalar_review";
+  if (claimUnit !== evidenceUnit) return "unit_mismatch";
+  return norm(claim.value) === norm(candidate.extractedValue) ? "equal" : "non_scalar_review";
 }
 function sourceHost(url) {
   try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
@@ -184,6 +197,42 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
       evidence: null, reviewRequired: true, catalogMutationAllowed: false,
     });
   }
+  // Compare independent source candidates with one another, not only against
+  // the current catalog claim. Distinct manufacturer sources that disagree are
+  // surfaced explicitly and are never silently ranked or averaged.
+  const sourceConflicts = [];
+  for (const claim of claims) {
+    const claimPairs = pairs.filter((item) =>
+      item.claimId === claim.claimId && item.evidence?.sourceId && item.evidence?.extractedValue !== undefined
+    );
+    for (let leftIndex = 0; leftIndex < claimPairs.length; leftIndex++) {
+      for (let rightIndex = leftIndex + 1; rightIndex < claimPairs.length; rightIndex++) {
+        const left = claimPairs[leftIndex];
+        const right = claimPairs[rightIndex];
+        if (left.evidence.sourceId === right.evidence.sourceId) continue;
+        const comparison = compareValue(
+          { value: left.evidence.extractedValue, unit: left.evidence.unit },
+          { extractedValue: right.evidence.extractedValue, unit: right.evidence.unit },
+          left.field
+        );
+        if (comparison === "mismatch" || comparison === "unit_mismatch") {
+          sourceConflicts.push({
+            conflictId: sha([claim.claimId, left.evidence.sourceId, right.evidence.sourceId].sort().join("|")),
+            claimId: claim.claimId,
+            field: left.field,
+            status: "SOURCE_CONFLICT",
+            comparison,
+            sources: [
+              { sourceId: left.evidence.sourceId, candidateId: left.candidateId, value: left.evidence.extractedValue, unit: left.evidence.unit },
+              { sourceId: right.evidence.sourceId, candidateId: right.candidateId, value: right.evidence.extractedValue, unit: right.evidence.unit },
+            ],
+            reviewRequired: true,
+            catalogMutationAllowed: false,
+          });
+        }
+      }
+    }
+  }
   const knownMatchIds = new Set(pairs.map((item) => item.matchId));
   const validDecisions = decisions.filter((decision) =>
     decision && knownMatchIds.has(decision.matchId) && OUTCOMES.has(decision.outcome) &&
@@ -208,12 +257,13 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
     possibleStaleEvidence: pairs.filter((item) => item.status === "possible_stale_evidence").length,
     ambiguousMatches: pairs.filter((item) => item.status === "ambiguous_match").length,
     noMatchingEvidence: pairs.filter((item) => item.status === "no_matching_evidence").length,
+    sourceConflicts: sourceConflicts.length,
     humanReviewed: pairs.filter((item) => item.humanReview).length,
   };
   return {
     engineVersion: "1.0.0", schemaVersion: db?.schemaVersion ?? null, generatedAt: new Date(now).toISOString(),
     policy: { deterministicMatching: true, externalNetworkRequests: false, scraping: false, catalogMutated: false, automaticApproval: false, humanApprovalRequiredForCatalogChanges: true, unitConversionsAreComparisonOnly: true },
-    counts, matches: pairs, ignoredDecisionCount: decisions.length - validDecisions.length,
+    counts, matches: pairs, sourceConflicts, ignoredDecisionCount: decisions.length - validDecisions.length,
   };
 }
 
