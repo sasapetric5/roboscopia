@@ -10,7 +10,7 @@ async function setup(t) {
   const rootDir = await mkdtemp(join(tmpdir(), "roboscopia-evidence-ledger-"));
   t.after(() => rm(rootDir, { recursive: true, force: true }));
   let now = 1_800_000_000_000;
-  const ledger = await new EvidenceJobLedger({ rootDir, now: () => now }).initialize();
+  const ledger = await new EvidenceJobLedger({ rootDir, now: () => now, isWorkerAlive: () => false }).initialize();
   return { rootDir, ledger, advance(ms) { now += ms; }, now: () => now };
 }
 function job(jobId = "a".repeat(64)) {
@@ -167,4 +167,15 @@ test("recovery restores a queue event when queue file exists but enqueue append 
   assert.equal(recovered[0].action, "RESTORED_INITIAL_ENQUEUE_EVENT");
   assert.equal((await ledger.getJob(job().jobId)).status, "queued");
   assert.deepEqual((await ledger.listAuditEvents(job().jobId)).map((event) => event.type), ["JOB_CREATED", "JOB_ENQUEUED"]);
+});
+
+test("recovery does not replay a job while its worker process is still alive", async (t) => {
+  const rootDir = await mkdtemp(join(tmpdir(), "roboscopia-live-worker-"));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
+  const ledger = await new EvidenceJobLedger({ rootDir, now: () => now, isWorkerAlive: () => true }).initialize();
+  await ledger.createJob(job());
+  await ledger.claimNext();
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "ACTIVE_WORKER_STILL_RUNNING");
+  assert.equal((await ledger.getJob(job().jobId)).status, "running");
 });
