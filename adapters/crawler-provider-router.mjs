@@ -19,7 +19,7 @@ export function normalizeRoboscopiaCrawlUrl(value) {
       label.length > 0 && [...label].every(char => char >= "0" && char <= "9"));
     const localSuffixes = ["local", "internal", "lan", "home", "test", "invalid", "onion", "arpa"];
     const localHost = localSuffixes.some(suffix => host === suffix || host.endsWith("." + suffix));
-    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+    if (url.protocol !== "https:" || url.username || url.password || url.port || url.host !== host ||
         !host.includes(".") || host === "localhost" || host.startsWith("[") || ipv4Like ||
         host.startsWith("127.") || host.startsWith("10.") ||
         host.startsWith("192.168.") || host.startsWith("169.254.") || localHost) return null;
