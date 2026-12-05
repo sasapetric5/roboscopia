@@ -78,6 +78,22 @@ test("allows publication only with explicit publication rights and readiness", (
   assert.equal(result.catalogMutationAllowed, false);
 });
 
+test("never grants catalog mutation from publication eligibility alone", () => {
+  const result = evaluateEvidencePublicationPolicy({
+    evidence: completeEvidence,
+    rightsDecision: { status: "APPROVED", permittedOperations: ["PROCESS", "PUBLISH"] },
+    publicationReadiness: {
+      metadataComplete: true,
+      mediaRightsCleared: true,
+      localeReady: true,
+      safetyChecksPassed: true,
+    },
+    allowCatalogMutation: true,
+  });
+  assert.equal(result.publicationStatus, "AUTO_PUBLISH_ELIGIBLE");
+  assert.equal(result.catalogMutationAllowed, false);
+});
+
 test("blocks processing when rights explicitly deny it", () => {
   const result = evaluateEvidencePublicationPolicy({
     evidence: completeEvidence,
