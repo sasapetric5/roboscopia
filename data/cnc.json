@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogId": "roboscopia-cnc-canonical",
+  "updated": "2026-12-05",
+  "description": "Canonical CNC machine-tool catalog. Model identity and technical claims are maintained here; source records remain in the shared Source Registry.",
+  "sourceRegistry": {
+    "path": "data/robots.json",
+    "collection": "sources"
+  },
+  "manufacturers": [
+    {
+      "id": "haas-automation",
+      "name": "Haas Automation",
+      "website": "https://www.haascnc.com/",
+      "sourceIds": [
+        "src-0021"
+      ],
+      "identityStatus": "source_linked_unverified"
+    }
+  ],
+  "records": [
+    {
+      "id": "haas-vf-2ss",
+      "manufacturerId": "haas-automation",
+      "model": "VF-2SS",
+      "family": "VF Series",
+      "machineType": "vertical_machining_center",
+      "category": "milling",
+      "axes": 3,
+      "description": "Super-Speed CNC vertical machining center. Specifications below describe the manufacturer's standard machine configuration; options and regional variants may differ.",
+      "configurationScope": "manufacturer_standard_configuration",
+      "recordStatus": "candidate",
+      "published": false,
+      "sourceIds": [
+        "src-0021"
+      ],
+      "specifications": [
+        {
+          "name": "X-axis travel",
+          "value": 762,
+          "unit": "mm",
+          "sourceId": "src-0021",
+          "qualifier": "Standard model specification.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Y-axis travel",
+          "value": 406,
+          "unit": "mm",
+          "sourceId": "src-0021",
+          "qualifier": "Standard model specification.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Z-axis travel",
+          "value": 508,
+          "unit": "mm",
+          "sourceId": "src-0021",
+          "qualifier": "Standard model specification.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum spindle speed",
+          "value": 12000,
+          "unit": "rpm",
+          "sourceId": "src-0021",
+          "qualifier": "Standard inline direct-drive spindle.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum spindle power",
+          "value": 22.4,
+          "unit": "kW",
+          "sourceId": "src-0021",
+          "qualifier": "Manufacturer metric specification; standard configuration.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum spindle torque",
+          "value": 122,
+          "unit": "Nm",
+          "sourceId": "src-0021",
+          "qualifier": "At 2,000 rpm; manufacturer metric specification.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum table load",
+          "value": 680,
+          "unit": "kg",
+          "sourceId": "src-0021",
+          "qualifier": "Evenly distributed load.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Tool changer capacity",
+          "value": "30+1",
+          "unit": "tools",
+          "sourceId": "src-0021",
+          "qualifier": "Standard high-speed side-mount tool changer.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum cutting feed",
+          "value": 21.2,
+          "unit": "m/min",
+          "sourceId": "src-0021",
+          "qualifier": "Manufacturer metric specification.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Machine weight",
+          "value": 3539,
+          "unit": "kg",
+          "sourceId": "src-0021",
+          "qualifier": "Shipping weight shown by manufacturer; verify installed-machine weight separately.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Coolant capacity",
+          "value": 208,
+          "unit": "L",
+          "sourceId": "src-0021",
+          "qualifier": "Standard configuration.",
+          "provenance": {
+            "sourceId": "src-0021",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        }
+      ],
+      "sourceIdsForClaims": [
+        "src-0021"
+      ],
+      "relatedModels": [],
+      "notes": [
+        "Candidate record seeded from one official manufacturer product page. Claim-by-claim review and document revision capture remain outstanding.",
+        "No manufacturer images or media assets are included."
+      ]
+    }
+  ]
+}
