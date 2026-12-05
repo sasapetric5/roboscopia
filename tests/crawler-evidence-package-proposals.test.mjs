@@ -30,7 +30,7 @@ const document = {
 function buildIntake() {
   return prepareCrawlerEvidenceIntake({
     jobId: "job-proposal-1", providerId: "test-provider",
-    records: [{ url, title: "Robot X manual", status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z" }],
+    records: [{ url, title: "Robot X manual", status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" }],
     sourceRegistry: { sources: [source] },
     documentByUrl: { [url]: document },
     now: "2026-12-05T12:00:00Z",
