@@ -12,14 +12,14 @@ Scope: integrate the Components and Intelligence modules from the 2026-12-04 ZIP
 - Evidence-document registry is separate at `data/evidence-document-registry.json`; evidence packages are kept separately.
 - Existing comparison runtime is read-only and uses `agents/comparison-compatibility-agent.mjs` and `agents/roboscopia-supervisor.mjs`.
 - The current repository listing does not contain `data/robots/models` or `data/cnc/models`. Do not assume either path exists.
-- The canonical CNC model schema and storage path have not yet been confirmed. CNC research agents are not themselves a canonical CNC catalog.
+- Canonical CNC machine-tool catalog: `data/cnc.json`, schema version 1.0.0; it references the shared Source Registry in `data/robots.json` and currently contains one source-linked, unpublished Haas VF-2SS candidate. CNC research agents are not themselves a canonical CNC catalog.
 
 ## 2. Source-of-truth boundaries
 
 | Domain | Authoritative owner | Integration rule |
 |---|---|---|
 | Robot identity and specifications | `data/robots.json` | Components and Intelligence reference stable robot IDs; never clone or overwrite records. |
-| CNC identity and specifications | To be established by a separate canonical CNC schema decision | Do not import ZIP demo data or create production CNC identities until the canonical source is confirmed. |
+| CNC identity and specifications | `data/cnc.json`, schema 1.0.0 | Stable CNC model IDs and claim-level source references; candidate records stay unpublished until reviewed. |
 | Manufacturers and families | Canonical domain registry | Reuse existing IDs; no inferred manufacturers or family merges. |
 | Sources | Existing Source Registry | Reuse `sourceId`; a URL alone does not make a claim verified. |
 | Documents and extracted evidence | Evidence Document Registry / Evidence Packages | Reference document/evidence IDs; do not duplicate source or document registries. |
@@ -132,3 +132,19 @@ CI execution is the authoritative runtime check; a commit or successful file wri
 The latest Library ZIPs were re-opened and inspected against the repository contract. The Components ZIP contains 11 component model files, all marked `_sample: true`; its local source IDs (`s1`, `s2`) resolve only to `example.com` placeholders, and its compatibility links include demo robot/CNC/component IDs. The Intelligence ZIP contains 13 catalog entities marked as sample data and 18 application entries, also using demo identifiers/source references. Its catalog builder assumes `data/robots/models` and `data/cnc/models`; these are not the canonical paths currently present in this repository, and a missing input must not be interpreted as an empty production catalog.
 
 Consequently, neither ZIP is eligible for production integration. The CI audit was tightened so an empty component manifest produces `review_required` with `NO_COMPONENT_CANDIDATES`, rather than a misleading `passed` status. The overall GitHub workflow may still pass because this is a non-failing readiness warning; it does not mean component data has been integrated. The ZIPs remain isolated demo packages until real, documented component records and explicit canonical references are available.
+
+
+## 11. Canonical CNC catalog established (2026-12-05)
+
+The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0.0). It is separate from the Robotics model collection and does not import the seven `primer-*` demo records from the earlier ZIP archive.
+
+- Manufacturer identity: Haas Automation (`haas-automation`).
+- Initial model candidate: Haas VF-2SS (`haas-vf-2ss`), a vertical machining center.
+- Official source: Haas product specifications page, registered as shared Source Registry entry `src-0021`.
+- Eleven metric specifications are source-linked to `src-0021`; every claim remains `source_linked_unverified`.
+- Record state is `candidate`, `published: false`. No image/media was imported.
+- The shared Source Registry entry is `source_identified_unreviewed`; source identity is not claim verification or a grant of processing, media, display or redistribution rights.
+- The new read-only validator is `scripts/cnc-catalog-audit.mjs`; regression coverage is in `tests/cnc-catalog-audit.test.mjs`.
+- The Data Quality workflow runs the CNC audit and supplies `data/cnc.json` to the Components/Intelligence integration audit.
+
+The initial seed is intentionally small: it proves the canonical schema and source-reference path with one real manufacturer model, not breadth of market coverage. The next data phase should add more models only from manufacturer-owned model pages or official downloadable technical documents, preserving configurations, units, qualifiers, source revision and evidence locators. Do not mark a claim verified until a reviewer has checked the exact value and applicability against the source. CNC records remain outside publication until the existing review/publication gates permit them.
