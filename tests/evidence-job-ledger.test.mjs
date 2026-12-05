@@ -179,3 +179,15 @@ test("recovery does not replay a job while its worker process is still alive", a
   assert.equal(recovered[0].action, "ACTIVE_WORKER_STILL_RUNNING");
   assert.equal((await ledger.getJob(job().jobId)).status, "running");
 });
+
+test("concurrent workers claim distinct jobs without double-claiming one job", async (t) => {
+  const { ledger } = await setup(t);
+  await ledger.createJob(job("a".repeat(64)));
+  await ledger.createJob(job("b".repeat(64)));
+  const [first, second] = await Promise.all([ledger.claimNext(), ledger.claimNext()]);
+  assert.ok(first && second);
+  assert.notEqual(first.state.jobId, second.state.jobId);
+  assert.equal(first.attempt, 1);
+  assert.equal(second.attempt, 1);
+  assert.equal((await ledger.listJobs()).filter((item) => item.status === "running").length, 2);
+});
