@@ -198,7 +198,7 @@ export function createRoboscopiaDeadLetterHandler({ now = () => Date.now() } = {
       try {
         await ledgerCall(stub, "/job/dead-letter", {
           jobId: body.jobId,
-          attempts: Number.isSafeInteger(message.attempts) ? message.attempts : ROBO_QUEUE_MAX_RETRIES,
+          attempts: ROBO_QUEUE_MAX_RETRIES,
           errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED",
           now: now(),
         });
