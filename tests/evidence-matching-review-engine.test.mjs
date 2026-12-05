@@ -158,3 +158,17 @@ test("preserves PAROL6 payload, reach and software-specific speed qualifiers for
     assert.equal(report.matches[0].reviewRequired, true);
   }
 });
+
+
+test("numeric disagreement remains a hard mismatch even when the candidate is qualified", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{ candidates: [candidate({ extractedValue: 2.1, valueQualifier: true })] }]);
+  assert.equal(report.matches[0].valueComparison, "mismatch");
+  assert.equal(report.matches[0].status, "value_mismatch");
+});
+
+test("an equal but qualified scalar remains review-only, never an exact value match", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{ candidates: [candidate({ extractedValue: 1.6, valueQualifier: true })] }]);
+  assert.equal(report.matches[0].valueComparison, "non_scalar_review");
+  assert.equal(report.matches[0].status, "non_scalar_review");
+  assert.equal(report.matches[0].reviewRequired, true);
+});
