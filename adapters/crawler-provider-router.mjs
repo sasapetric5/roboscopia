@@ -27,7 +27,7 @@ function providerOrder(providers, preferredProviderIds = []) {
   const rank = new Map(preferredProviderIds.map((id, index) => [id, index]));
   return providers.filter(validProvider).sort((a, b) =>
     (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
-    (a.priority ?? 100) - (b.priority ?? 100) || a.id.localeCompare(b.id));
+    (Number.isFinite(a.priority) ? a.priority : 100) - (Number.isFinite(b.priority) ? b.priority : 100) || a.id.localeCompare(b.id));
 }
 
 /**
