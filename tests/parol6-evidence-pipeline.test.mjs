@@ -37,16 +37,19 @@ function parol6Text() {
     "Operating temperature      Room temperature; printed parts limit motor temperatures",
     "Mounting      6 base holes spaced for 30 × 30 mm aluminium profiles; clamps",
     "Joint ranges      J1 194.8° (±97.4°); J2 113.4°; J3 189.1°; J4 229.2° (±114.6°); J5 240.6° (±120.3°); J6 360° in software, mechanically unlimited",
-    "Joint 1      Python API 132 °/s      Commander 57 °/s",
-    "Joint 2      Python API 70 °/s       Commander 51 °/s",
-    "Joint 3      Python API 99 °/s       Commander 62 °/s",
+    "Joint                 Python API: maximum speed          Python API: acceleration       Commander: maximum speed",
+    "Joint 1               132 °/s (15000 steps/s)            395 °/s²                       57 °/s (6500 steps/s)",
+    "Joint 2               70 °/s (25000 steps/s)             211 °/s²                       51 °/s (18000 steps/s)",
+    "Joint 3               99 °/s (32000 steps/s)             298 °/s²                       62 °/s (20000 steps/s)",
   ]);
   pages[54] = pageText([
-    "Joint 4      Python API 141 °/s      Commander 309 °/s",
-    "Joint 5      Python API 141 °/s      Commander 309 °/s",
-    "Joint 6      Python API 152 °/s      Commander 124 °/s",
-    "Tool, linear      API 200 mm/s      Commander 60 mm/s",
-    "Tool, angular     API 100 °/s       Commander 25 °/s",
+    "Joint                 Python API: maximum speed          Python API: acceleration       Commander: maximum speed",
+    "Joint 4               141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
+    "Joint 5               141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
+    "Joint 6               152 °/s (27000 steps/s)            456 °/s²                        124 °/s (22000 steps/s)",
+    "Tool, linear          200 mm/s                           550 mm/s²                       60 mm/s",
+    "Tool,                 100 °/s                            275 °/s²                        25 °/s",
+    "  angular",
   ]);
   pages[214] = pageText([
     "Payload      1 kg near base; 0.5 kg at full reach; tool included",
@@ -83,6 +86,10 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.rightsDecision.status, "APPROVED");
   assert.equal(result.extraction.pages, 402);
   assert.equal(result.coverage.packageClaims, 21);
+  assert.equal(result.atomEvidenceValidation.checked, 16);
+  assert.equal(result.atomEvidenceValidation.locatedUnverified, 16);
+  assert.equal(result.atomEvidenceValidation.rejected, 0);
+  assert.equal(result.atomEvidenceValidation.unresolved, 0);
   assert.equal(result.coverage.candidateLocatedPackageClaims, 21);
   assert.equal(result.coverage.uncoveredPackageClaims, 0);
   assert.equal(
