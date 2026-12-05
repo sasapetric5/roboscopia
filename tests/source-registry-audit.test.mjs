@@ -9,12 +9,12 @@ const clone = value => structuredClone(value);
 test("canonical Source Registry has no structural or rights-state errors", () => {
   const report = auditSourceRegistry(database);
   assert.equal(report.counts.error, 0, JSON.stringify(report.issues.filter(x => x.severity === "error"), null, 2));
-  assert.equal(report.sourceCount, 22);
+  assert.equal(report.sourceCount, 23);
   assert.equal(report.status, "review_required");
-  assert.equal(report.byReviewStatus.not_reviewed, 17);
+  assert.equal(report.byReviewStatus.not_reviewed, 18);
   assert.equal(report.byReviewStatus.reviewed_restrictions_identified, 4);
   assert.equal(report.byReviewStatus.verified, 1);
-  assert.equal(report.counts.warning, 21);
+  assert.equal(report.counts.warning, 22);
   assert.equal(report.readOnly, true);
   assert.equal(report.networkAccess, false);
   assert.equal(report.catalogMutation, false);
@@ -97,7 +97,7 @@ test("audit never mutates the supplied database", () => {
 });
 
 test("Haas and Okuma CNC sources remain unreviewed and carry no implicit reuse rights", () => {
-  for (const id of ["src-0021", "src-0022"]) {
+  for (const id of ["src-0021", "src-0022", "src-0023"]) {
     const source = database.sources.find(x => x.id === id);
     assert.ok(source);
     assert.equal(source.reviewStatus, "not_reviewed");
