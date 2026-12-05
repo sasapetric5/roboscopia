@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { planEvidenceRetry } from "./evidence-remediation-engine.mjs";
 import { createParol6JobId, EvidenceJobLedger } from "./evidence-job-ledger.mjs";
 import { runLocalParol6Pipeline } from "./run-parol6-evidence-pipeline.mjs";
@@ -49,7 +50,7 @@ export async function enqueueParol6EvidenceJob({
 }
 
 export function createEvidenceJobQueue({
-  ledger, executePipeline = runLocalParol6Pipeline, now = () => Date.now(),
+  ledger, executePipeline = runLocalParol6Pipeline, now = () => Date.now(), sleep = delay,
 } = {}) {
   if (!ledger || typeof ledger.claimNext !== "function" || typeof executePipeline !== "function") {
     throw new TypeError("EVIDENCE_JOB_QUEUE_DEPENDENCIES_REQUIRED");
@@ -101,7 +102,25 @@ export function createEvidenceJobQueue({
     }
   }
 
-  return { runNext, recover };
+  async function runUntilIdle({ maxExecutions = 20, waitForRetries = true } = {}) {
+    if (!Number.isSafeInteger(maxExecutions) || maxExecutions < 1 || maxExecutions > 100) {
+      throw new TypeError("INVALID_EVIDENCE_QUEUE_DRAIN_LIMIT");
+    }
+    const results = [];
+    while (results.length < maxExecutions) {
+      const result = await runNext();
+      if (result.executed) { results.push(result); continue; }
+      if (!waitForRetries) break;
+      const scheduled = (await ledger.listJobs())
+        .filter((job) => job.status === "retry_scheduled" && Number.isSafeInteger(job.nextAttemptAt))
+        .map((job) => job.nextAttemptAt);
+      if (!scheduled.length) break;
+      await sleep(Math.max(0, Math.min(...scheduled) - now()));
+    }
+    return { results, executions: results.length, idle: results.length < maxExecutions };
+  }
+
+  return { runNext, recover, runUntilIdle };
 }
 
 export async function runEvidenceQueue({ ledgerRoot, now = () => Date.now() } = {}) {
