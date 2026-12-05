@@ -1,7 +1,8 @@
 # 04 Rights — decide what operation is permitted
 
 ## Inputs
-- Passing research manifest.
+- Passing research manifest from `01_research/output/`.
+- Passing evidence matching report from `03_evidence/output/` for the same run ID.
 - Canonical source entry `src-0020` in `data/robots.json`.
 - Document-level rights section in `data/evidence-packages/source-robotics-parol6-release1-2026-a.json`.
 - `scripts/evidence-package-rights-adapter.mjs`.
