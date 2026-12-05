@@ -1508,6 +1508,19 @@
       "firstRecordedAt": "2026-12-05",
       "lastReviewedAt": null,
       "notes": "Official Okuma product page identified as the manufacturer-controlled source for MU-S600V product details and highlighted specifications. Claim-by-claim review, configuration/revision capture and rights assessment remain outstanding. No media or downloadable brochure has been acquired."
+    },
+    {
+      "id": "src-0023",
+      "label": "Mazak Europe — CV5 official product specifications",
+      "url": "https://www.mazak.com/eu-en/products/cv5/",
+      "canonicalUrl": "https://www.mazak.com/eu-en/products/cv5/",
+      "domain": "mazak.com",
+      "sourceType": "manufacturer_primary",
+      "authorityTier": "manufacturer_primary",
+      "reviewStatus": "not_reviewed",
+      "firstRecordedAt": "2026-12-05",
+      "lastReviewedAt": null,
+      "notes": "Official Yamazaki Mazak product page for the CV5 5-axis machining-centre series, including CV5-500 and CV5-700 highlighted specifications. Claim-level model/configuration review, page revision capture and rights assessment remain outstanding."
     }
   ],
   "dataQuality": {
