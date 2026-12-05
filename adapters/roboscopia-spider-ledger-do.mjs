@@ -88,6 +88,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
       if (current.status !== "queued") return { ok: true, duplicate: true, state: current };
       if (current.queueEnqueued === true) return { ok: true, duplicate: true, state: current };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
       const next = { ...current, queueEnqueued: true, updatedAt: input.now };
       await txn.put("job", next);
       return { ok: true, duplicate: false, state: next };
@@ -122,6 +123,7 @@ export class RoboscopiaSpiderLedgerDO {
           (input.providerJobId === undefined || current.providerJobId === input.providerJobId)) {
         return { ok: true, duplicate: true, state: current };
       }
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
       if (!TRANSITIONS[current.status]?.has(input.status)) return { ok: false, code: "INVALID_JOB_TRANSITION" };
       if (input.status === "running" && (!input.providerId || !input.providerJobId)) {
         return { ok: false, code: "PROVIDER_JOB_REFERENCE_REQUIRED" };
@@ -157,6 +159,7 @@ export class RoboscopiaSpiderLedgerDO {
       const current = await txn.get("job");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
       if (current.deadLetter) return { ok: true, duplicate: true, state: current };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
       const statusAtReceipt = current.status;
       // Never erase an ambiguous provider start or a known running/completed job.
       const nextStatus = statusAtReceipt === "queued" ? "dead_letter" :
