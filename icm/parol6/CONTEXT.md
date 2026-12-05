@@ -4,7 +4,7 @@
 Coordinate one repeatable PAROL6 documentation run using ICM's sequence, shelves, and small routing files. This workspace is not a second database and does not replace the existing Research, Extraction, Evidence Matching, Rights, or Review Engines.
 
 ## Sequence
-`01_research → 02_extraction → 03_evidence → 04_rights → 05_review`
+`01_research (PROCESS preflight) → 02_extraction → 03_evidence → 04_rights (downstream-use scope) → 05_review`
 
 Each stage reads its own contract and the exact inputs named there. A stage writes a run artifact only to its designated output location; downstream stages consume that artifact by explicit path and run ID.
 
