@@ -1,0 +1,139 @@
+// Converts completed Spider records into Source Registry / Evidence Engine proposals.
+// It never mutates the canonical catalogue or treats crawled text as verified evidence.
+import { createHash } from "node:crypto";
+import { evaluateRightsDecision } from "../scripts/rights-decision-engine.mjs";
+
+const SHA256 = /^[a-f0-9]{64}$/i;
+
+function canonicalHttps(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !url.hostname.includes(".") || url.hostname === "localhost") return null;
+    url.hash = "";
+    return url.toString();
+  } catch { return null; }
+}
+
+function validReviewedRights(source) {
+  const rights = source?.rights;
+  return source?.reviewStatus === "verified" &&
+    ["manufacturer_primary", "independent_primary"].includes(source.authorityTier) &&
+    rights?.automatedAccessPermitted === true &&
+    typeof rights?.reviewedBy === "string" && rights.reviewedBy.trim() &&
+    typeof rights?.reviewedAt === "string" && Number.isFinite(Date.parse(rights.reviewedAt)) &&
+    typeof rights?.basis === "string" && rights.basis.trim();
+}
+
+/** Exact URL match only; robots permission is an independent mandatory input. */
+export function authorizeRoboscopiaCrawlSeed({ url, sourceRegistry, robotsAllowed = false } = {}) {
+  const normalized = canonicalHttps(url);
+  if (!normalized || !Array.isArray(sourceRegistry?.sources) || robotsAllowed !== true) {
+    return { allowed: false, code: "CRAWL_SOURCE_OR_ROBOTS_NOT_CLEARED" };
+  }
+  const matches = sourceRegistry.sources.filter(source =>
+    [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === normalized));
+  if (matches.length !== 1) {
+    return { allowed: false, code: matches.length ? "CRAWL_SOURCE_AMBIGUOUS" : "CRAWL_SOURCE_NOT_REGISTERED" };
+  }
+  const source = matches[0];
+  if (!validReviewedRights(source)) {
+    return { allowed: false, code: "CRAWL_SOURCE_RIGHTS_NOT_CLEARED", sourceId: source.id ?? null };
+  }
+  return { allowed: true, sourceId: source.id, sourceAuthority: source.authorityTier };
+}
+
+/**
+ * A completed crawler page is only a source proposal until the exact document has
+ * document-scoped rights evidence. PROCESS is evaluated by the canonical Rights Engine.
+ */
+export function prepareCrawlerEvidenceIntake({
+  jobId, providerId, records = [], sourceRegistry, documentByUrl = {}, now = new Date().toISOString(),
+} = {}) {
+  if (typeof jobId !== "string" || !jobId || typeof providerId !== "string" || !providerId ||
+      !Array.isArray(records) || records.length > 20 || !Number.isFinite(Date.parse(now))) {
+    throw new TypeError("INVALID_CRAWLER_EVIDENCE_INTAKE");
+  }
+  const sources = Array.isArray(sourceRegistry?.sources) ? sourceRegistry.sources : [];
+  const proposals = records.map((record, index) => {
+    const url = canonicalHttps(record?.url);
+    if (!url || record?.status && record.status !== "completed" ||
+        typeof record.markdown !== "string" || !record.markdown.trim()) return null;
+    const matches = sources.filter(source =>
+      [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === url));
+    const source = matches.length === 1 ? matches[0] : null;
+    const document = documentByUrl[url] ?? null;
+    const text = record.markdown.replace(/\u0000/g, "").slice(0, 20_000);
+    const documentSha256 = createHash("sha256").update(text, "utf8").digest("hex");
+    const rightsDecision = source && document
+      ? evaluateRightsDecision({
+          source,
+          document: {
+            ...document,
+            sourceId: source.id,
+            url,
+            sha256: document.sha256 ?? documentSha256,
+            rightsEvidence: document.rightsEvidence,
+          },
+          operation: "PROCESS",
+          now,
+        })
+      : {
+          status: "QUARANTINED",
+          reasonCodes: [source ? "DOCUMENT_RIGHTS_EVIDENCE_MISSING" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
+          catalogMutationAllowed: false,
+        };
+    const processingAllowed = ["APPROVED", "RESTRICTED"].includes(rightsDecision.status);
+    return {
+      candidateId: jobId + ":" + index,
+      jobId,
+      providerId,
+      capturedAt: now,
+      sourceProposal: {
+        sourceId: source?.id ?? null,
+        url,
+        title: typeof record.title === "string" ? record.title.slice(0, 300) : null,
+        status: source ? "registered_source_reference" : matches.length > 1 ? "ambiguous_source_match" : "new_source_candidate",
+        reviewStatus: "pending",
+      },
+      document: {
+        documentId: document?.id ?? null,
+        sha256: documentSha256,
+        textLength: text.length,
+        processingStatus: processingAllowed ? "rights_checked_for_processing" : "quarantined",
+        textForExtraction: processingAllowed ? text : null,
+      },
+      rightsDecision,
+      evidenceEngine: {
+        status: processingAllowed ? "eligible_for_extraction_review" : "blocked_pending_rights_review",
+        factualVerification: "not_performed",
+        automaticApproval: false,
+      },
+      publication: { status: "blocked", catalogMutationAllowed: false },
+    };
+  }).filter(Boolean);
+  return {
+    schemaVersion: "1.0.0",
+    jobId,
+    providerId,
+    generatedAt: now,
+    policy: {
+      sourceRegistryIsCanonical: true,
+      exactUrlMatchingOnly: true,
+      rightsEvaluatedByCanonicalEngine: true,
+      unapprovedTextRetained: false,
+      factualVerificationPerformed: false,
+      automaticApproval: false,
+      catalogMutationAllowed: false,
+    },
+    counts: {
+      received: records.length,
+      accepted: proposals.length,
+      eligibleForExtraction: proposals.filter(item => item.evidenceEngine.status === "eligible_for_extraction_review").length,
+      quarantined: proposals.filter(item => item.evidenceEngine.status === "blocked_pending_rights_review").length,
+    },
+    candidates: proposals,
+  };
+}
+
+export const CRAWLER_TEXT_HASH_PATTERN = SHA256;
