@@ -74,7 +74,7 @@ export class RoboscopiaJobLedgerDO {
 
   async transition(input) {
     const allowedKeys = ["jobId","from","to","now","providerJobId","resultKey","resultCount","errorCode","incrementAttempt"];
-    if (!validJob({ ...input, providerId: input.providerId || "ledger" }) ||
+    if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) || !Number.isSafeInteger(input.now) || input.now < 0 ||
         !STATUSES.has(input.from) || !STATUSES.has(input.to) ||
         Object.keys(input).some(k => !allowedKeys.includes(k)) ||
         (input.errorCode !== undefined && !CODE.test(input.errorCode)) ||
