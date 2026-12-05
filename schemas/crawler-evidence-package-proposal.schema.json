@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://roboscopia.com/schemas/crawler-evidence-package-proposal.schema.json",
+  "title": "ROBOSCOPIA crawler evidence package proposal (non-canonical)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposalId",
+    "jobId",
+    "providerId",
+    "source",
+    "document",
+    "subject",
+    "claimCandidate",
+    "review",
+    "publication"
+  ],
+  "properties": {
+    "proposalId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jobId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "providerId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceId",
+        "url",
+        "authority",
+        "processingStatus"
+      ],
+      "properties": {
+        "sourceId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "authority": {
+          "enum": [
+            "manufacturer_primary",
+            "independent_primary"
+          ]
+        },
+        "rightsDecisionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "processingStatus": {
+          "const": "approved_for_processing"
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "capturedAt",
+        "contentType"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "documentDate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "contentType": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modelMentionStatus",
+        "configurationMentionStatus"
+      ],
+      "properties": {
+        "modelId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "modelName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "modelMentionStatus": {
+          "enum": [
+            "not_checked",
+            "mention_found",
+            "not_found"
+          ]
+        },
+        "configurationId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "configurationMentionStatus": {
+          "enum": [
+            "not_checked",
+            "mention_found",
+            "not_found"
+          ]
+        }
+      }
+    },
+    "claimCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidateId",
+        "field",
+        "fieldLabel",
+        "value",
+        "unit",
+        "qualifier",
+        "quote",
+        "locator",
+        "parser"
+      ],
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fieldLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "qualifier": {
+          "type": "boolean"
+        },
+        "exactMatch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "page",
+            "line"
+          ],
+          "properties": {
+            "type": {
+              "const": "text_line"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "extractionMethod": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parser": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "factualVerification",
+        "sourceIdentityVerified",
+        "modelApplicabilityVerified",
+        "automaticApproval"
+      ],
+      "properties": {
+        "status": {
+          "const": "proposal_only"
+        },
+        "factualVerification": {
+          "const": "not_performed"
+        },
+        "sourceIdentityVerified": {
+          "const": false
+        },
+        "modelApplicabilityVerified": {
+          "const": false
+        },
+        "automaticApproval": {
+          "const": false
+        }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "publicationEligible",
+        "catalogMutationAllowed"
+      ],
+      "properties": {
+        "status": {
+          "const": "blocked"
+        },
+        "publicationEligible": {
+          "const": false
+        },
+        "catalogMutationAllowed": {
+          "const": false
+        }
+      }
+    }
+  }
+}

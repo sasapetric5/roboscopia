@@ -93,7 +93,7 @@ export function prepareCrawlerEvidenceIntake({
           reasonCodes: [source ? "DOCUMENT_RIGHTS_EVIDENCE_MISSING" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
           catalogMutationAllowed: false,
         };
-    const processingAllowed = ["APPROVED", "RESTRICTED"].includes(rightsDecision.status);
+    const processingAllowed = rightsDecision.status === "APPROVED" && rightsDecision.operation === "PROCESS";
     const extractionReport = processingAllowed
       ? extractEvidenceCandidates({
           text,
