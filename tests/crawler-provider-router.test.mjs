@@ -79,3 +79,17 @@ test("provider status exposes no credentials", () => {
     { id: "crawl4ai", dailyLimit: 25, priority: 10, enabled: true }
   ]);
 });
+
+test("does not start a second crawl when the job ID was already claimed", async () => {
+  const store = quotaStore();
+  const providers = [provider("crawl4ai", 10, async () => ({ ok: true, jobId: "provider-job-1" }))];
+  const first = await startRoboscopiaCrawl({ url: "https://docs.example.com", jobId, providers, quotaStore: store });
+  assert.equal(first.ok, true);
+  let secondStartCalled = false;
+  const second = await startRoboscopiaCrawl({ url: "https://docs.example.com", jobId,
+    providers: [provider("crawl4ai", 10, async () => { secondStartCalled = true; return { ok: true, jobId: "provider-job-2" }; })],
+    quotaStore: store });
+  assert.equal(second.code, "DUPLICATE_CRAWL_JOB");
+  assert.equal(second.duplicate, true);
+  assert.equal(secondStartCalled, false);
+});
