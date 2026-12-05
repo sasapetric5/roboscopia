@@ -29,20 +29,20 @@ A CNC record may not be published unless its publication state and claims have p
 
 ## Initial seed
 
-The initial candidates are Haas Automation VF-2SS (`haas-vf-2ss`) and Okuma MU-S600V (`okuma-mu-s600v`). Haas is sourced from the manufacturer's [VF-2SS product specification page](https://www.haascnc.com/machines/vertical-mills/vf-series/models/small/vf-2ss.html); Okuma is sourced from its [MU-S600V product page](https://www.okuma.com/products/mu-s600v). Haas has eleven metric specifications linked to `src-0021`; Okuma has five highlighted specifications linked to `src-0022`.
+The initial candidates are Haas Automation VF-2SS (`haas-vf-2ss`), Okuma MU-S600V (`okuma-mu-s600v`) and Yamazaki Mazak CV5-500 (`mazak-cv5-500`). Their manufacturer pages are registered as shared sources `src-0021`, `src-0022` and `src-0023`, respectively. Haas has eleven specifications, Okuma five highlighted specifications, and Mazak four variant-specific specifications.
 
-The manufacturer page identifies the machine as a 3-axis Super-Speed vertical mill and provides axis travels, spindle, table, feedrate, tool-changer, coolant and shipping information. The catalog currently includes only a subset of those fields; optional configurations and price data are deliberately excluded.
+The Haas page identifies the VF-2SS as a 3-axis Super-Speed vertical mill; the Okuma page describes a compact five-axis vertical machining centre with OSP-P500 configuration; the Mazak page lists CV5-500 as a simultaneous five-axis vertical machining centre. The catalog preserves each model's variant/configuration scope and excludes price data and optional configurations not explicitly tied to the candidate.
 
 Current state:
-- CNC models: 2
-- Manufacturers: 2
-- Claims: 16
+- CNC models: 3
+- Manufacturers: 3
+- Claims: 20
 - Source review: `not_reviewed`
 - Claim verification: `source_linked_unverified`
 - Record state: `candidate`
 - Published: `false`
 
-These are a functional initial seed, not comprehensive CNC coverage. Both manufacturer sources remain `not_reviewed`, and every claim remains `source_linked_unverified`.
+These are a functional initial seed spanning three manufacturers and both standard and five-axis vertical machining centres, not comprehensive CNC coverage. Both manufacturer sources remain `not_reviewed`, and every claim remains `source_linked_unverified`.
 
 ## Validation and integration
 
