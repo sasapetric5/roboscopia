@@ -23,16 +23,16 @@ export function createParol6JobId({ packageId, documentSha256, pipelineVersion =
 }
 
 export class EvidenceJobLedger {
-  constructor({ rootDir, now = () => Date.now(), lockTimeoutMs = 15_000 } = {}) {
+  constructor({ rootDir, now = () => Date.now(), lockTimeoutMs = 15_000, isWorkerAlive } = {}) {
     if (typeof rootDir !== "string" || !rootDir.trim()) throw new TypeError("EVIDENCE_LEDGER_ROOT_REQUIRED");
     this.rootDir = resolve(rootDir);
     this.now = now;
     this.lockTimeoutMs = lockTimeoutMs;
-    this.isWorkerAlive = (pid) => {
+    this.isWorkerAlive = isWorkerAlive ?? ((pid) => {
       if (!Number.isSafeInteger(pid) || pid < 1) return false;
       try { process.kill(pid, 0); return true; }
       catch (error) { return error.code !== "ESRCH"; }
-    };
+    });
     this.eventsPath = join(this.rootDir, "events.jsonl");
     this.queueDir = join(this.rootDir, "queue");
     this.delayedDir = join(this.rootDir, "delayed");
