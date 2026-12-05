@@ -249,6 +249,49 @@ export class EvidenceJobLedger {
   async recoverInterrupted({ reportValidator } = {}) {
     return this.withLock(async () => {
       const recovered = [];
+      const allEvents = await this.readEventsUnlocked();
+      const jobIds = [...new Set(allEvents.filter((event) => event.type === "JOB_CREATED").map((event) => event.jobId))];
+      const files = async (directory) => new Set((await readdir(directory)).filter((name) => name.endsWith(".json")));
+      let pending = await files(this.queueDir);
+      let delayed = await files(this.delayedDir);
+      let processing = await files(this.processingDir);
+
+      // Reconcile crashes between an append-only event and its queue-file write.
+      for (const jobId of jobIds) {
+        const state = await this.stateUnlocked(jobId);
+        const name = jobId + ".json";
+        if (state.status === "created" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
+          await this.writeQueueFileUnlocked(this.queueDir, jobId);
+          await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredFromIncompleteCreate: true });
+          recovered.push({ jobId, action: "RESTORED_INITIAL_QUEUE_ENTRY" });
+          pending.add(name);
+        } else if (state.status === "queued" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
+          await this.writeQueueFileUnlocked(this.queueDir, jobId);
+          await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredMissingQueueEntry: true });
+          recovered.push({ jobId, action: "RESTORED_MISSING_QUEUE_ENTRY" });
+          pending.add(name);
+        } else if (state.status === "failed" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
+          const jobEvents = allEvents.filter((event) => event.jobId === jobId);
+          const failure = [...jobEvents].reverse().find((event) => event.type === "ATTEMPT_FAILED");
+          const decision = failure?.data?.retryDecision;
+          if (decision?.decision === "RETRY_SCHEDULED" && validTime(decision.nextAttemptAt)) {
+            await this.writeQueueFileUnlocked(this.delayedDir, jobId, decision.nextAttemptAt);
+            await this.appendEventUnlocked("RETRY_SCHEDULED", jobId, {
+              attempt: failure.data.attempt, nextAttemptAt: decision.nextAttemptAt,
+              retryKey: decision.retryKey, recoveredFromIncompleteSchedule: true,
+            });
+            recovered.push({ jobId, action: "RESTORED_RETRY_SCHEDULE" });
+            delayed.add(name);
+          } else {
+            await this.appendEventUnlocked("JOB_ESCALATED", jobId, {
+              reason: decision?.reason || "FAILED_JOB_WITHOUT_RECOVERY_PLAN",
+              failureCode: failure?.data?.failureCode || "UNKNOWN_FAILURE",
+            });
+            recovered.push({ jobId, action: "ESCALATED_INCOMPLETE_FAILURE" });
+          }
+        }
+      }
+
       for (const name of (await readdir(this.processingDir)).filter((item) => item.endsWith(".json")).sort()) {
         const jobId = name.slice(0, -5);
         const state = await this.stateUnlocked(jobId);
