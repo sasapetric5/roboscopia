@@ -10,7 +10,8 @@ test("canonical robot model and source references resolve without mutation", () 
   const input = clone(robots);
   const before = JSON.stringify(input);
   const report = auditComponentsIntelligenceIntegration({ robotDatabase: input });
-  assert.equal(report.status, "passed", JSON.stringify(report.issues, null, 2));
+  assert.equal(report.status, "review_required", JSON.stringify(report.issues, null, 2));
+  assert.ok(report.issues.some(issue => issue.code === "NO_COMPONENT_CANDIDATES"));
   assert.equal(report.canonicalRobotModels, robots.records.length);
   assert.equal(report.canonicalSources, 20);
   assert.equal(report.componentCandidates, 0);
