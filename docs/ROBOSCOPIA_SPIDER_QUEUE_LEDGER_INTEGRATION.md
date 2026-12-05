@@ -39,7 +39,7 @@ Completed crawler records pass through `prepareCrawlerEvidenceIntake`:
 - unregistered URLs become Source Registry proposals, not canonical sources;
 - exact registered-source matches are retained as references;
 - the canonical Rights Decision Engine evaluates `PROCESS` against document-scoped rights evidence;
-- crawled text is handed to the extraction stage only when the Rights Engine returns `APPROVED` or `RESTRICTED`;
+- the Technical Evidence Extraction Engine runs only when the Rights Engine returns `APPROVED` or `RESTRICTED`;
 - otherwise text is not retained in the intake report and the candidate remains quarantined;
 - factual verification, human review, publication readiness and catalogue mutation remain separate gates.
 
