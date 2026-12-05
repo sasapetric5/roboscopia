@@ -7,6 +7,7 @@ export function validateParol6AtomEvidence(atom, candidate, expected = {}) {
   if (candidate.documentSha256?.toLowerCase() !== expected.documentSha256?.toLowerCase()) reasons.push("DOCUMENT_HASH_MISMATCH");
   if (candidate.sourceId !== expected.sourceId) reasons.push("SOURCE_ID_MISMATCH");
   if (candidate.modelId !== expected.modelId) reasons.push("MODEL_ID_MISMATCH");
+  if (candidate.atomSpecification !== atom.specification) reasons.push("ATOM_SPECIFICATION_MISMATCH");
   if (!Number.isInteger(candidate.evidenceLocator?.page)) reasons.push("MISSING_PAGE_LOCATOR");
   if (!Number.isInteger(candidate.evidenceLocator?.page) || !expected.allowedPages?.includes(candidate.evidenceLocator.page)) reasons.push("PAGE_OUTSIDE_CLAIM_LOCATOR");
   const quote = norm(candidate.evidenceQuote);
@@ -23,7 +24,7 @@ export function validateParol6AtomEvidence(atom, candidate, expected = {}) {
     if (!expectedValue || !quote.includes(expectedValue)) reasons.push("QUOTE_DOES_NOT_CONTAIN_ATOM_VALUE");
   }
 
-  const qualifierVocabulary = new Set(["flange", "tcp", "standard", "pneumatic", "gripper", "base", "workspace", "reach", "included", "python", "commander", "linear", "angular", "software", "mechanically", "unlimited", "revolute", "petg", "steel", "typical", "approximate", "room", "temperature", "printed", "isolated", "emergency", "stop", "can", "electric", "planetary", "belts", "htd3", "limit", "switches", "inductive", "sensors", "encoders", "clamps", "aluminium", "profiles"]);
+  const qualifierVocabulary = new Set(["flange", "tcp", "joint", "api", "standard", "pneumatic", "gripper", "base", "workspace", "reach", "included", "python", "commander", "linear", "angular", "software", "mechanically", "unlimited", "revolute", "petg", "steel", "typical", "approximate", "room", "temperature", "printed", "isolated", "emergency", "stop", "can", "electric", "planetary", "belts", "htd3", "limit", "switches", "inductive", "sensors", "encoders", "clamps", "aluminium", "profiles"]);
   const qualifierTokens = norm(atom.qualifier).split(" ").filter((token) => qualifierVocabulary.has(token));
   const missingQualifiers = qualifierTokens.filter((token) => !quote.includes(token));
   if (missingQualifiers.length) reasons.push("QUALIFIER_NOT_SUPPORTED_BY_QUOTE");
