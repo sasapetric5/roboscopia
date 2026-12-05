@@ -57,6 +57,8 @@ test("PROCESS permission is evaluated by canonical Rights Engine before text is 
   assert.equal(report.counts.eligibleForExtraction, 1);
   assert.equal(report.candidates[0].document.textForExtraction, markdown);
   assert.equal(report.candidates[0].rightsDecision.status, "APPROVED");
+  assert.equal(report.candidates[0].extractionReport.counts.candidates, 1);
+  assert.equal(report.candidates[0].evidenceEngine.status, "extracted_unverified");
   assert.equal(report.candidates[0].publication.catalogMutationAllowed, false);
 });
 
