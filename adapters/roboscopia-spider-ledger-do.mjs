@@ -22,7 +22,8 @@ const TRANSITIONS = Object.freeze({
   running: new Set(["completed", "failed"]),
   start_unknown: new Set(),
   completed: new Set(),
-  failed: new Set(),\n  dead_letter: new Set(),
+  failed: new Set(),
+  dead_letter: new Set(),
 });
 
 export class RoboscopiaSpiderLedgerDO {
