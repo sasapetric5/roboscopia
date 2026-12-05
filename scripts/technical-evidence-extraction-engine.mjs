@@ -191,7 +191,7 @@ function extractParol6SpeedTableCandidates(lines, page, metadata) {
             ["tool_angular_api_speed", api, "Tool angular; Python API maximum speed"],
             ["tool_angular_commander_speed", commander, "Tool angular; Commander maximum speed"],
           ];
-    const headerContext = lines.slice(Math.max(0, index - 5), index).reverse().find((line) =>
+    const headerContext = lines.slice(Math.max(0, index - 20), index).reverse().find((line) =>
       /Python API:\s*maximum speed/i.test(line) && /Commander:\s*maximum speed/i.test(line)
     );
     const quote = normalizeSpace([headerContext, label, ...cells.slice(1)].filter(Boolean).join(" | "));
