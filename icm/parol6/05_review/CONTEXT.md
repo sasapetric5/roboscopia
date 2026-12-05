@@ -1,7 +1,10 @@
 # 05 Review — prepare a human decision, never replace it
 
 ## Inputs
-- Passing research, extraction, evidence, and rights artifacts from the same run.
+- Passing research manifest from `01_research/output/`.
+- Passing extraction report from `02_extraction/output/`.
+- Passing evidence matching report from `03_evidence/output/`.
+- Passing scoped rights decision from `04_rights/output/`.
 - Existing matching review queue and source verification rules:
   `scripts/evidence-matching-review-queue.mjs`,
   `scripts/source-verification-engine.mjs`,
