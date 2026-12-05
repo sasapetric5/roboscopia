@@ -92,7 +92,8 @@ jobs:
           node scripts/evidence-registry-integrity-audit.mjs
           node scripts/evidence-registry-integrity-audit.mjs --json > artifacts/phase1/source-registry-audit.json
           node scripts/documentation-pilot-audit.mjs --json > artifacts/phase1/documentation-pilot-audit.json
-          node scripts/components-intelligence-integration-audit.mjs --json > artifacts/phase1/components-intelligence-integration-audit.json
+          node scripts/cnc-catalog-audit.mjs --json > artifacts/phase1/cnc-catalog-audit.json
+          node scripts/components-intelligence-integration-audit.mjs --cnc data/cnc.json --json > artifacts/phase1/components-intelligence-integration-audit.json
       - name: Generate Phase 1 audit reports
         run: |
           node scripts/data-quality-audit.mjs --json > artifacts/phase1/data-quality-audit.json
@@ -147,7 +148,7 @@ jobs:
             },
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","source-verification-report.json",
-              "evidence-matching-report.json","automated-verification-report.json","components-intelligence-integration-audit.json"
+              "evidence-matching-report.json","automated-verification-report.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json"
             ]
           }
           (root/"phase1-readiness.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
