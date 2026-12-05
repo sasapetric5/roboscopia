@@ -302,7 +302,26 @@ export class EvidenceJobLedger {
       for (const name of (await readdir(this.processingDir)).filter((item) => item.endsWith(".json")).sort()) {
         const jobId = name.slice(0, -5);
         const state = await this.stateUnlocked(jobId);
-        if (!state || state.status !== "running" || !state.activeAttempt) continue;
+        if (!state) { await unlink(join(this.processingDir, name)).catch(() => {}); continue; }
+        if (state.status === "queued") {
+          const target = join(this.queueDir, name);
+          try { await rename(join(this.processingDir, name), target); }
+          catch (error) { if (error.code !== "EEXIST") throw error; }
+          recovered.push({ jobId, action: "RESTORED_CLAIM_WITHOUT_ATTEMPT_EVENT" });
+          continue;
+        }
+        if (state.status === "retry_scheduled") {
+          await unlink(join(this.processingDir, name)).catch(() => {});
+          await this.writeQueueFileUnlocked(this.delayedDir, jobId, state.nextAttemptAt);
+          recovered.push({ jobId, action: "RESTORED_DELAYED_CLAIM_WITHOUT_ATTEMPT_EVENT" });
+          continue;
+        }
+        if (state.status === "completed" || state.status === "escalated") {
+          await unlink(join(this.processingDir, name)).catch(() => {});
+          recovered.push({ jobId, action: "REMOVED_STALE_TERMINAL_QUEUE_FILE" });
+          continue;
+        }
+        if (state.status !== "running" || !state.activeAttempt) continue;
         let validReport = false;
         if (typeof reportValidator === "function" && state.outputPath) {
           try { validReport = await reportValidator(state.outputPath, state); } catch { validReport = false; }
