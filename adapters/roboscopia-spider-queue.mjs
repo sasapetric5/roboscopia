@@ -3,6 +3,19 @@
 import { startRoboscopiaCrawl, normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const ROBO_QUEUE_MAX_RETRIES = 5;
+const RETRY_BASE_SECONDS = 30;
+const RETRY_MAX_SECONDS = 900;
+
+export function getRoboscopiaRetryDelaySeconds(attempts = 1) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1) return RETRY_BASE_SECONDS;
+  return Math.min(RETRY_BASE_SECONDS * (2 ** Math.min(attempts - 1, 10)), RETRY_MAX_SECONDS);
+}
+
+function retryMessage(message) {
+  const attempts = Number.isSafeInteger(message?.attempts) && message.attempts > 0 ? message.attempts : 1;
+  message.retry({ delaySeconds: getRoboscopiaRetryDelaySeconds(attempts) });
+}
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value) &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
@@ -99,13 +112,13 @@ export function createRoboscopiaSpiderQueueHandler({
       const body = message.body;
       if (!validQueueMessage(body)) { message.ack(); continue; }
       const jobStub = ledgerStub(env, "job:" + body.jobId);
-      if (!jobStub) { message.retry({ delaySeconds: 60 }); continue; }
+      if (!jobStub) { retryMessage(message); continue; }
 
       let state;
       try {
         const found = await ledgerCall(jobStub, "/job/get", { jobId: body.jobId });
         state = found.state;
-      } catch { message.retry({ delaySeconds: 60 }); continue; }
+      } catch { retryMessage(message); continue; }
       if (!state || state.url !== body.url || state.pageLimit !== body.pageLimit || state.depth !== body.depth) {
         message.ack();
         continue;
@@ -118,7 +131,7 @@ export function createRoboscopiaSpiderQueueHandler({
               jobId: body.jobId, status: "start_unknown", errorCode: "QUEUE_REDELIVERY_AFTER_START",
               now: now(),
             });
-          } catch { message.retry({ delaySeconds: 60 }); continue; }
+          } catch { retryMessage(message); continue; }
         }
         message.ack();
         continue;
@@ -134,13 +147,13 @@ export function createRoboscopiaSpiderQueueHandler({
             now: now(),
           });
           message.ack();
-        } catch { message.retry({ delaySeconds: 60 }); }
+        } catch { retryMessage(message); }
         continue;
       }
 
       try {
         await ledgerCall(jobStub, "/job/transition", { jobId: body.jobId, status: "starting", now: now() });
-      } catch { message.retry({ delaySeconds: 60 }); continue; }
+      } catch { retryMessage(message); continue; }
 
       const started = await startRoboscopiaCrawl({
         url: body.url, jobId: body.jobId, pageLimit: body.pageLimit, depth: body.depth,
@@ -167,8 +180,58 @@ export function createRoboscopiaSpiderQueueHandler({
       } catch {
         // If a provider may already have accepted the request, the next delivery observes
         // "starting" and changes it to start_unknown instead of starting a duplicate crawl.
-        message.retry({ delaySeconds: 60 });
+        retryMessage(message);
       }
     }
   };
+}
+
+
+/** Handles the platform dead-letter queue. It records a minimal envelope, never raw page content. */
+export function createRoboscopiaDeadLetterHandler({ now = () => Date.now() } = {}) {
+  return async function deadLetter(batch, env) {
+    for (const message of batch.messages || []) {
+      const body = message.body;
+      if (!plain(body) || !JOB_ID.test(body.jobId || "")) { message.ack(); continue; }
+      const stub = ledgerStub(env, "job:" + body.jobId);
+      if (!stub) { retryMessage(message); continue; }
+      try {
+        await ledgerCall(stub, "/job/dead-letter", {
+          jobId: body.jobId,
+          attempts: Number.isSafeInteger(message.attempts) ? message.attempts : ROBO_QUEUE_MAX_RETRIES,
+          errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED",
+          now: now(),
+        });
+        message.ack();
+      } catch { retryMessage(message); }
+    }
+  };
+}
+
+/**
+ * Safe per-job recovery. Only a job still in queued state can be re-enqueued.
+ * A starting job is converted to start_unknown and is never submitted again.
+ */
+export async function recoverRoboscopiaCrawlJob(env, jobId, { now = Date.now() } = {}) {
+  const current = await getRoboscopiaCrawlJob(env, jobId);
+  if (!current.ok) return current;
+  const state = current.state;
+  if (state.status === "starting") {
+    const stub = ledgerStub(env, "job:" + jobId);
+    try {
+      await ledgerCall(stub, "/job/transition", {
+        jobId, status: "start_unknown", errorCode: "RECOVERY_FOUND_AMBIGUOUS_START", now,
+      });
+      return { ok: true, recovered: false, status: "start_unknown", restartAllowed: false };
+    } catch { return { ok: false, code: "ROBO_SPIDER_RECOVERY_FAILED" }; }
+  }
+  if (state.status !== "queued") {
+    return { ok: true, recovered: false, status: state.status, restartAllowed: false };
+  }
+  if (state.queueEnqueued === true) {
+    return { ok: true, recovered: false, status: "queued", reason: "QUEUE_DELIVERY_MAY_ALREADY_EXIST", restartAllowed: false };
+  }
+  return enqueueRoboscopiaCrawl(env, {
+    url: state.url, jobId, pageLimit: state.pageLimit, depth: state.depth, now,
+  });
 }
