@@ -1,3 +1,5 @@
+import { normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
+
 // Roboscopia-owned durable job ledger and provider quota primitive.
 // This class is source-only until a separately approved Cloudflare binding/deployment.
 const JOB_ID = /^[A-Za-z0-9_-]{8,100}$/;
@@ -8,7 +10,6 @@ const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const MAX_REQUEST_BYTES = 16_384;
 const STATUSES = new Set(["queued", "starting", "running", "completed", "failed", "start_unknown", "dead_letter"]);
-const TERMINAL = new Set(["completed", "failed", "start_unknown", "dead_letter"]);
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (code, status = 400) => json({ ok: false, code }, status);
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value) &&
@@ -16,7 +17,7 @@ const plain = value => value !== null && typeof value === "object" && !Array.isA
 
 function validJob(input) {
   return JOB_ID.test(input.jobId || "") && PROVIDER_ID.test(input.providerId || "") &&
-    typeof input.sourceUrl === "string" && input.sourceUrl.length <= 2048 &&
+    typeof input.sourceUrl === "string" && input.sourceUrl.length <= 2048 && normalizeRoboscopiaCrawlUrl(input.sourceUrl) === input.sourceUrl &&
     Number.isSafeInteger(input.now) && input.now >= 0;
 }
 
@@ -107,7 +108,7 @@ export class RoboscopiaJobLedgerDO {
   }
 
   async claimQuota(input) {
-    if (!PROVIDER_ID.test(input.providerId || "") || !ISO_DATE.test(input.date || "") ||
+    if (!PROVIDER_ID.test(input.providerId || "") || !validIsoDate(input.date) ||
         !JOB_ID.test(input.jobId || "") || !Number.isSafeInteger(input.dailyLimit) ||
         input.dailyLimit < 1 || input.dailyLimit > 100_000 || !Number.isSafeInteger(input.now) ||
         Object.keys(input).some(k => !["providerId","date","jobId","dailyLimit","now"].includes(k))) return fail("INVALID_QUOTA");
