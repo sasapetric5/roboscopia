@@ -143,7 +143,7 @@ The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0
 - Official source: Haas product specifications page, registered as shared Source Registry entry `src-0021`.
 - Eleven metric specifications are source-linked to `src-0021`; every claim remains `source_linked_unverified`.
 - Record state is `candidate`, `published: false`. No image/media was imported.
-- The shared Source Registry entry is `source_identified_unreviewed`; source identity is not claim verification or a grant of processing, media, display or redistribution rights.
+- The shared Source Registry entry is `not_reviewed`; source identity is not claim verification or a grant of processing, media, display or redistribution rights.
 - The new read-only validator is `scripts/cnc-catalog-audit.mjs`; regression coverage is in `tests/cnc-catalog-audit.test.mjs`.
 - The Data Quality workflow runs the CNC audit and supplies `data/cnc.json` to the Components/Intelligence integration audit.
 
