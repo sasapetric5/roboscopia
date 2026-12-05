@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
-import { enqueueRoboscopiaCrawl, getRoboscopiaCrawlJob, createRoboscopiaSpiderQueueHandler } from "../adapters/roboscopia-spider-queue.mjs";
+import { enqueueRoboscopiaCrawl, getRoboscopiaCrawlJob, createRoboscopiaSpiderQueueHandler, createRoboscopiaDeadLetterHandler, recoverRoboscopiaCrawlJob, getRoboscopiaRetryDelaySeconds } from "../adapters/roboscopia-spider-queue.mjs";
 
 const jobId = "123e4567-e89b-42d3-a456-426614174010";
 const now = () => Date.parse("2026-12-05T12:00:00Z");
@@ -174,4 +174,63 @@ test("ledger rejects unsafe URLs even when called without the queue producer", a
     assert.equal(response.status, 400, url);
     assert.equal((await response.json()).code, "INVALID_JOB", url);
   }
+});
+
+
+test("retry delay grows exponentially and remains capped", () => {
+  assert.equal(getRoboscopiaRetryDelaySeconds(1), 30);
+  assert.equal(getRoboscopiaRetryDelaySeconds(2), 60);
+  assert.equal(getRoboscopiaRetryDelaySeconds(3), 120);
+  assert.equal(getRoboscopiaRetryDelaySeconds(5), 480);
+  assert.equal(getRoboscopiaRetryDelaySeconds(9), 900);
+  assert.equal(getRoboscopiaRetryDelaySeconds(0), 30);
+});
+
+test("recovery re-enqueues only a queued job whose queue send was not confirmed", async () => {
+  let sends = 0;
+  const env = {
+    ROBO_SPIDER_LEDGER: namespace(),
+    ROBO_SPIDER_QUEUE: { async send() { sends++; if (sends === 1) throw new Error("queue unavailable"); } },
+  };
+  const request = { url: "https://docs.example.com/recovery.pdf", jobId, now: now() };
+  const first = await enqueueRoboscopiaCrawl(env, request);
+  assert.equal(first.ok, false);
+  const recovered = await recoverRoboscopiaCrawlJob(env, jobId, { now: now() + 1 });
+  assert.equal(recovered.ok, true);
+  assert.equal(recovered.requeued, true);
+  assert.equal(sends, 2);
+  const duplicate = await recoverRoboscopiaCrawlJob(env, jobId, { now: now() + 2 });
+  assert.equal(duplicate.restartAllowed, false);
+  assert.equal(sends, 2);
+});
+
+test("recovery converts an interrupted starting state to start_unknown without a second crawl", async () => {
+  const env = { ROBO_SPIDER_LEDGER: namespace(), ROBO_SPIDER_QUEUE: { async send() { throw new Error("must not enqueue"); } } };
+  const stub = env.ROBO_SPIDER_LEDGER.get(env.ROBO_SPIDER_LEDGER.idFromName("job:" + jobId));
+  await stub.fetch("https://ledger.internal/job/claim", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now: now() }),
+  });
+  await stub.fetch("https://ledger.internal/job/transition", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobId, status: "starting", now: now() + 1 }),
+  });
+  const recovered = await recoverRoboscopiaCrawlJob(env, jobId, { now: now() + 2 });
+  assert.equal(recovered.status, "start_unknown");
+  assert.equal(recovered.restartAllowed, false);
+  assert.equal((await getRoboscopiaCrawlJob(env, jobId)).state.status, "start_unknown");
+});
+
+test("dead-letter consumer persists a bounded audit envelope and acknowledges", async () => {
+  const env = { ROBO_SPIDER_LEDGER: namespace(), ROBO_SPIDER_QUEUE: { async send() {} } };
+  await enqueueRoboscopiaCrawl(env, { url: "https://docs.example.com/dead.pdf", jobId, now: now() });
+  const message = queueMessage({ jobId });
+  message.attempts = 5;
+  const handler = createRoboscopiaDeadLetterHandler({ now: () => now() + 10 });
+  await handler({ messages: [message] }, env);
+  assert.deepEqual(message.calls, ["ack"]);
+  const state = (await getRoboscopiaCrawlJob(env, jobId)).state;
+  assert.equal(state.status, "dead_letter");
+  assert.equal(state.deadLetter.attempts, 5);
+  assert.equal(state.deadLetter.errorCode, "QUEUE_RETRY_LIMIT_EXCEEDED");
 });
