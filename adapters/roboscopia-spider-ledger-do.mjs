@@ -17,12 +17,12 @@ const validDate = value => typeof value === "string" && /^[0-9]{4}-[0-9]{2}-[0-9
   new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
 
 const TRANSITIONS = Object.freeze({
-  queued: new Set(["starting", "failed"]),
+  queued: new Set(["starting", "failed", "dead_letter"]),
   starting: new Set(["running", "start_unknown", "failed"]),
   running: new Set(["completed", "failed"]),
   start_unknown: new Set(),
   completed: new Set(),
-  failed: new Set(),
+  failed: new Set(),\n  dead_letter: new Set(),
 });
 
 export class RoboscopiaSpiderLedgerDO {
@@ -42,7 +42,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/claim") return await this.claimJob(input);
       if (path === "/job/mark-enqueued") return await this.markEnqueued(input);
       if (path === "/job/get") return await this.getJob(input);
-      if (path === "/job/transition") return await this.transitionJob(input);
+      if (path === "/job/transition") return await this.transitionJob(input);\n      if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
@@ -137,6 +137,41 @@ export class RoboscopiaSpiderLedgerDO {
       };
       await txn.put("job", next);
       return { ok: true, state: next };
+    });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+
+  async recordDeadLetter(input) {
+    if (!JOB_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.attempts) || input.attempts < 1 || input.attempts > 20 ||
+        !ERROR_CODE.test(input.errorCode || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "attempts", "errorCode", "now"].includes(key))) {
+      return fail("INVALID_DEAD_LETTER");
+    }
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      if (current.deadLetter) return { ok: true, duplicate: true, state: current };
+      const statusAtReceipt = current.status;
+      // Never erase an ambiguous provider start or a known running/completed job.
+      const nextStatus = statusAtReceipt === "queued" ? "dead_letter" :
+        statusAtReceipt === "starting" ? "start_unknown" : statusAtReceipt;
+      const next = {
+        ...current,
+        status: nextStatus,
+        updatedAt: input.now,
+        deadLetter: {
+          receivedAt: input.now,
+          attempts: input.attempts,
+          errorCode: input.errorCode,
+          statusAtReceipt,
+        },
+      };
+      await txn.put("job", next);
+      return { ok: true, duplicate: false, state: next };
     });
     if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json(result, result.ok ? 200 : 409);
