@@ -69,6 +69,8 @@ test("rejects unsafe URLs and invalid crawl bounds before quota use", async () =
   const store = quotaStore();
   const providers = [provider("provider-a", 10, async () => ({ ok: true, jobId: "a" }))];
   assert.equal((await startRoboscopiaCrawl({ url: "http://127.0.0.1", jobId, providers, quotaStore: store })).code, "CRAWL_URL_REJECTED");
+  assert.equal((await startRoboscopiaCrawl({ url: "https://192.168.1.10/docs", jobId, providers, quotaStore: store })).code, "CRAWL_URL_REJECTED");
+  assert.equal((await startRoboscopiaCrawl({ url: "https://docs.example.com:8443", jobId, providers, quotaStore: store })).code, "CRAWL_URL_REJECTED");
   assert.equal((await startRoboscopiaCrawl({ url: "https://docs.example.com", jobId, pageLimit: 101, providers, quotaStore: store })).code, "CRAWL_LIMIT_REJECTED");
   assert.equal(store.used.size, 0);
 });
