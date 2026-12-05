@@ -2,9 +2,9 @@
 
 ## Inputs
 - Passing research manifest from `01_research/output/` and extraction report from `02_extraction/output/`, same run ID.
-- Canonical package `data/evidence-packages/source-robotics-parol6-release1-2026-a.json`.
-- Canonical registry `data/robots.json`.
-- `scripts/parol6-evidence-pipeline.mjs`, `scripts/evidence-matching-review-engine.mjs`, and `scripts/evidence-matching-review-queue.mjs`.
+- Canonical package `data/evidence-packages/source-robotics-parol6-release1-2026-a.json`; read only the claim and document identity fields needed for matching.
+- Canonical registry `data/robots.json`; read only source `src-0020` if the engine reports a registry issue.
+- Execute `scripts/parol6-evidence-pipeline.mjs` and its existing matching/review-queue engines. Do not load implementation source unless debugging.
 
 ## Process
 1. Run the existing PAROL6 evidence pipeline; do not create parallel matching rules.
@@ -18,3 +18,6 @@ Run-scoped evidence matching report and review-queue reference under `icm/parol6
 
 ## Check
 PASS only when every reported match is traceable to the exact document hash and an allowed locator, and all unmatched/ambiguous items are visible. A source match alone does not prove independent accuracy.
+
+## Context budget
+Inspect the concise matching summary first. Open individual candidate evidence only for exceptions, conflicts, or human-review preparation.
