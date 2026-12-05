@@ -15,7 +15,7 @@ const candidate = (overrides = {}) => ({
   atomSpecification: "reach_to_flange",
   extractedValue: 408,
   unit: "mm",
-  evidenceQuote: "Reach 408 mm to flange",
+  evidenceQuote: "Reach 408 mm to flange measured from axis of joint 1",
   evidenceLocator: { page: 53, line: 12 },
   documentSha256: "abc123",
   sourceId: "src-0020",
