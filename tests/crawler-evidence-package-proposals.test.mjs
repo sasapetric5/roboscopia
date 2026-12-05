@@ -48,7 +48,7 @@ test("creates non-canonical proposals with provenance, quote and text-line locat
   assert.equal(proposal.document.sha256, intakeReport.candidates[0].document.sha256);
   assert.equal(proposal.claimCandidate.quote, "Payload: 10 kg");
   assert.deepEqual(proposal.claimCandidate.locator, {
-    type: "text_line", page: 1, line: 2, section: null,
+    type: "text_line", page: 1, line: 2, section: "Robot X",
   });
   assert.equal(proposal.review.factualVerification, "not_performed");
   assert.equal(proposal.publication.publicationEligible, false);
