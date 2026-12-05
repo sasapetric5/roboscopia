@@ -155,7 +155,7 @@ function extractLabelledTableRows(lines) {
 function extractParol6SpeedTableCandidates(lines, page, metadata) {
   const candidates = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
+    const cells = lines[index].trim().split(/\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
     if (cells.length < 4) continue;
     let label = cells[0];
     if (/^Tool,$/i.test(label) && /^\s*angular\s*$/i.test(lines[index + 1] ?? "")) {
