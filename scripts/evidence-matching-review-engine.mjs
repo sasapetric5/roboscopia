@@ -76,21 +76,34 @@ function numeric(value) {
 function compareValue(claim, candidate, field) {
   const claimText = String(claim.value ?? "").trim();
   const evidenceText = String(candidate.extractedValue ?? "").trim();
-  if (candidate.valueQualifier || /[±≈~]|\b(?:approx(?:imately)?|about)\b|\d\s*[–—-]\s*\d/i.test(claimText + " " + evidenceText)) return "non_scalar_review";
+  const hasApproximationOrRange = /[±≈~]|\\b(?:approx(?:imately)?|about)\\b|\\d\\s*[–—-]\\s*\\d/i.test(claimText + " " + evidenceText);
   const a = numeric(claim.value);
   const b = numeric(candidate.extractedValue);
   const claimUnit = field === "degrees_of_freedom" ? "count" : normUnit(claim.unit);
   const evidenceUnit = field === "degrees_of_freedom" ? "count" : normUnit(candidate.unit);
-  if (candidate.valueQualifier) {
-    const candidateHasExplicitQualifier = /[±≈~]|\\b(?:approx(?:imately)?|about)\\b|\\d\\s*[–—-]\\s*\\d/i.test(evidenceText);
-    if (candidateHasExplicitQualifier) return "non_scalar_review";
+
+  // Scalar disagreement is a hard mismatch even when the candidate carries
+  // an approximation qualifier. Qualifiers may downgrade an equal value to
+  // human review, but must never hide a numeric contradiction.
+  if (a !== null && b !== null) {
+    if (hasApproximationOrRange) return "non_scalar_review";
+    let equal;
+    if (claimUnit === evidenceUnit) {
+      equal = Math.abs(a - b) <= Math.max(0.000001, Math.abs(a) * 0.000001);
+    } else {
+      const group = UNIT_GROUPS[field];
+      const left = group?.[claimUnit];
+      const right = group?.[evidenceUnit];
+      if (left === undefined || right === undefined || left === null || right === null) return "unit_mismatch";
+      equal = Math.abs(a * left - b * right) <= Math.max(0.000001, Math.abs(a * left) * 0.000001);
+    }
+    if (!equal) return "mismatch";
+    return candidate.valueQualifier ? "non_scalar_review" : (claimUnit === evidenceUnit ? "equal" : "equal_converted");
   }
-  if (claimUnit === evidenceUnit) return Math.abs(a - b) <= Math.max(0.000001, Math.abs(a) * 0.000001) ? "equal" : "mismatch";
-  const group = UNIT_GROUPS[field];
-  const left = group?.[claimUnit];
-  const right = group?.[evidenceUnit];
-  if (left === undefined || right === undefined || left === null || right === null) return "unit_mismatch";
-  return Math.abs(a * left - b * right) <= Math.max(0.000001, Math.abs(a * left) * 0.000001) ? "equal_converted" : "mismatch";
+
+  if (hasApproximationOrRange || candidate.valueQualifier) return "non_scalar_review";
+  if (claimUnit !== evidenceUnit) return "unit_mismatch";
+  return norm(claim.value) === norm(candidate.extractedValue) ? "equal" : "non_scalar_review";
 }
 function sourceHost(url) {
   try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
