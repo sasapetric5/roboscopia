@@ -260,11 +260,28 @@ export class EvidenceJobLedger {
       for (const jobId of jobIds) {
         const state = await this.stateUnlocked(jobId);
         const name = jobId + ".json";
-        if (state.status === "created" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
+        if (state.status === "created" && pending.has(name)) {
+          await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredMissingInitialEnqueueEvent: true });
+          recovered.push({ jobId, action: "RESTORED_INITIAL_ENQUEUE_EVENT" });
+        } else if (state.status === "created" && !delayed.has(name) && !processing.has(name)) {
           await this.writeQueueFileUnlocked(this.queueDir, jobId);
           await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredFromIncompleteCreate: true });
           recovered.push({ jobId, action: "RESTORED_INITIAL_QUEUE_ENTRY" });
           pending.add(name);
+        } else if (state.status === "retry_scheduled" && pending.has(name)) {
+          await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredMissingRetryDeliveryEvent: true });
+          recovered.push({ jobId, action: "RESTORED_RETRY_DELIVERY_EVENT" });
+        } else if (state.status === "failed" && delayed.has(name)) {
+          const jobEvents = allEvents.filter((event) => event.jobId === jobId);
+          const failure = [...jobEvents].reverse().find((event) => event.type === "ATTEMPT_FAILED");
+          const decision = failure?.data?.retryDecision;
+          if (decision?.decision === "RETRY_SCHEDULED" && validTime(decision.nextAttemptAt)) {
+            await this.appendEventUnlocked("RETRY_SCHEDULED", jobId, {
+              attempt: failure.data.attempt, nextAttemptAt: decision.nextAttemptAt,
+              retryKey: decision.retryKey, recoveredMissingRetryEvent: true,
+            });
+            recovered.push({ jobId, action: "RESTORED_RETRY_EVENT" });
+          }
         } else if (state.status === "queued" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
           await this.writeQueueFileUnlocked(this.queueDir, jobId);
           await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredMissingQueueEntry: true });
