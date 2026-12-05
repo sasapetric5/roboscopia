@@ -136,7 +136,7 @@ Consequently, neither ZIP is eligible for production integration. The CI audit w
 
 ## 11. Canonical CNC catalog established (2026-12-05)
 
-The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0.0). It is separate from the Robotics model collection and does not import the seven `primer-*` demo records from the earlier ZIP archive. It now contains two manufacturer candidates: Haas VF-2SS and Okuma MU-S600V.
+The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0.0). It is separate from the Robotics model collection and does not import the seven `primer-*` demo records from the earlier ZIP archive. It now contains three manufacturer candidates: Haas VF-2SS, Okuma MU-S600V and Mazak CV5-500.
 
 - Manufacturer identity: Haas Automation (`haas-automation`).
 - Initial model candidate: Haas VF-2SS (`haas-vf-2ss`), a vertical machining center.
@@ -144,8 +144,9 @@ The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0
 - Eleven metric specifications are source-linked to `src-0021`; every claim remains `source_linked_unverified`.
 - Both model records remain `candidate`, `published: false`. No image/media was imported.
 - Okuma Corporation is registered as manufacturer `okuma`; its MU-S600V candidate has five highlighted specifications linked to shared Source Registry entry `src-0022`.
+- Yamazaki Mazak Corporation is registered as manufacturer `yamazaki-mazak`; its CV5-500 candidate has four variant-specific specifications linked to shared Source Registry entry `src-0023`.
 - The shared Source Registry entry is `not_reviewed`; source identity is not claim verification or a grant of processing, media, display or redistribution rights.
 - The new read-only validator is `scripts/cnc-catalog-audit.mjs`; regression coverage is in `tests/cnc-catalog-audit.test.mjs`.
 - The Data Quality workflow runs the CNC audit and supplies `data/cnc.json` to the Components/Intelligence integration audit.
 
-The initial seed is intentionally small: it proves the canonical schema and source-reference path with two real manufacturer models from two manufacturers, not breadth of market coverage. The next data phase should add more models only from manufacturer-owned model pages or official downloadable technical documents, preserving configurations, units, qualifiers, source revision and evidence locators. Do not mark a claim verified until a reviewer has checked the exact value and applicability against the source. CNC records remain outside publication until the existing review/publication gates permit them.
+The initial seed is intentionally small: it proves the canonical schema and source-reference path with three real manufacturer models from three manufacturers, not breadth of market coverage. The next data phase should add more models only from manufacturer-owned model pages or official downloadable technical documents, preserving configurations, units, qualifiers, source revision and evidence locators. Do not mark a claim verified until a reviewer has checked the exact value and applicability against the source. CNC records remain outside publication until the existing review/publication gates permit them.
