@@ -4,18 +4,20 @@ import { readFile } from "node:fs/promises";
 import { auditComponentsIntelligenceIntegration } from "../scripts/components-intelligence-integration-audit.mjs";
 
 const robots = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
+const cnc = JSON.parse(await readFile(new URL("../data/cnc.json", import.meta.url), "utf8"));
 const clone = value => structuredClone(value);
 
 test("canonical robot model and source references resolve without mutation", () => {
   const input = clone(robots);
   const before = JSON.stringify(input);
-  const report = auditComponentsIntelligenceIntegration({ robotDatabase: input });
+  const report = auditComponentsIntelligenceIntegration({ robotDatabase: input, cncDatabase: cnc });
   assert.equal(report.status, "review_required", JSON.stringify(report.issues, null, 2));
   assert.ok(report.issues.some(issue => issue.code === "NO_COMPONENT_CANDIDATES"));
   assert.equal(report.canonicalRobotModels, robots.records.length);
-  assert.equal(report.canonicalSources, 20);
+  assert.equal(report.canonicalSources, 22);
   assert.equal(report.componentCandidates, 0);
-  assert.equal(report.cncCanonicalStatus, "not_established");
+  assert.equal(report.cncCanonicalStatus, "provided");
+  assert.equal(report.canonicalCncModels, 2);
   assert.equal(report.readOnly, true);
   assert.equal(report.catalogMutation, false);
   assert.equal(report.automaticApproval, false);
@@ -49,17 +51,19 @@ test("unknown robot model and source IDs fail closed", () => {
   assert.equal(report.status, "blocked");
 });
 
-test("CNC reference is blocked until a canonical CNC schema is supplied", () => {
+test("CNC reference resolves against canonical CNC model IDs", () => {
   const report = auditComponentsIntelligenceIntegration({
     robotDatabase: robots,
+    cncDatabase: cnc,
     componentManifest: { components: [{
       id: "fixture-cnc-tool",
-      modelRef: { domain: "cnc", modelId: "unknown-cnc" },
+      modelRef: { domain: "cnc", modelId: "okuma-mu-s600v" },
       sourceIds: ["src-0006"]
     }] }
   });
-  assert.ok(report.issues.some(issue => issue.code === "CNC_INTEGRATION_BLOCKED"));
-  assert.equal(report.cncCanonicalStatus, "not_established");
+  assert.equal(report.counts.error, 0, JSON.stringify(report.issues, null, 2));
+  assert.equal(report.cncReferences, 1);
+  assert.equal(report.cncCanonicalStatus, "provided");
 });
 
 test("sample/demo component and example.com source are rejected", () => {
@@ -99,4 +103,18 @@ test("empty component manifest is review required rather than a false pass", () 
   assert.equal(report.status, "review_required");
   assert.equal(report.counts.warning, 1);
   assert.ok(report.issues.some(issue => issue.code === "NO_COMPONENT_CANDIDATES"));
+});
+
+test("unknown CNC model IDs fail closed against the canonical CNC database", () => {
+  const report = auditComponentsIntelligenceIntegration({
+    robotDatabase: robots,
+    cncDatabase: cnc,
+    componentManifest: { components: [{
+      id: "fixture-unknown-cnc",
+      modelRef: { domain: "cnc", modelId: "unknown-cnc" },
+      sourceIds: ["src-0022"]
+    }] }
+  });
+  assert.ok(report.issues.some(issue => issue.code === "UNKNOWN_CNC_MODEL_REFERENCE"));
+  assert.equal(report.status, "blocked");
 });
