@@ -103,6 +103,16 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.reviewQueue.policy.automaticApproval, false);
   assert.equal(result.reviewQueue.policy.catalogMutated, false);
   assert.equal(result.policy.catalogMutationAllowed, false);
+  assert.equal(result.policyDecision.factualStatus, "ESCALATED");
+  assert.equal(result.policyDecision.reviewRequired, true);
+  assert.equal(result.policyDecision.publicationStatus, "BLOCKED");
+  assert.equal(result.policyDecision.automaticPublicationEligible, false);
+  assert.equal(result.publicationReadiness.decision, "quarantine");
+  assert.equal(result.publicationReadiness.publishEligible, false);
+  assert.equal(result.decisionAudit.catalogMutationAllowed, false);
+  assert.match(result.decisionAudit.auditId, /^[a-f0-9]{24}$/);
+  assert.ok(result.decisionAudit.riskSignals.includes("SOURCE_CONFLICT"));
+  assert.ok(result.publicationReadiness.reasonCodes.includes("MEDIA_RIGHTS_PUBLIC_DISPLAY_RIGHTS_NOT_GRANTED"));
 });
 
 test("fails closed if the extraction report belongs to a different PDF", async () => {
