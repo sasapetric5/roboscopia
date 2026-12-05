@@ -270,6 +270,13 @@ export class EvidenceJobLedger {
           await this.appendEventUnlocked("JOB_ENQUEUED", jobId, { queue: "pending", recoveredMissingQueueEntry: true });
           recovered.push({ jobId, action: "RESTORED_MISSING_QUEUE_ENTRY" });
           pending.add(name);
+        } else if (state.status === "retry_scheduled" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
+          const retryEvent = [...allEvents].reverse().find((event) => event.jobId === jobId && event.type === "RETRY_SCHEDULED");
+          if (retryEvent && validTime(retryEvent.data.nextAttemptAt)) {
+            await this.writeQueueFileUnlocked(this.delayedDir, jobId, retryEvent.data.nextAttemptAt);
+            recovered.push({ jobId, action: "RESTORED_MISSING_DELAYED_RETRY" });
+            delayed.add(name);
+          }
         } else if (state.status === "failed" && !pending.has(name) && !delayed.has(name) && !processing.has(name)) {
           const jobEvents = allEvents.filter((event) => event.jobId === jobId);
           const failure = [...jobEvents].reverse().find((event) => event.type === "ATTEMPT_FAILED");
