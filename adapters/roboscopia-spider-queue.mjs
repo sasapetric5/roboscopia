@@ -155,10 +155,24 @@ export function createRoboscopiaSpiderQueueHandler({
         await ledgerCall(jobStub, "/job/transition", { jobId: body.jobId, status: "starting", now: now() });
       } catch { retryMessage(message); continue; }
 
-      const started = await startRoboscopiaCrawl({
-        url: body.url, jobId: body.jobId, pageLimit: body.pageLimit, depth: body.depth,
-        providers, quotaStore: quotaStoreFor(env, now), now,
-      });
+      let started;
+      try {
+        started = await startRoboscopiaCrawl({
+          url: body.url, jobId: body.jobId, pageLimit: body.pageLimit, depth: body.depth,
+          providers, quotaStore: quotaStoreFor(env, now), now,
+        });
+      } catch {
+        // A provider may have accepted the request before an exception surfaced.
+        // Persist ambiguity and acknowledge; never retry a possibly-started crawl.
+        try {
+          await ledgerCall(jobStub, "/job/transition", {
+            jobId: body.jobId, status: "start_unknown",
+            errorCode: "CRAWL_START_OUTCOME_UNKNOWN", now: now(),
+          });
+          message.ack();
+        } catch { retryMessage(message); }
+        continue;
+      }
       try {
         if (started.ok) {
           await ledgerCall(jobStub, "/job/transition", {
