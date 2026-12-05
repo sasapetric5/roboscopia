@@ -28,6 +28,11 @@ export class EvidenceJobLedger {
     this.rootDir = resolve(rootDir);
     this.now = now;
     this.lockTimeoutMs = lockTimeoutMs;
+    this.isWorkerAlive = (pid) => {
+      if (!Number.isSafeInteger(pid) || pid < 1) return false;
+      try { process.kill(pid, 0); return true; }
+      catch (error) { return error.code !== "ESRCH"; }
+    };
     this.eventsPath = join(this.rootDir, "events.jsonl");
     this.queueDir = join(this.rootDir, "queue");
     this.delayedDir = join(this.rootDir, "delayed");
@@ -206,7 +211,7 @@ export class EvidenceJobLedger {
         try { await rename(join(this.queueDir, name), processing); }
         catch (error) { if (error.code === "ENOENT") continue; throw error; }
         const attempt = state.attemptCount + 1;
-        await this.appendEventUnlocked("ATTEMPT_STARTED", jobId, { attempt, processingFile: processing });
+        await this.appendEventUnlocked("ATTEMPT_STARTED", jobId, { attempt, processingFile: processing, workerPid: process.pid, startedAt: this.now() });
         return { state: await this.stateUnlocked(jobId), attempt };
       }
       return null;
@@ -360,6 +365,14 @@ export class EvidenceJobLedger {
           continue;
         }
         if (state.status !== "running" || !state.activeAttempt) continue;
+        const jobEvents = allEvents.filter((event) => event.jobId === jobId);
+        const activeStart = [...jobEvents].reverse().find((event) =>
+          event.type === "ATTEMPT_STARTED" && event.data.attempt === state.activeAttempt
+        );
+        if (activeStart?.data?.workerPid && this.isWorkerAlive(activeStart.data.workerPid)) {
+          recovered.push({ jobId, action: "ACTIVE_WORKER_STILL_RUNNING", workerPid: activeStart.data.workerPid });
+          continue;
+        }
         let validReport = false;
         if (typeof reportValidator === "function" && state.outputPath) {
           try { validReport = await reportValidator(state.outputPath, state); } catch { validReport = false; }
