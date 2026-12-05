@@ -1495,6 +1495,19 @@
       "firstRecordedAt": "2026-12-05",
       "lastReviewedAt": null,
       "notes": "Official Haas Automation product page identified as the manufacturer-controlled source for the VF-2SS model and its published standard-configuration specifications. Exact claim-to-page mapping, revision/currentness, applicability, and processing/display/redistribution rights have not yet received a separate Roboscopia review. Do not treat this source registration as claim verification or permission to reuse page media."
+    },
+    {
+      "id": "src-0022",
+      "label": "Okuma — MU-S600V official product specifications",
+      "url": "https://www.okuma.com/products/mu-s600v",
+      "canonicalUrl": "https://www.okuma.com/products/mu-s600v",
+      "domain": "okuma.com",
+      "sourceType": "manufacturer_primary",
+      "authorityTier": "manufacturer_primary",
+      "reviewStatus": "not_reviewed",
+      "firstRecordedAt": "2026-12-05",
+      "lastReviewedAt": null,
+      "notes": "Official Okuma product page identified as the manufacturer-controlled source for MU-S600V product details and highlighted specifications. Claim-by-claim review, configuration/revision capture and rights assessment remain outstanding. No media or downloadable brochure has been acquired."
     }
   ],
   "dataQuality": {
