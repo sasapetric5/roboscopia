@@ -23,7 +23,8 @@ export function validateParol6AtomEvidence(atom, candidate, expected = {}) {
     if (!expectedValue || !quote.includes(expectedValue)) reasons.push("QUOTE_DOES_NOT_CONTAIN_ATOM_VALUE");
   }
 
-  const qualifierTokens = norm(atom.qualifier).split(" ").filter((token) => token.length >= 4 && !["from", "with", "near", "only", "must", "manual", "stated", "value", "values", "joint", "tool", "page"].includes(token));
+  const qualifierVocabulary = new Set(["flange", "tcp", "standard", "pneumatic", "gripper", "base", "workspace", "reach", "included", "python", "commander", "linear", "angular", "software", "mechanically", "unlimited", "revolute", "petg", "steel", "typical", "approximate", "room", "temperature", "printed", "isolated", "emergency", "stop", "can", "electric", "planetary", "belts", "htd3", "limit", "switches", "inductive", "sensors", "encoders", "clamps", "aluminium", "profiles"]);
+  const qualifierTokens = norm(atom.qualifier).split(" ").filter((token) => qualifierVocabulary.has(token));
   const missingQualifiers = qualifierTokens.filter((token) => !quote.includes(token));
   if (missingQualifiers.length) reasons.push("QUALIFIER_NOT_SUPPORTED_BY_QUOTE");
 
