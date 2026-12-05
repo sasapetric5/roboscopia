@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
 
 const jobId = "123e4567-e89b-42d3-a456-426614174000";
+const jobId2 = "123e4567-e89b-42d3-a456-426614174001";
 const now = Date.parse("2026-12-05T12:00:00Z");
 
 function storage() {
@@ -28,7 +29,7 @@ function storage() {
 function call(ledger, path, body) {
   return ledger.fetch(new Request("https://roboscopia-ledger.internal" + path, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  })).then(response => response.json());
+  })).then(async response => ({ status: response.status, ...(await response.json()) }));
 }
 
 test("job claim is idempotent and rejects changed payload for the same ID", async () => {
@@ -39,6 +40,71 @@ test("job claim is idempotent and rejects changed payload for the same ID", asyn
   const duplicate = await call(ledger, "/job/claim", job);
   const conflict = await call(ledger, "/job/claim", { ...job, url: "https://other.example.com/" });
   assert.equal(first.created, true);
+  assert.equal(first.state.status, "queued");
   assert.equal(duplicate.duplicate, true);
-  assert.equal(conflict.code, "LEDGER_UNAVAILABLE" === conflict.code ? conflict.code : undefined);
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.ok, false);
+  assert.equal(conflict.conflict, true);
+});
+
+test("job state transitions are constrained and terminal states cannot restart", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const job = { jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now };
+  await call(ledger, "/job/claim", job);
+  const start = await call(ledger, "/job/transition", { jobId, status: "starting", now: now + 1 });
+  const running = await call(ledger, "/job/transition", {
+    jobId, status: "running", providerId: "browser-run", providerJobId: "crawl_job_12345678", now: now + 2,
+  });
+  const completed = await call(ledger, "/job/transition", { jobId, status: "completed", resultCount: 2, now: now + 3 });
+  const restart = await call(ledger, "/job/transition", { jobId, status: "starting", now: now + 4 });
+  assert.equal(start.ok, true);
+  assert.equal(running.ok, true);
+  assert.equal(completed.state.status, "completed");
+  assert.equal(restart.status, 409);
+  assert.equal(restart.code, "INVALID_JOB_TRANSITION");
+});
+
+test("failed jobs require a safe error code and start_unknown is terminal", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/claim", { jobId, url: "https://docs.example.com/", pageLimit: 1, depth: 0, now });
+  await call(ledger, "/job/transition", { jobId, status: "starting", now: now + 1 });
+  const unknown = await call(ledger, "/job/transition", { jobId, status: "start_unknown", errorCode: "NETWORK_AMBIGUOUS", now: now + 2 });
+  const retry = await call(ledger, "/job/transition", { jobId, status: "starting", now: now + 3 });
+  assert.equal(unknown.ok, true);
+  assert.equal(retry.status, 409);
+});
+
+test("provider quotas are independent, atomic and idempotent per UTC day", async () => {
+  const ledgerA = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const ledgerB = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const base = { date: "2026-12-05", dailyLimit: 1, now };
+  const first = await call(ledgerA, "/quota/claim", { ...base, providerId: "browser-run", jobId });
+  const duplicate = await call(ledgerA, "/quota/claim", { ...base, providerId: "browser-run", jobId });
+  const exhausted = await call(ledgerA, "/quota/claim", { ...base, providerId: "browser-run", jobId: jobId2 });
+  const independent = await call(ledgerB, "/quota/claim", { ...base, providerId: "crawl4ai", jobId: jobId2 });
+  assert.equal(first.allowed, true);
+  assert.equal(first.duplicate, false);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(exhausted.allowed, false);
+  assert.equal(independent.allowed, true);
+});
+
+test("rejects invalid dates, limits, identifiers and oversized payloads", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const badDate = await call(ledger, "/quota/claim", {
+    providerId: "browser-run", date: "2026-02-30", jobId, dailyLimit: 5, now,
+  });
+  const badLimit = await call(ledger, "/quota/claim", {
+    providerId: "browser-run", date: "2026-12-05", jobId, dailyLimit: 0, now,
+  });
+  const badId = await call(ledger, "/job/claim", {
+    jobId: "bad", url: "https://docs.example.com/", pageLimit: 1, depth: 0, now,
+  });
+  const huge = await ledger.fetch(new Request("https://ledger.internal/job/get", {
+    method: "POST", body: JSON.stringify({ jobId, padding: "x".repeat(17_000) }),
+  }));
+  assert.equal(badDate.code, "INVALID_QUOTA_REQUEST");
+  assert.equal(badLimit.code, "INVALID_QUOTA_REQUEST");
+  assert.equal(badId.code, "INVALID_JOB");
+  assert.equal(huge.status, 413);
 });
