@@ -148,7 +148,7 @@ jobs:
             },
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","source-verification-report.json",
-              "evidence-matching-report.json","automated-verification-report.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json"
+              "evidence-matching-report.json","automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json"
             ]
           }
           (root/"phase1-readiness.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")

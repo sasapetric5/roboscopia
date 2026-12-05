@@ -30,6 +30,10 @@ export function createCrawlerEvidencePackageProposals({
     if (!source || item?.rightsDecision?.status !== "APPROVED" ||
         item?.rightsDecision?.operation !== "PROCESS" ||
         item?.rightsDecision?.catalogMutationAllowed !== false ||
+        item?.rightsDecision?.documentSha256 !== documentHash ||
+        item?.rightsDecision?.documentId !== item?.document?.documentId ||
+        item?.rightsDecision?.documentUrl !== item?.sourceProposal?.url ||
+        item?.robotsAuthorization?.allowed !== true ||
         !SHA256.test(documentHash ?? "") ||
         !extraction || extraction.document?.sha256 !== documentHash ||
         extraction.document?.sourceId !== sourceId ||
@@ -46,6 +50,7 @@ export function createCrawlerEvidencePackageProposals({
 
       proposals.push({
         proposalId: `${item.jobId}:${candidate.candidateId}`,
+        intakeCandidateId: item.candidateId,
         jobId: item.jobId,
         providerId: item.providerId,
         source: {
@@ -54,9 +59,11 @@ export function createCrawlerEvidencePackageProposals({
           authority: source.authorityTier,
           rightsDecisionId: item.rightsDecision.decisionId ?? null,
           processingStatus: "approved_for_processing",
+          rightsDecisionEvidenceSha256: item.rightsDecision.evidence?.evidenceSha256 ?? null,
         },
         document: {
           sha256: documentHash,
+          captureRepresentation: item.document.captureRepresentation,
           name: extraction.document.name ?? item.sourceProposal.title ?? null,
           revision: extraction.document.revision ?? null,
           documentDate: extraction.document.documentDate ?? null,
@@ -115,8 +122,8 @@ export function createCrawlerEvidencePackageProposals({
     counts: {
       intakeCandidates: intakeReport.candidates.length,
       proposals: proposals.length,
-      skippedOrQuarantined: intakeReport.candidates.length -
-        new Set(proposals.map(proposal => proposal.jobId)).size,
+      skippedOrQuarantined: intakeReport.candidates.filter(item =>
+        !proposals.some(proposal => proposal.intakeCandidateId === item.candidateId)).length,
     },
     proposals,
     policy: {

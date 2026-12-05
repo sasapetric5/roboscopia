@@ -13,7 +13,8 @@
     "subject",
     "claimCandidate",
     "review",
-    "publication"
+    "publication",
+    "intakeCandidateId"
   ],
   "properties": {
     "proposalId": {
@@ -35,7 +36,8 @@
         "sourceId",
         "url",
         "authority",
-        "processingStatus"
+        "processingStatus",
+        "rightsDecisionEvidenceSha256"
       ],
       "properties": {
         "sourceId": {
@@ -61,6 +63,13 @@
         },
         "processingStatus": {
           "const": "approved_for_processing"
+        },
+        "rightsDecisionEvidenceSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$"
         }
       }
     },
@@ -70,7 +79,8 @@
       "required": [
         "sha256",
         "capturedAt",
-        "contentType"
+        "contentType",
+        "captureRepresentation"
       ],
       "properties": {
         "sha256": {
@@ -102,6 +112,9 @@
         "contentType": {
           "type": "string",
           "minLength": 1
+        },
+        "captureRepresentation": {
+          "const": "crawler_markdown"
         }
       }
     },
@@ -297,6 +310,10 @@
           "const": false
         }
       }
+    },
+    "intakeCandidateId": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

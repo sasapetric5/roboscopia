@@ -74,26 +74,69 @@ export function prepareCrawlerEvidenceIntake({
     const source = matches.length === 1 ? matches[0] : null;
     const document = documentByUrl[url] ?? null;
     const text = record.markdown.replace(/\u0000/g, "").slice(0, 20_000);
+    // This is the SHA-256 of the exact crawler Markdown capture passed to extraction.
+    // Rights clearance must bind to this same capture, never to a caller-supplied unrelated hash.
     const documentSha256 = createHash("sha256").update(text, "utf8").digest("hex");
-    const rightsDecision = source && document
-      ? evaluateRightsDecision({
+    const robotsCheckedAt = record.robotsCheckedAt ?? null;
+    const robotsAllowed = record.robotsAllowed === true &&
+      typeof robotsCheckedAt === "string" && Number.isFinite(Date.parse(robotsCheckedAt)) &&
+      Date.parse(robotsCheckedAt) <= Date.parse(now);
+    const rightsEvidence = document?.rightsEvidence;
+    const documentScopeMatches = Boolean(source && document &&
+      typeof document.id === "string" && document.id.trim() &&
+      document.sourceId === source.id &&
+      canonicalHttps(document.url) === url &&
+      document.sha256 === documentSha256 &&
+      rightsEvidence?.documentId === document.id &&
+      canonicalHttps(rightsEvidence.documentUrl) === url &&
+      rightsEvidence.documentSha256 === documentSha256);
+    let rightsDecision;
+    if (!robotsAllowed) {
+      rightsDecision = {
+        status: "QUARANTINED",
+        reasonCodes: ["ROBOTS_NOT_CLEARED"],
+        catalogMutationAllowed: false,
+      };
+    } else if (!source) {
+      rightsDecision = {
+        status: "QUARANTINED",
+        reasonCodes: [matches.length > 1 ? "SOURCE_REGISTRY_MATCH_AMBIGUOUS" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
+        catalogMutationAllowed: false,
+      };
+    } else if (!document) {
+      rightsDecision = {
+        status: "QUARANTINED",
+        reasonCodes: ["DOCUMENT_RIGHTS_EVIDENCE_MISSING"],
+        catalogMutationAllowed: false,
+      };
+    } else if (!documentScopeMatches) {
+      rightsDecision = {
+        status: "QUARANTINED",
+        reasonCodes: ["CRAWLER_CAPTURE_OR_RIGHTS_HASH_MISMATCH"],
+        catalogMutationAllowed: false,
+      };
+    } else {
+      rightsDecision = {
+        ...evaluateRightsDecision({
           source,
           document: {
             ...document,
             sourceId: source.id,
             url,
-            sha256: document.sha256 ?? documentSha256,
-            rightsEvidence: document.rightsEvidence,
+            sha256: documentSha256,
+            rightsEvidence,
           },
           operation: "PROCESS",
           now,
-        })
-      : {
-          status: "QUARANTINED",
-          reasonCodes: [source ? "DOCUMENT_RIGHTS_EVIDENCE_MISSING" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
-          catalogMutationAllowed: false,
-        };
-    const processingAllowed = rightsDecision.status === "APPROVED" && rightsDecision.operation === "PROCESS";
+        }),
+        documentSha256,
+        documentId: document.id,
+        documentUrl: url,
+      };
+    }
+    const processingAllowed = rightsDecision.status === "APPROVED" &&
+      rightsDecision.operation === "PROCESS" &&
+      rightsDecision.documentSha256 === documentSha256;
     const extractionReport = processingAllowed
       ? extractEvidenceCandidates({
           text,
@@ -115,6 +158,7 @@ export function prepareCrawlerEvidenceIntake({
       jobId,
       providerId,
       capturedAt: now,
+      robotsAuthorization: { allowed: robotsAllowed, checkedAt: robotsCheckedAt },
       sourceProposal: {
         sourceId: source?.id ?? null,
         url,
@@ -125,6 +169,7 @@ export function prepareCrawlerEvidenceIntake({
       document: {
         documentId: document?.id ?? null,
         sha256: documentSha256,
+        captureRepresentation: "crawler_markdown",
         textLength: text.length,
         processingStatus: processingAllowed ? "rights_checked_for_processing" : "quarantined",
         textForExtraction: processingAllowed ? text : null,
@@ -147,6 +192,8 @@ export function prepareCrawlerEvidenceIntake({
     policy: {
       sourceRegistryIsCanonical: true,
       exactUrlMatchingOnly: true,
+      robotsPermissionRequiredPerPage: true,
+      captureHashBoundToRightsEvidence: true,
       rightsEvaluatedByCanonicalEngine: true,
       unapprovedTextRetained: false,
       factualVerificationPerformed: false,
@@ -159,6 +206,7 @@ export function prepareCrawlerEvidenceIntake({
       eligibleForExtraction: proposals.filter(item => item.extractionReport !== null).length,
       extractedCandidates: proposals.reduce((sum, item) => sum + (item.extractionReport?.counts.candidates ?? 0), 0),
       quarantined: proposals.filter(item => item.evidenceEngine.status === "blocked_pending_rights_review").length,
+      robotsBlocked: proposals.filter(item => item.robotsAuthorization.allowed !== true).length,
     },
     candidates: proposals,
   };
