@@ -47,6 +47,31 @@ test("job claim is idempotent and rejects changed payload for the same ID", asyn
   assert.equal(conflict.conflict, true);
 });
 
+test("ledger rejects stale timestamps without mutating job state", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/claim", {
+    jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now,
+  });
+
+  const staleEnqueue = await call(ledger, "/job/mark-enqueued", {
+    jobId, now: now - 1,
+  });
+  const staleTransition = await call(ledger, "/job/transition", {
+    jobId, status: "starting", now: now - 1,
+  });
+  const staleDeadLetter = await call(ledger, "/job/dead-letter", {
+    jobId, attempts: 5, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now: now - 1,
+  });
+
+  assert.equal(staleEnqueue.code, "STALE_LEDGER_TIMESTAMP");
+  assert.equal(staleTransition.code, "STALE_LEDGER_TIMESTAMP");
+  assert.equal(staleDeadLetter.code, "STALE_LEDGER_TIMESTAMP");
+  const current = await call(ledger, "/job/get", { jobId });
+  assert.equal(current.state.status, "queued");
+  assert.equal(current.state.queueEnqueued, false);
+  assert.equal(current.state.updatedAt, now);
+});
+
 test("job state transitions are constrained and terminal states cannot restart", async () => {
   const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
   const job = { jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now };
