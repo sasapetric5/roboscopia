@@ -25,6 +25,15 @@
         "src-0022"
       ],
       "identityStatus": "source_linked_unverified"
+    },
+    {
+      "id": "yamazaki-mazak",
+      "name": "Yamazaki Mazak Corporation",
+      "website": "https://www.mazak.com/",
+      "sourceIds": [
+        "src-0023"
+      ],
+      "identityStatus": "source_linked_unverified"
     }
   ],
   "records": [
@@ -268,6 +277,79 @@
         "Candidate seeded from official Okuma product page. Five claims remain source-linked but unverified.",
         "Manufacturer page separately describes a standard 16-drum tool changer and optional chain magazine; this is omitted pending resolution of the page's highlighted 16 [32] magazine-capacity notation.",
         "No manufacturer media is imported."
+      ]
+    },
+    {
+      "id": "mazak-cv5-500",
+      "manufacturerId": "yamazaki-mazak",
+      "model": "CV5-500",
+      "family": "CV5 Series",
+      "machineType": "vertical_machining_center",
+      "category": "5_axis_machining",
+      "axes": 5,
+      "description": "Simultaneous five-axis vertical machining centre. The specifications below are the CV5-500 variant values highlighted on Mazak's European product page.",
+      "configurationScope": "CV5-500_variant",
+      "recordStatus": "candidate",
+      "published": false,
+      "sourceIds": [
+        "src-0023"
+      ],
+      "specifications": [
+        {
+          "name": "Table diameter",
+          "value": 500,
+          "unit": "mm",
+          "sourceId": "src-0023",
+          "qualifier": "CV5-500 variant; manufacturer product page.",
+          "provenance": {
+            "sourceId": "src-0023",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Tool shank",
+          "value": "CAT No.40",
+          "unit": "taper",
+          "sourceId": "src-0023",
+          "qualifier": "CV5-500 variant; manufacturer product page.",
+          "provenance": {
+            "sourceId": "src-0023",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum spindle speed",
+          "value": 12000,
+          "unit": "min⁻¹",
+          "sourceId": "src-0023",
+          "qualifier": "CV5-500 variant; manufacturer product page.",
+          "provenance": {
+            "sourceId": "src-0023",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        },
+        {
+          "name": "Maximum workpiece size",
+          "value": "Ø500 × 320",
+          "unit": "mm",
+          "sourceId": "src-0023",
+          "qualifier": "CV5-500 variant; diameter × height as presented by manufacturer.",
+          "provenance": {
+            "sourceId": "src-0023",
+            "verificationStatus": "source_linked_unverified",
+            "checkedAt": null
+          }
+        }
+      ],
+      "relatedModels": [
+        "mazak-cv5-700"
+      ],
+      "notes": [
+        "Candidate seeded from official Mazak Europe CV5 product page. Four claims remain source-linked but unverified.",
+        "The related CV5-700 variant is not added as a separate record until its exact configuration and specification fields are reviewed."
       ]
     }
   ]
