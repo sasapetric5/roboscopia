@@ -43,7 +43,8 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/claim") return await this.claimJob(input);
       if (path === "/job/mark-enqueued") return await this.markEnqueued(input);
       if (path === "/job/get") return await this.getJob(input);
-      if (path === "/job/transition") return await this.transitionJob(input);\n      if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
+      if (path === "/job/transition") return await this.transitionJob(input);
+      if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
