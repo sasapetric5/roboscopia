@@ -5,6 +5,7 @@ import { normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 const JOB_ID = /^[A-Za-z0-9_-]{8,100}$/;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function validIsoDate(value) { if (!ISO_DATE.test(value || "")) return false; const parsed = new Date(value + "T00:00:00.000Z"); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; }
 const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const MAX_REQUEST_BYTES = 16_384;
 const STATUSES = new Set(["queued", "starting", "running", "completed", "failed", "start_unknown", "dead_letter"]);
