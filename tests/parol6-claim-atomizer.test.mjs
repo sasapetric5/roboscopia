@@ -35,19 +35,27 @@ test("keeps reach endpoints and payload wording as separate qualified atoms", ()
   assert.match(payload[1].qualifier, /discrepancy/);
 });
 
-test("atomizes every joint and tool speed/acceleration by software mode and printed page", () => {
+test("atomizes every joint and tool maximum speed by software mode and printed page", () => {
   const { atoms } = atomizeParol6Claims(pkg);
   const speeds = atoms.filter((atom) => atom.parentField === "Speed limits");
   assert.equal(speeds.length, 22);
   const expected = [
     ["joint_1_python_api_max_speed", 132, "°/s", /Joint 1; Python API maximum speed; PDF p\.54/],
     ["joint_1_commander_max_speed", 57, "°/s", /Joint 1; Commander maximum speed; PDF p\.54/],
+    ["joint_2_python_api_max_speed", 70, "°/s", /Joint 2; Python API maximum speed; PDF p\.54/],
+    ["joint_2_commander_max_speed", 51, "°/s", /Joint 2; Commander maximum speed; PDF p\.54/],
+    ["joint_3_python_api_max_speed", 99, "°/s", /Joint 3; Python API maximum speed; PDF p\.54/],
+    ["joint_3_commander_max_speed", 62, "°/s", /Joint 3; Commander maximum speed; PDF p\.54/],
+    ["joint_4_python_api_max_speed", 141, "°/s", /Joint 4; Python API maximum speed; PDF p\.55/],
     ["joint_4_commander_max_speed", 309, "°/s", /Joint 4; Commander maximum speed; PDF p\.55/],
+    ["joint_5_python_api_max_speed", 141, "°/s", /Joint 5; Python API maximum speed; PDF p\.55/],
+    ["joint_5_commander_max_speed", 309, "°/s", /Joint 5; Commander maximum speed; PDF p\.55/],
     ["joint_6_python_api_max_speed", 152, "°/s", /Joint 6; Python API maximum speed; PDF p\.55/],
-    ["tool_linear_api_speed", 200, "mm/s", /Tool linear; Python API maximum speed/],
-    ["tool_linear_commander_speed", 60, "mm/s", /Tool linear; Commander maximum speed/],
-    ["tool_angular_api_speed", 100, "°/s", /Tool angular; Python API maximum speed/],
-    ["tool_angular_commander_speed", 25, "°/s", /Tool angular; Commander maximum speed/],
+    ["joint_6_commander_max_speed", 124, "°/s", /Joint 6; Commander maximum speed; PDF p\.55/],
+    ["tool_linear_api_speed", 200, "mm/s", /Tool linear; Python API maximum speed; PDF p\.55/],
+    ["tool_linear_commander_speed", 60, "mm/s", /Tool linear; Commander maximum speed; PDF p\.55/],
+    ["tool_angular_api_speed", 100, "°/s", /Tool angular; Python API maximum speed; PDF p\.55/],
+    ["tool_angular_commander_speed", 25, "°/s", /Tool angular; Commander maximum speed; PDF p\.55/],
   ];
   for (const [specification, value, unit, qualifier] of expected) {
     const atom = speeds.find((item) => item.specification === specification);
