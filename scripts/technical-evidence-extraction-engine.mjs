@@ -169,9 +169,9 @@ function extractParol6SpeedTableCandidates(lines, page, metadata) {
     const pythonCell = cells[1];
     const commanderCell = cells[3];
     const parseSpeed = (cell) => {
-      const match = cell.match(/(\\d+(?:[.,]\\d+)?)\\s*(°\\s*\\/\\s*s|mm\\s*\\/\\s*s)/i);
+      const match = cell.match(/(\d+(?:[.,]\d+)?)\s*(°\s*\/\s*s|mm\s*\/\s*s)/i);
       if (!match) return null;
-      return { value: parseEngineeringNumber(match[1]), unit: normalizeSpace(match[2]).replace(/\\s+/g, "") };
+      return { value: parseEngineeringNumber(match[1]), unit: normalizeSpace(match[2]).replace(/\s+/g, "") };
     };
     const api = parseSpeed(pythonCell);
     const commander = parseSpeed(commanderCell);
