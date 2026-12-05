@@ -71,7 +71,7 @@ async function main() {
   const cncPath=resolve(flag("--cnc") || "data/cnc.json");
   const sourcePath=resolve(flag("--sources") || "data/robots.json");
   const report=auditCncCatalog({cncDatabase:JSON.parse(await readFile(cncPath,"utf8")),sourceDatabase:JSON.parse(await readFile(sourcePath,"utf8"))});
-  process.stdout.write(args.includes("--json") ? JSON.stringify(report,null,2)+"\\n" : `CNC catalog audit: ${report.status}\\nModels: ${report.models}; manufacturers: ${report.manufacturers}; shared sources: ${report.sharedSources}\\nErrors: ${report.counts.error}; warnings: ${report.counts.warning}\\n` + report.issues.map(x=>`${x.severity.toUpperCase()} ${x.code} ${x.path}: ${x.message}`).join("\\n")+"\\n");
+  process.stdout.write(args.includes("--json") ? JSON.stringify(report,null,2)+"\n" : `CNC catalog audit: ${report.status}\nModels: ${report.models}; manufacturers: ${report.manufacturers}; shared sources: ${report.sharedSources}\nErrors: ${report.counts.error}; warnings: ${report.counts.warning}\n` + report.issues.map(x=>`${x.severity.toUpperCase()} ${x.code} ${x.path}: ${x.message}`).join("\n")+"\n");
   if(report.counts.error) process.exitCode=1;
 }
-if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) main().catch(error=>{process.stderr.write(error.message+"\\n");process.exitCode=2;});
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) main().catch(error=>{process.stderr.write(error.message+"\n");process.exitCode=2;});
