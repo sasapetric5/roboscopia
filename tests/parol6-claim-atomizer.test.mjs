@@ -35,15 +35,32 @@ test("keeps reach endpoints and payload wording as separate qualified atoms", ()
   assert.match(payload[1].qualifier, /discrepancy/);
 });
 
-test("keeps Python API and Commander speeds distinct, including tool modes", () => {
+test("atomizes every joint and tool speed/acceleration by software mode and printed page", () => {
   const { atoms } = atomizeParol6Claims(pkg);
   const speeds = atoms.filter((atom) => atom.parentField === "Speed limits");
-  assert.equal(speeds.length, 5);
-  const jointTable = speeds.find((atom) => atom.specification === "joint_speed_table");
-  assert.equal(jointTable.value, null);
-  assert.match(jointTable.qualifier, /intentionally unresolved/);
-  assert.ok(speeds.some((atom) => atom.specification === "tool_linear_api_speed" && atom.value === 200 && atom.unit === "mm/s"));
-  assert.ok(speeds.some((atom) => atom.specification === "tool_linear_commander_speed" && atom.value === 60 && atom.unit === "mm/s"));
+  assert.equal(speeds.length, 24);
+  const expected = [
+    ["joint_1_python_api_max_speed", 132, "°/s", /Joint 1; Python API maximum speed; PDF p\.54/],
+    ["joint_1_python_api_acceleration", 395, "°/s²", /Joint 1; Python API acceleration; PDF p\.54/],
+    ["joint_1_commander_max_speed", 57, "°/s", /Joint 1; Commander maximum speed; PDF p\.54/],
+    ["joint_4_commander_max_speed", 309, "°/s", /Joint 4; Commander maximum speed; PDF p\.55/],
+    ["joint_6_python_api_max_speed", 152, "°/s", /Joint 6; Python API maximum speed; PDF p\.55/],
+    ["joint_6_python_api_acceleration", 456, "°/s²", /Joint 6; Python API acceleration; PDF p\.55/],
+    ["tool_linear_api_speed", 200, "mm/s", /Tool linear; Python API maximum speed/],
+    ["tool_linear_api_acceleration", 550, "mm/s²", /Tool linear; Python API acceleration/],
+    ["tool_linear_commander_speed", 60, "mm/s", /Tool linear; Commander maximum speed/],
+    ["tool_angular_api_speed", 100, "°/s", /Tool angular; Python API maximum speed/],
+    ["tool_angular_api_acceleration", 275, "°/s²", /Tool angular; Python API acceleration/],
+    ["tool_angular_commander_speed", 25, "°/s", /Tool angular; Commander maximum speed/],
+  ];
+  for (const [specification, value, unit, qualifier] of expected) {
+    const atom = speeds.find((item) => item.specification === specification);
+    assert.ok(atom, `missing ${specification}`);
+    assert.equal(atom.value, value);
+    assert.equal(atom.unit, unit);
+    assert.match(atom.qualifier, qualifier);
+  }
+  assert.equal(speeds.some((atom) => atom.value === null), false);
 });
 
 test("fails closed if the package is not the canonical 21-claim input", () => {
