@@ -5,7 +5,8 @@ import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-d
 import { enqueueRoboscopiaCrawl, getRoboscopiaCrawlJob } from "../adapters/roboscopia-spider-queue.mjs";
 
 const jobId = "123e4567-e89b-42d3-a456-426614174099";
-const now = Date.now();
+// Keep the queued timestamp safely behind the Worker runtime clock to avoid a same-tick race.
+const now = Date.now() - 60_000;
 
 function namespace() {
   const objects = new Map();
