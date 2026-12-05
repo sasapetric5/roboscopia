@@ -130,3 +130,14 @@ test("recovery restores a missing delayed retry from its durable audit event", a
   assert.equal(recovered[0].action, "RESTORED_MISSING_DELAYED_RETRY");
   assert.equal((await ledger.getJob(job().jobId)).status, "retry_scheduled");
 });
+
+test("recovery returns a claimed queue file when the worker crashed before attempt logging", async (t) => {
+  const { ledger, rootDir } = await setup(t);
+  await ledger.createJob(job());
+  await rm(join(rootDir, "queue", job().jobId + ".json"));
+  await writeFile(join(rootDir, "processing", job().jobId + ".json"), JSON.stringify({ jobId: job().jobId }));
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "RESTORED_CLAIM_WITHOUT_ATTEMPT_EVENT");
+  const claim = await ledger.claimNext();
+  assert.equal(claim.attempt, 1);
+});
