@@ -11,8 +11,8 @@ const [cncDatabase, sourceDatabase] = await Promise.all([
 test("canonical CNC catalog resolves its manufacturer and shared official source", () => {
   const report = auditCncCatalog({ cncDatabase, sourceDatabase });
   assert.equal(report.status, "review_required");
-  assert.equal(report.models, 2);
-  assert.equal(report.manufacturers, 2);
+  assert.equal(report.models, 3);
+  assert.equal(report.manufacturers, 3);
   assert.equal(report.counts.error, 0);
   assert.ok(report.issues.some(issue => issue.code === "CNC_MODEL_REVIEW_PENDING"));
 });
@@ -55,4 +55,14 @@ test("Okuma MU-S600V is a source-linked candidate with five unverified claims", 
   assert.equal(model.published, false);
   assert.equal(model.specifications.length, 5);
   assert.ok(model.specifications.every(spec => spec.sourceId === "src-0022" && spec.provenance.verificationStatus === "source_linked_unverified"));
+});
+
+test("Mazak CV5-500 remains a source-linked unpublished candidate", () => {
+  const model = cncDatabase.records.find(x => x.id === "mazak-cv5-500");
+  assert.ok(model);
+  assert.equal(model.axes, 5);
+  assert.equal(model.recordStatus, "candidate");
+  assert.equal(model.published, false);
+  assert.equal(model.specifications.length, 4);
+  assert.ok(model.specifications.every(spec => spec.sourceId === "src-0023" && spec.provenance.verificationStatus === "source_linked_unverified"));
 });
