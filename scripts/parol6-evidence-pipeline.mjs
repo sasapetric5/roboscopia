@@ -182,8 +182,6 @@ export function runParol6EvidencePipeline({
   );
   const allClaimsLocated = claimCoverage.length === evidencePackage.extraction.claims.length &&
     claimCoverage.every((item) => item.candidateLocated);
-  const allSpeedAtomsLocated = atomEvidenceValidation.length === 16 &&
-    atomEvidenceValidation.every((item) => item.status === "located_unverified");
   const evidenceChecks = {
     sourceIdentity: rightsDecision.status === "APPROVED" &&
       extractionReport.document.sourceId === evidencePackage.document.sourceId,
