@@ -4,6 +4,7 @@ import { validateParol6AtomEvidence } from "../scripts/parol6-atom-evidence-vali
 
 const atom = {
   atomId: "parol6-02-01",
+  specification: "reach_to_flange",
   value: 408,
   unit: "mm",
   qualifier: "Measured from axis of joint 1; flange endpoint",
@@ -11,6 +12,7 @@ const atom = {
 const expected = { documentSha256: "abc123", sourceId: "src-0020", modelId: "parol6-pilot", allowedPages: [53] };
 const candidate = (overrides = {}) => ({
   candidateId: "c-1",
+  atomSpecification: "reach_to_flange",
   extractedValue: 408,
   unit: "mm",
   evidenceQuote: "Reach 408 mm to flange",
