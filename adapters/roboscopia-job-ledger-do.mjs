@@ -8,6 +8,8 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 function validIsoDate(value) { if (!ISO_DATE.test(value || "")) return false; const parsed = new Date(value + "T00:00:00.000Z"); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value; }
 const CODE = /^[A-Z][A-Z0-9_]{0,63}$/;
 const MAX_REQUEST_BYTES = 16_384;
+const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const STATUSES = new Set(["queued", "starting", "running", "completed", "failed", "start_unknown", "dead_letter"]);
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (code, status = 400) => json({ ok: false, code }, status);
@@ -89,6 +91,7 @@ export class RoboscopiaJobLedgerDO {
       await txn.put("job", state);
       return { duplicate: false, state };
     });
+    if (!result.conflict) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json({ ok: true, ...result }, result.conflict ? 409 : 200);
   }
 
@@ -168,6 +171,7 @@ export class RoboscopiaJobLedgerDO {
       await txn.put("quota", next);
       return { ok: true, allowed: true, duplicate: false, count: next.count };
     });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + QUOTA_TTL_MS);
     return json(result, result.ok ? 200 : 409);
   }
 
@@ -180,4 +184,5 @@ export class RoboscopiaJobLedgerDO {
     return json({ ok: true, count: state.count, jobIds: state.jobIds });
   }
 
+  async alarm() { await this.ctx.storage.deleteAll(); }
 }
