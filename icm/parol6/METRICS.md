@@ -57,3 +57,12 @@ If a gate fails, revise the ICM structure and repeat the pilot. A successful doc
   - Coverage currently proves same field/model/source/hash and an allowed page locator, but does not prove that the candidate quote semantically covers the specific package claim. A same-field candidate on an allowed page may satisfy `candidateLocated` despite a value/qualifier mismatch. This is insufficient as a quality gate for actual process acceptance.
   - Next required engineering work: atomize compound specifications without losing source wording; parse units/qualifiers into structured comparison inputs; strengthen claim-level coverage to require exact claim/candidate linkage and page/quote consistency; retain ambiguous and contradictory candidates for review. Add negative tests for same-field/wrong-value/wrong-qualifier candidates and speed-table row confusion.
   - Environment limitation during this audit: GitHub source files were readable and the local original PDF/hash was verified, but this runtime could not resolve github.com for cloning the branch. Therefore the repository's Node runner has not yet been executed here against the original PDF. No actual matching totals are claimed.
+
+
+- 2026-12-05 — Initial PAROL6 atomic-claim map added on the pilot branch:
+  - New `scripts/parol6-claim-atomizer.mjs` explicitly maps all 21 curated package claims to separately reviewable atoms. Each atom retains its parent claim index/field/value, original locator, value, unit, and a human-readable qualifier.
+  - Reach endpoints, payload conditions, joint ranges, and Python API versus Commander speeds are separated rather than combined. The payload wording difference between “across full workspace” and “at full reach” is retained as a review flag.
+  - The read-only pipeline report now includes the atomization output. Atomization does not claim factual verification, human approval, publication eligibility, or catalog mutation.
+  - New tests cover all 21 parent claims, provenance retention, reach/payload qualifiers, distinct software speed modes, and invalid package rejection.
+  - Commits: `ecfb8e0` (atomizer), `0dcdd35` (tests), `b5aac58` (pipeline report integration).
+  - Workflow #477 for `b5aac58` was pending at the time of this record. The mapping is curated from the existing unverified Evidence Package; it is not yet independently validated against every original-PDF quote/page, and it is not a factual approval.
