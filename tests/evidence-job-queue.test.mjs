@@ -12,7 +12,7 @@ async function setup(t) {
   const rootDir = await mkdtemp(join(tmpdir(), "roboscopia-evidence-queue-"));
   t.after(() => rm(rootDir, { recursive: true, force: true }));
   let now = 1_800_000_000_000;
-  const ledger = await new EvidenceJobLedger({ rootDir: join(rootDir, "ledger"), now: () => now }).initialize();
+  const ledger = await new EvidenceJobLedger({ rootDir: join(rootDir, "ledger"), now: () => now, isWorkerAlive: () => false }).initialize();
   const outputPath = join(rootDir, "report.json");
   await ledger.createJob({
     jobId, packageId: "parol6-pilot", documentSha256: sha,
