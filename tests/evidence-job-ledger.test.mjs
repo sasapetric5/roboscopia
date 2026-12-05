@@ -141,3 +141,18 @@ test("recovery returns a claimed queue file when the worker crashed before attem
   const claim = await ledger.claimNext();
   assert.equal(claim.attempt, 1);
 });
+
+test("recovery completes retry scheduling after failure event was appended but worker crashed", async (t) => {
+  const { ledger, rootDir, now } = await setup(t);
+  await ledger.createJob(job());
+  const claim = await ledger.claimNext();
+  await ledger.appendEventUnlocked("ATTEMPT_FAILED", job().jobId, {
+    attempt: claim.attempt, failureCode: "PARSER_TIMEOUT",
+    retryDecision: { decision: "RETRY_SCHEDULED", reason: "TRANSIENT_FAILURE_WITHIN_RETRY_BUDGET",
+      nextAttemptAt: now() + 4000, retryKey: "e".repeat(32) },
+  });
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "RESTORED_RETRY_AFTER_INTERRUPTED_FAILURE_WRITE");
+  assert.equal((await ledger.getJob(job().jobId)).status, "retry_scheduled");
+  assert.equal((await readFile(join(rootDir, "delayed", job().jobId + ".json"), "utf8")).includes(String(now() + 4000)), true);
+});
