@@ -108,6 +108,10 @@ export function runParol6EvidencePipeline({
     const locatedMatches = claimMatches.filter((match) => {
       const evidence = match.evidence;
       return evidence?.documentSha256?.toLowerCase() === expectedSha &&
+        evidence?.sourceId === evidencePackage.document.sourceId &&
+        evidence?.modelId === "parol6-pilot" &&
+        evidence?.modelMentionStatus === "mention_found" &&
+        typeof evidence?.evidenceQuote === "string" && evidence.evidenceQuote.trim().length > 0 &&
         Number.isInteger(evidence?.evidenceLocator?.page) &&
         allowedPages.has(evidence.evidenceLocator.page);
     });
@@ -117,11 +121,17 @@ export function runParol6EvidencePipeline({
       locator: claim.locator,
       candidateComparisons: claimMatches.length,
       locatedComparisons: locatedMatches.length,
-      covered: locatedMatches.length > 0,
+      comparisonStatuses: [...new Set(claimMatches.map((match) => match.status))],
+      valueComparisonStatuses: [...new Set(claimMatches.map((match) => match.valueComparison).filter(Boolean))],
+      candidateLocated: locatedMatches.length > 0,
+      valueMatched: locatedMatches.some((match) =>
+        match.status === "value_match_unverified" &&
+        ["equal", "equal_converted"].includes(match.valueComparison)
+      ),
     };
   });
 
-  const uncovered = claimCoverage.filter((item) => !item.covered);
+  const uncovered = claimCoverage.filter((item) => !item.candidateLocated);
   if (uncovered.length) {
     throw new Error("PAROL6 extraction-to-matching locator coverage incomplete: " +
       uncovered.map((item) => item.field).join(", "));
@@ -144,7 +154,9 @@ export function runParol6EvidencePipeline({
     coverage: {
       packageClaims: evidencePackage.extraction.claims.length,
       normalizedMatchingClaims: claims.length,
-      coveredPackageClaims: claimCoverage.filter((item) => item.covered).length,
+      candidateLocatedPackageClaims: claimCoverage.filter((item) => item.candidateLocated).length,
+      valueMatchedPackageClaims: claimCoverage.filter((item) => item.valueMatched).length,
+      reviewOnlyPackageClaims: claimCoverage.filter((item) => item.candidateLocated && !item.valueMatched).length,
       uncoveredPackageClaims: uncovered.length,
       details: claimCoverage,
     },
