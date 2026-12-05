@@ -59,6 +59,11 @@ export async function startRoboscopiaCrawl({
     } catch {
       return { ok: false, code: "CRAWL_QUOTA_STORE_UNAVAILABLE", providerId: provider.id, skipped };
     }
+    if (claim?.duplicate === true) {
+      // Idempotency: never start a second provider job for a previously claimed Roboscopia job ID.
+      return { ok: false, code: "DUPLICATE_CRAWL_JOB", duplicate: true, providerId: provider.id,
+        existingJob: claim.existingJob ?? null, skipped };
+    }
     if (!claim?.allowed) {
       skipped.push({ providerId: provider.id, reason: claim?.code || "PROVIDER_DAILY_QUOTA_EXHAUSTED" });
       continue;
