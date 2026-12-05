@@ -117,7 +117,7 @@ export class RoboscopiaJobLedgerDO {
   async transition(input) {
     const allowedKeys = ["jobId","from","to","status","now","providerId","providerJobId","resultKey","resultCount","errorCode","incrementAttempt"];
     if (typeof input.jobId !== "string" || !JOB_ID.test(input.jobId) || !Number.isSafeInteger(input.now) || input.now < 0 ||
-        !STATUSES.has(input.from || input.status) || !STATUSES.has(input.to || input.status) ||
+        (input.from !== undefined && !STATUSES.has(input.from)) || !STATUSES.has(input.to || input.status) ||
         Object.keys(input).some(k => !allowedKeys.includes(k)) ||
         (input.errorCode !== undefined && !CODE.test(input.errorCode)) ||
         (input.providerJobId !== undefined && (typeof input.providerJobId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input.providerJobId))) ||
@@ -125,7 +125,6 @@ export class RoboscopiaJobLedgerDO {
         (input.resultCount !== undefined && (!Number.isSafeInteger(input.resultCount) || input.resultCount < 0 || input.resultCount > 100))) {
       return fail("INVALID_TRANSITION");
     }
-    const from = input.from || "queued";
     const to = input.to || input.status;
     const transitions = {
       queued: new Set(["starting", "failed", "dead_letter"]),
@@ -133,11 +132,12 @@ export class RoboscopiaJobLedgerDO {
       running: new Set(["completed", "failed", "dead_letter"]),
       completed: new Set(), failed: new Set(), start_unknown: new Set(), dead_letter: new Set()
     };
-    if (!transitions[from].has(to)) return fail("TRANSITION_NOT_ALLOWED", 409);
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("job");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      const from = input.from || current.status;
       if (current.status !== from) return { ok: false, code: "JOB_STATE_CONFLICT", status: current.status };
+      if (!transitions[from].has(to)) return { ok: false, code: "TRANSITION_NOT_ALLOWED" };
       const next = { ...current, status: to, updatedAt: input.now };
       if (input.incrementAttempt === true) next.attempts = current.attempts + 1;
       if (input.providerId !== undefined) next.providerId = input.providerId;
