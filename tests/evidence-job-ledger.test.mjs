@@ -104,3 +104,29 @@ test("audit hash chain detects tampering", async (t) => {
   await writeFile(path, raw.replace("JOB_ENQUEUED", "JOB_REPLAYED"));
   await assert.rejects(() => ledger.verifyAuditChain(), /CHAIN_INVALID/);
 });
+
+test("recovery restores a missing pending queue entry without creating a second job", async (t) => {
+  const { ledger, rootDir } = await setup(t);
+  await ledger.createJob(job());
+  await rm(join(rootDir, "queue", job().jobId + ".json"), { force: true });
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "RESTORED_MISSING_QUEUE_ENTRY");
+  const claim = await ledger.claimNext();
+  assert.equal(claim.attempt, 1);
+  assert.equal((await ledger.listAuditEvents(job().jobId)).filter((event) => event.type === "JOB_CREATED").length, 1);
+});
+
+test("recovery restores a missing delayed retry from its durable audit event", async (t) => {
+  const { ledger, rootDir, now } = await setup(t);
+  await ledger.createJob(job());
+  const claim = await ledger.claimNext();
+  await ledger.failAttempt(job().jobId, claim.attempt, {
+    failureCode: "PARSER_TIMEOUT",
+    retryDecision: { decision: "RETRY_SCHEDULED", reason: "TRANSIENT_FAILURE_WITHIN_RETRY_BUDGET",
+      nextAttemptAt: now() + 5000, retryKey: "d".repeat(32) },
+  });
+  await rm(join(rootDir, "delayed", job().jobId + ".json"), { force: true });
+  const recovered = await ledger.recoverInterrupted();
+  assert.equal(recovered[0].action, "RESTORED_MISSING_DELAYED_RETRY");
+  assert.equal((await ledger.getJob(job().jobId)).status, "retry_scheduled");
+});
