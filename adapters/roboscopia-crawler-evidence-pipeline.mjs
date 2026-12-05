@@ -31,12 +31,16 @@ export async function processRoboscopiaCrawlerResults({
       authorization = null;
     }
     const allowed = authorization?.allowed === true &&
+      authorization.url === record?.url &&
       validTimestamp(authorization.checkedAt) &&
-      Date.parse(authorization.checkedAt) <= Date.parse(generatedAt);
+      validTimestamp(authorization.expiresAt) &&
+      Date.parse(authorization.checkedAt) <= Date.parse(generatedAt) &&
+      Date.parse(generatedAt) < Date.parse(authorization.expiresAt);
     return {
       ...record,
       robotsAllowed: allowed,
       robotsCheckedAt: validTimestamp(authorization?.checkedAt) ? authorization.checkedAt : null,
+      robotsExpiresAt: validTimestamp(authorization?.expiresAt) ? authorization.expiresAt : null,
     };
   }));
 

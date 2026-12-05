@@ -154,6 +154,35 @@ jobs:
           (root/"phase1-readiness.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
           print(json.dumps(report,indent=2))
           PY
+      - name: Validate Phase 1 report manifest and generate checksums
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path("artifacts/phase1")
+          readiness=json.loads((root/"phase1-readiness.json").read_text(encoding="utf-8"))
+          declared=set(readiness.get("reports",[]))
+          actual={p.name for p in root.glob("*.json") if p.name!="phase1-readiness.json"}
+          missing=sorted(declared-actual)
+          unlisted=sorted(actual-declared)
+          if missing or unlisted:
+              raise SystemExit(f"Phase 1 report manifest mismatch: missing={missing}; unlisted={unlisted}")
+          entries=[]
+          for path in sorted(root.glob("*.json")):
+              if path.name=="artifact-manifest.json":
+                  continue
+              content=path.read_bytes()
+              entries.append({"path":path.name,"sizeBytes":len(content),"sha256":hashlib.sha256(content).hexdigest()})
+          manifest={
+              "schemaVersion":"1.0.0",
+              "generatedAt":readiness.get("generatedAt"),
+              "hashAlgorithm":"SHA-256",
+              "fileCount":len(entries),
+              "files":entries
+          }
+          (root/"artifact-manifest.json").write_text(json.dumps(manifest,indent=2)+"\\n",encoding="utf-8")
+          print(json.dumps({"manifestFiles":len(declared),"checksummedFiles":len(entries),"status":"verified"},indent=2))
+          PY
       - name: Validate extraction CLI
         run: node scripts/technical-evidence-extraction-engine.mjs --help
       - name: Validate acquisition CLI

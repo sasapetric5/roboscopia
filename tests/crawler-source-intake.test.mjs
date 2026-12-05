@@ -23,7 +23,7 @@ test("crawl seed authorization requires exact registry source, verified rights a
 test("unregistered crawler pages become proposals and their text is not retained", () => {
   const report = prepareCrawlerEvidenceIntake({
     jobId: "job-1", providerId: "browser-run",
-    records: [{ url: "https://new.example.com/specs", title: "New robot", status: "completed", markdown: "Payload: 10 kg", robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z" }],
+    records: [{ url: "https://new.example.com/specs", title: "New robot", status: "completed", markdown: "Payload: 10 kg", robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" }],
     sourceRegistry: { sources: [] },
     now: "2026-12-05T12:00:00Z",
   });
@@ -50,7 +50,7 @@ test("PROCESS permission is evaluated by canonical Rights Engine before text is 
   };
   const report = prepareCrawlerEvidenceIntake({
     jobId: "job-2", providerId: "browser-run",
-    records: [{ url, title: "Manual", status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z" }],
+    records: [{ url, title: "Manual", status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" }],
     sourceRegistry: { sources: [source] },
     documentByUrl: { [url]: document },
     now: "2026-12-05T12:00:00Z",
@@ -69,7 +69,7 @@ test("crawler intake rejects malformed records and never performs factual auto-a
     records: [
       { url: "http://bad.example.com", markdown: "x" },
       { url: "https://docs.example.com/a", status: "error", markdown: "x" },
-      { url: "https://docs.example.com/b", status: "completed", markdown: "y", robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z" },
+      { url: "https://docs.example.com/b", status: "completed", markdown: "y", robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" },
     ],
     sourceRegistry: { sources: [] },
     now: "2026-12-05T12:00:00Z",
@@ -83,7 +83,7 @@ test("page-level robots denial and missing robots timestamps fail closed", () =>
   const report = prepareCrawlerEvidenceIntake({
     jobId: "job-4", providerId: "test-provider",
     records: [
-      { url: source.url, status: "completed", markdown: "Payload: 10 kg", robotsAllowed: false, robotsCheckedAt: "2026-12-05T11:59:00Z" },
+      { url: source.url, status: "completed", markdown: "Payload: 10 kg", robotsAllowed: false, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" },
       { url: source.url, status: "completed", markdown: "Payload: 10 kg", robotsAllowed: true },
     ],
     sourceRegistry: { sources: [source] },
@@ -108,7 +108,7 @@ test("rights clearance is quarantined when its hash does not match the exact cra
   };
   const report = prepareCrawlerEvidenceIntake({
     jobId: "job-5", providerId: "test-provider",
-    records: [{ url: source.url, status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z" }],
+    records: [{ url: source.url, status: "completed", markdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" }],
     sourceRegistry: { sources: [source] }, documentByUrl: { [source.url]: document },
     now: "2026-12-05T12:00:00Z",
   });

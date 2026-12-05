@@ -78,9 +78,12 @@ export function prepareCrawlerEvidenceIntake({
     // Rights clearance must bind to this same capture, never to a caller-supplied unrelated hash.
     const documentSha256 = createHash("sha256").update(text, "utf8").digest("hex");
     const robotsCheckedAt = record.robotsCheckedAt ?? null;
+    const robotsExpiresAt = record.robotsExpiresAt ?? null;
     const robotsAllowed = record.robotsAllowed === true &&
       typeof robotsCheckedAt === "string" && Number.isFinite(Date.parse(robotsCheckedAt)) &&
-      Date.parse(robotsCheckedAt) <= Date.parse(now);
+      typeof robotsExpiresAt === "string" && Number.isFinite(Date.parse(robotsExpiresAt)) &&
+      Date.parse(robotsCheckedAt) <= Date.parse(now) &&
+      Date.parse(now) < Date.parse(robotsExpiresAt);
     const rightsEvidence = document?.rightsEvidence;
     const documentScopeMatches = Boolean(source && document &&
       typeof document.id === "string" && document.id.trim() &&
@@ -158,7 +161,7 @@ export function prepareCrawlerEvidenceIntake({
       jobId,
       providerId,
       capturedAt: now,
-      robotsAuthorization: { allowed: robotsAllowed, checkedAt: robotsCheckedAt },
+      robotsAuthorization: { allowed: robotsAllowed, checkedAt: robotsCheckedAt, expiresAt: robotsExpiresAt },
       sourceProposal: {
         sourceId: source?.id ?? null,
         url,

@@ -38,7 +38,7 @@ test("runs a complete safe crawler-to-review pipeline without canonical mutation
   const registryBefore = structuredClone(base.sourceRegistry);
   const result = await processRoboscopiaCrawlerResults({
     ...base,
-    authorizeRobots: async () => ({ allowed: true, checkedAt: "2026-12-05T11:59:00Z" }),
+    authorizeRobots: async ({ url }) => ({ url, allowed: true, checkedAt: "2026-12-05T11:59:00Z", expiresAt: "2026-12-06T11:59:00Z" }),
   });
   assert.equal(result.status, "completed");
   assert.equal(result.counts.pagesRobotsCleared, 1);
@@ -55,7 +55,7 @@ test("runs a complete safe crawler-to-review pipeline without canonical mutation
 test("robots denial creates a blocked review item and prevents extraction", async () => {
   const result = await processRoboscopiaCrawlerResults({
     ...base,
-    authorizeRobots: async () => ({ allowed: false, checkedAt: "2026-12-05T11:59:00Z" }),
+    authorizeRobots: async ({ url }) => ({ url, allowed: false, checkedAt: "2026-12-05T11:59:00Z", expiresAt: "2026-12-06T11:59:00Z" }),
   });
   assert.equal(result.counts.pagesRobotsCleared, 0);
   assert.equal(result.proposalReport.proposals.length, 0);
@@ -68,10 +68,22 @@ test("robots authorization exceptions and stale timestamps fail closed", async (
     ...base, authorizeRobots: async () => { throw new Error("robots service unavailable"); },
   });
   const stale = await processRoboscopiaCrawlerResults({
-    ...base, authorizeRobots: async () => ({ allowed: true, checkedAt: "2026-12-04T11:59:00Z" }),
+    ...base, authorizeRobots: async ({ url }) => ({ url, allowed: true, checkedAt: "2026-12-04T11:59:00Z", expiresAt: "2026-12-04T12:00:00Z" }),
   });
   assert.equal(failed.proposalReport.proposals.length, 0);
   assert.equal(stale.proposalReport.proposals.length, 0);
   assert.equal(failed.reviewQueue.counts.blockedItems, 1);
   assert.equal(stale.reviewQueue.counts.blockedItems, 1);
+});
+
+test("robots authorization must bind to the exact URL and an unexpired policy window", async () => {
+  const mismatch = await processRoboscopiaCrawlerResults({
+    ...base,
+    authorizeRobots: async () => ({
+      url: "https://other.example.com/manual", allowed: true,
+      checkedAt: "2026-12-05T11:59:00Z", expiresAt: "2026-12-06T11:59:00Z",
+    }),
+  });
+  assert.equal(mismatch.proposalReport.proposals.length, 0);
+  assert.ok(mismatch.reviewQueue.items[0].blockerCodes.includes("ROBOTS_NOT_CLEARED"));
 });
