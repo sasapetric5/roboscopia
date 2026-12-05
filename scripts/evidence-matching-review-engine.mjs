@@ -81,9 +81,9 @@ function compareValue(claim, candidate, field) {
   const b = numeric(candidate.extractedValue);
   const claimUnit = field === "degrees_of_freedom" ? "count" : normUnit(claim.unit);
   const evidenceUnit = field === "degrees_of_freedom" ? "count" : normUnit(candidate.unit);
-  if (a === null || b === null) {
-    if (claimUnit !== evidenceUnit) return "unit_mismatch";
-    return norm(claim.value) === norm(candidate.extractedValue) ? "equal" : "non_scalar_review";
+  if (candidate.valueQualifier) {
+    const candidateHasExplicitQualifier = /[±≈~]|\\b(?:approx(?:imately)?|about)\\b|\\d\\s*[–—-]\\s*\\d/i.test(evidenceText);
+    if (candidateHasExplicitQualifier) return "non_scalar_review";
   }
   if (claimUnit === evidenceUnit) return Math.abs(a - b) <= Math.max(0.000001, Math.abs(a) * 0.000001) ? "equal" : "mismatch";
   const group = UNIT_GROUPS[field];
