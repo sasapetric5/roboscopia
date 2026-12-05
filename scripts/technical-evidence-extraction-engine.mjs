@@ -110,7 +110,7 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\s{2,}/);
+    const cells = lines[index].trim().split(/\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
     if (cells.length < 2) continue;
     let label = cells[0].trim();
     const valueCells = cells.slice(1);
@@ -158,7 +158,7 @@ function extractParol6SpeedTableCandidates(lines, page, metadata) {
     const cells = lines[index].trim().split(/\\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
     if (cells.length < 4) continue;
     let label = cells[0];
-    if (/^Tool,$/i.test(label) && /^\\s*angular\\s*$/i.test(lines[index + 1] ?? "")) {
+    if (/^Tool,$/i.test(label) && /^\s*angular\s*$/i.test(lines[index + 1] ?? "")) {
       label = "Tool, angular";
     }
     const joint = label.match(/^Joint ([1-6])$/i);
