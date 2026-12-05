@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 /**
  * Read-only integration contract audit for Components/Intelligence.
  * Canonical robot identity and sources remain owned by data/robots.json.
- * CNC references are blocked until a canonical CNC database is supplied.
+ * CNC references resolve against the canonical data/cnc.json database when supplied.
  * This audit never fetches URLs, mutates catalog data, or changes verification.
  */
 export function auditComponentsIntelligenceIntegration({
@@ -156,11 +156,11 @@ async function main() {
   const componentValue = valueAfter("--components");
   const componentPath = componentValue ? resolve(componentValue) : null;
   const cncValue = valueAfter("--cnc");
-  const cncPath = cncValue ? resolve(cncValue) : null;
+  const cncPath = resolve(cncValue || "data/cnc.json");
   const json = args.includes("--json");
   const robotDatabase = JSON.parse(await readFile(robotPath, "utf8"));
   const componentManifest = componentPath ? JSON.parse(await readFile(componentPath, "utf8")) : { components: [] };
-  const cncDatabase = cncPath ? JSON.parse(await readFile(cncPath, "utf8")) : null;
+  const cncDatabase = JSON.parse(await readFile(cncPath, "utf8"));
   const report = auditComponentsIntelligenceIntegration({ robotDatabase, componentManifest, cncDatabase });
   process.stdout.write(json ? JSON.stringify(report, null, 2) + "\n" :
     `Components/Intelligence integration: ${report.status}\nRobots: ${report.canonicalRobotModels}; sources: ${report.canonicalSources}; component candidates: ${report.componentCandidates}\nCNC canonical status: ${report.cncCanonicalStatus}\nErrors: ${report.counts.error}; warnings: ${report.counts.warning}\n` +
