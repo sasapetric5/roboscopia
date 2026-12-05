@@ -5,7 +5,7 @@ import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-d
 import { enqueueRoboscopiaCrawl, getRoboscopiaCrawlJob } from "../adapters/roboscopia-spider-queue.mjs";
 
 const jobId = "123e4567-e89b-42d3-a456-426614174099";
-const now = Date.parse("2026-12-05T12:00:00Z");
+const now = Date.now();
 
 function namespace() {
   const objects = new Map();
