@@ -14,10 +14,10 @@ test("canonical robot model and source references resolve without mutation", () 
   assert.equal(report.status, "review_required", JSON.stringify(report.issues, null, 2));
   assert.ok(report.issues.some(issue => issue.code === "NO_COMPONENT_CANDIDATES"));
   assert.equal(report.canonicalRobotModels, robots.records.length);
-  assert.equal(report.canonicalSources, 22);
+  assert.equal(report.canonicalSources, 23);
   assert.equal(report.componentCandidates, 0);
   assert.equal(report.cncCanonicalStatus, "provided");
-  assert.equal(report.canonicalCncModels, 2);
+  assert.equal(report.canonicalCncModels, 3);
   assert.equal(report.readOnly, true);
   assert.equal(report.catalogMutation, false);
   assert.equal(report.automaticApproval, false);
@@ -117,4 +117,18 @@ test("unknown CNC model IDs fail closed against the canonical CNC database", () 
   });
   assert.ok(report.issues.some(issue => issue.code === "UNKNOWN_CNC_MODEL_REFERENCE"));
   assert.equal(report.status, "blocked");
+});
+
+test("Mazak CV5-500 resolves as a canonical five-axis CNC model", () => {
+  const report = auditComponentsIntelligenceIntegration({
+    robotDatabase: robots,
+    cncDatabase: cnc,
+    componentManifest: { components: [{
+      id: "fixture-mazak-tooling",
+      modelRef: { domain: "cnc", modelId: "mazak-cv5-500" },
+      sourceIds: ["src-0023"]
+    }] }
+  });
+  assert.equal(report.counts.error, 0, JSON.stringify(report.issues, null, 2));
+  assert.equal(report.cncReferences, 1);
 });
