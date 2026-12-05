@@ -88,7 +88,7 @@ export function evaluateEvidencePublicationPolicy(input = {}) {
     reviewRequired,
     automaticFactualVerification: factualStatus === "AUTO_VERIFIED",
     automaticPublicationEligible: publicationEligible,
-    catalogMutationAllowed: publicationEligible && input.allowCatalogMutation === true,
+    catalogMutationAllowed: false, // Catalog writes require a separate downstream authorization gate.
     failedChecks,
     decisionReasons,
     audit: {
