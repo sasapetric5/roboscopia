@@ -10,6 +10,7 @@ function parseArgs(argv) {
     if (token === "--enqueue-only") { options.enqueueOnly = true; continue; }
     if (token === "--run-next") { options.runNext = true; continue; }
     if (token === "--recover-only") { options.recoverOnly = true; continue; }
+    if (token === "--drain") { options.drain = true; continue; }
     if (token === "--help") { options.help = true; continue; }
     const key = ({ "--pdf": "pdfPath", "--ledger": "ledgerRoot", "--output-dir": "outputDir",
       "--package": "packagePath", "--max-attempts": "maxAttempts" })[token];
@@ -28,7 +29,7 @@ async function main() {
     process.stdout.write([
       "PAROL6 evidence job runner",
       "  --pdf <local.pdf> [--ledger <dir>] [--output-dir <dir>] [--max-attempts 3]",
-      "  --enqueue-only | --run-next | --recover-only",
+      "  --enqueue-only | --run-next | --recover-only | --drain",
       "A PDF must match the SHA-256 registered in the PAROL6 Evidence Package.",
       "",
     ].join("\n"));
@@ -56,6 +57,15 @@ async function main() {
     return;
   }
   const recovered = await queue.recover();
+  if (options.drain) {
+    const drained = await queue.runUntilIdle({ maxExecutions: 8, waitForRetries: true });
+    const result = drained.results.at(-1) ?? { executed: false, reason: "QUEUE_EMPTY" };
+    process.stdout.write(JSON.stringify({
+      jobId: job?.jobId ?? null, recovered, drained, result,
+      audit: await ledger.verifyAuditChain(),
+    }, null, 2) + "\n");
+    return;
+  }
   const result = await queue.runNext();
   process.stdout.write(JSON.stringify({ jobId: job?.jobId ?? null, recovered, result, audit: await ledger.verifyAuditChain() }, null, 2) + "\n");
 }
