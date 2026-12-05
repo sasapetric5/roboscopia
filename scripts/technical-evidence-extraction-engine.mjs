@@ -354,7 +354,7 @@ export function extractEvidenceCandidates({
     }
   }
   for (const page of pages) {
-    const pageCandidates = extractParol6SpeedTableCandidates(page.text.split(/\\r?\\n/), page.page, {
+    const pageCandidates = extractParol6SpeedTableCandidates(page.text.split(/\r?\n/), page.page, {
       documentSha256: documentSha256 ?? sha256(text),
       documentName,
       sourceUrl: source.value,
