@@ -39,6 +39,7 @@ export class RoboscopiaSpiderLedgerDO {
     if (!plain(input)) return fail("INVALID_REQUEST");
     try {
       if (path === "/job/claim") return await this.claimJob(input);
+      if (path === "/job/mark-enqueued") return await this.markEnqueued(input);
       if (path === "/job/get") return await this.getJob(input);
       if (path === "/job/transition") return await this.transitionJob(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
@@ -60,7 +61,7 @@ export class RoboscopiaSpiderLedgerDO {
         const state = {
           schemaVersion: 1, jobId: input.jobId, url: input.url,
           pageLimit: input.pageLimit, depth: input.depth,
-          status: "queued", providerId: null, providerJobId: null,
+          status: "queued", queueEnqueued: false, providerId: null, providerJobId: null,
           errorCode: null, resultCount: 0, createdAt: input.now, updatedAt: input.now,
         };
         await txn.put("job", state);
@@ -73,6 +74,21 @@ export class RoboscopiaSpiderLedgerDO {
     });
     if (result.created) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json({ ok: !result.conflict, ...result }, result.conflict ? 409 : 200);
+  }
+
+  async markEnqueued(input) {
+    if (!JOB_ID.test(input.jobId || "") || !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "now"].includes(key))) return fail("INVALID_JOB");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      if (current.status !== "queued") return { ok: false, code: "JOB_NOT_QUEUED" };
+      if (current.queueEnqueued === true) return { ok: true, duplicate: true, state: current };
+      const next = { ...current, queueEnqueued: true, updatedAt: input.now };
+      await txn.put("job", next);
+      return { ok: true, duplicate: false, state: next };
+    });
+    return json(result, result.ok ? 200 : 409);
   }
 
   async getJob(input) {
