@@ -26,7 +26,7 @@ const DEFINITIONS = {
   ],
   "Motors": [
     ["motor_type", "NEMA 17 stepper", "", "One motor per joint"],
-    ["motor_count", 6, "motors", "One per each of six joints"],
+    
   ],
   "Gearing": [
     ["planetary_gearbox_joints", "2, 3, 6", "joint numbers", "Planetary gearboxes"],
@@ -96,18 +96,7 @@ const DEFINITIONS = {
     ["joint_6_software_range", 360, "°", "Software range; mechanically unlimited; additional constraints referenced in manual"],
   ],
   "Speed limits": [
-    ["joint_1_python_api_speed", 132, "°/s", "Joint 1; Python API"],
-    ["joint_1_commander_speed", 57, "°/s", "Joint 1; Commander"],
-    ["joint_2_python_api_speed", 70, "°/s", "Joint 2; Python API"],
-    ["joint_2_commander_speed", 51, "°/s", "Joint 2; Commander"],
-    ["joint_3_python_api_speed", 99, "°/s", "Joint 3; Python API"],
-    ["joint_3_commander_speed", 62, "°/s", "Joint 3; Commander"],
-    ["joint_4_python_api_speed", 141, "°/s", "Joint 4; Python API"],
-    ["joint_4_commander_speed", 309, "°/s", "Joint 4; Commander"],
-    ["joint_5_python_api_speed", 141, "°/s", "Joint 5; Python API"],
-    ["joint_5_commander_speed", 309, "°/s", "Joint 5; Commander"],
-    ["joint_6_python_api_speed", 152, "°/s", "Joint 6; Python API"],
-    ["joint_6_commander_speed", 124, "°/s", "Joint 6; Commander"],
+    ["joint_speed_table", null, "°/s", "Joint-specific Python API and Commander values must be extracted row-by-row from PDF pp.54–55; exact numeric values are intentionally unresolved until original-table parsing and quote verification."],
     ["tool_linear_api_speed", 200, "mm/s", "Tool linear; API"],
     ["tool_linear_commander_speed", 60, "mm/s", "Tool linear; Commander"],
     ["tool_angular_api_speed", 100, "°/s", "Tool angular; API"],
