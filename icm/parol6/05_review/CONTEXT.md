@@ -1,0 +1,21 @@
+# 05 Review — prepare a human decision, never replace it
+
+## Inputs
+- Passing research, extraction, evidence, and rights artifacts from the same run.
+- Existing matching review queue and source verification rules:
+  `scripts/evidence-matching-review-queue.mjs`,
+  `scripts/source-verification-engine.mjs`,
+  `scripts/record-evidence-review.mjs`.
+
+## Process
+1. Present every candidate with exact claim, value, unit, qualifier, model/revision applicability, source, quote, and locator.
+2. Highlight conflicts, low-confidence extraction, missing locators, and safety-relevant caveats.
+3. Keep manufacturer-declared claims distinct from independent tests.
+4. Route unresolved items to a human reviewer. The agent may recommend a disposition but cannot submit a human decision.
+5. Do not add PAROL6 to the canonical catalogue during this pilot.
+
+## Output
+A human-readable review packet under `icm/parol6/runs/<run-id>/05_review/` and a status summary. Any human decision must be recorded only through the existing review mechanism with its required reviewer identity and timestamp.
+
+## Check
+PASS means the packet is complete and ready for a human, not that the claims are approved. The stage remains pending until an authorized human decision is recorded. No self-approval or publication.
