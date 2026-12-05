@@ -9,18 +9,20 @@ function validProvider(provider) {
     provider.adapter && typeof provider.adapter.startCrawl === "function";
 }
 
-function safeUrl(value) {
+export function normalizeRoboscopiaCrawlUrl(value) {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    let host = url.hostname.toLowerCase();
+    if (host.endsWith(".")) host = host.slice(0, -1);
     const labels = host.split(".");
     const ipv4Like = labels.length === 4 && labels.every(label =>
       label.length > 0 && [...label].every(char => char >= "0" && char <= "9"));
+    const localSuffixes = ["local", "internal", "lan", "home", "test", "invalid", "onion", "arpa"];
+    const localHost = localSuffixes.some(suffix => host === suffix || host.endsWith("." + suffix));
     if (url.protocol !== "https:" || url.username || url.password || url.port ||
         !host.includes(".") || host === "localhost" || host.startsWith("[") || ipv4Like ||
         host.startsWith("127.") || host.startsWith("10.") ||
-        host.startsWith("192.168.") || host.startsWith("169.254.") ||
-        /\\.(?:local|internal|lan|home|test|invalid|onion|arpa)$/.test(host)) return null;
+        host.startsWith("192.168.") || host.startsWith("169.254.") || localHost) return null;
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/(?:token|key|auth|session|password|secret|signature|sig|cookie)/i.test(key)) url.searchParams.delete(key);
@@ -44,7 +46,7 @@ export async function startRoboscopiaCrawl({
   url, jobId, pageLimit = 10, depth = 1, providers = [], quotaStore,
   preferredProviderIds = [], now = () => Date.now()
 } = {}) {
-  const normalizedUrl = safeUrl(url);
+  const normalizedUrl = normalizeRoboscopiaCrawlUrl(url);
   if (!normalizedUrl) return { ok: false, code: "CRAWL_URL_REJECTED" };
   if (typeof jobId !== "string" || !JOB_ID.test(jobId)) return { ok: false, code: "INVALID_CRAWL_JOB_ID" };
   if (!Number.isSafeInteger(pageLimit) || pageLimit < 1 || pageLimit > 100 ||
