@@ -72,7 +72,7 @@ export class RoboscopiaSpiderLedgerDO {
         : { created: false, conflict: true };
     });
     if (result.created) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
-    return json({ ok: true, ...result }, result.conflict ? 409 : 200);
+    return json({ ok: !result.conflict, ...result }, result.conflict ? 409 : 200);
   }
 
   async getJob(input) {
