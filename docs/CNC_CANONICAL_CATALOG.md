@@ -29,20 +29,20 @@ A CNC record may not be published unless its publication state and claims have p
 
 ## Initial seed
 
-The first candidate is Haas Automation VF-2SS (`haas-vf-2ss`), sourced from the manufacturer's [VF-2SS product specification page](https://www.haascnc.com/machines/vertical-mills/vf-series/models/small/vf-2ss.html). It contains eleven metric specifications with qualifiers, all linked to shared source ID `src-0021`.
+The initial candidates are Haas Automation VF-2SS (`haas-vf-2ss`) and Okuma MU-S600V (`okuma-mu-s600v`). Haas is sourced from the manufacturer's [VF-2SS product specification page](https://www.haascnc.com/machines/vertical-mills/vf-series/models/small/vf-2ss.html); Okuma is sourced from its [MU-S600V product page](https://www.okuma.com/products/mu-s600v). Haas has eleven metric specifications linked to `src-0021`; Okuma has five highlighted specifications linked to `src-0022`.
 
 The manufacturer page identifies the machine as a 3-axis Super-Speed vertical mill and provides axis travels, spindle, table, feedrate, tool-changer, coolant and shipping information. The catalog currently includes only a subset of those fields; optional configurations and price data are deliberately excluded.
 
 Current state:
-- CNC models: 1
-- Manufacturers: 1
-- Claims: 11
+- CNC models: 2
+- Manufacturers: 2
+- Claims: 16
 - Source review: `not_reviewed`
 - Claim verification: `source_linked_unverified`
 - Record state: `candidate`
 - Published: `false`
 
-This is a functional first seed, not comprehensive CNC coverage.
+These are a functional initial seed, not comprehensive CNC coverage. Both manufacturer sources remain `not_reviewed`, and every claim remains `source_linked_unverified`.
 
 ## Validation and integration
 
