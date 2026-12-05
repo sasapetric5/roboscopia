@@ -2,6 +2,7 @@
 // It never mutates the canonical catalogue or treats crawled text as verified evidence.
 import { createHash } from "node:crypto";
 import { evaluateRightsDecision } from "../scripts/rights-decision-engine.mjs";
+import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-engine.mjs";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 
@@ -93,6 +94,22 @@ export function prepareCrawlerEvidenceIntake({
           catalogMutationAllowed: false,
         };
     const processingAllowed = ["APPROVED", "RESTRICTED"].includes(rightsDecision.status);
+    const extractionReport = processingAllowed
+      ? extractEvidenceCandidates({
+          text,
+          documentContentType: "text/markdown",
+          documentSha256,
+          documentName: typeof record.title === "string" ? record.title : "crawler-page",
+          sourceUrl: url,
+          sourceId: source.id,
+          relatedSourceIds: [],
+          modelId: document?.modelId ?? null,
+          modelName: document?.modelName ?? null,
+          configurationId: document?.configurationId ?? null,
+          documentRevision: document?.revision ?? null,
+          documentDate: document?.documentDate ?? null,
+        })
+      : null;
     return {
       candidateId: jobId + ":" + index,
       jobId,
@@ -112,9 +129,10 @@ export function prepareCrawlerEvidenceIntake({
         processingStatus: processingAllowed ? "rights_checked_for_processing" : "quarantined",
         textForExtraction: processingAllowed ? text : null,
       },
+      extractionReport,
       rightsDecision,
       evidenceEngine: {
-        status: processingAllowed ? "eligible_for_extraction_review" : "blocked_pending_rights_review",
+        status: !processingAllowed ? "blocked_pending_rights_review" : extractionReport.counts.candidates ? "extracted_unverified" : "no_candidates_found",
         factualVerification: "not_performed",
         automaticApproval: false,
       },
@@ -138,7 +156,8 @@ export function prepareCrawlerEvidenceIntake({
     counts: {
       received: records.length,
       accepted: proposals.length,
-      eligibleForExtraction: proposals.filter(item => item.evidenceEngine.status === "eligible_for_extraction_review").length,
+      eligibleForExtraction: proposals.filter(item => item.extractionReport !== null).length,
+      extractedCandidates: proposals.reduce((sum, item) => sum + (item.extractionReport?.counts.candidates ?? 0), 0),
       quarantined: proposals.filter(item => item.evidenceEngine.status === "blocked_pending_rights_review").length,
     },
     candidates: proposals,
