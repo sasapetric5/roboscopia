@@ -93,3 +93,10 @@ test("component manifest shape is mandatory and strict", () => {
   assert.ok(report.issues.some(issue => issue.code === "INVALID_COMPONENT_MANIFEST"));
   assert.equal(report.status, "blocked");
 });
+
+test("empty component manifest is review required rather than a false pass", () => {
+  const report = auditComponentsIntelligenceIntegration({ robotDatabase: robots, componentManifest: { components: [] } });
+  assert.equal(report.status, "review_required");
+  assert.equal(report.counts.warning, 1);
+  assert.ok(report.issues.some(issue => issue.code === "NO_COMPONENT_CANDIDATES"));
+});
