@@ -5,10 +5,7 @@
 - Passing extraction report from `02_extraction/output/`.
 - Passing evidence matching report from `03_evidence/output/`.
 - Passing scoped rights decision from `04_rights/output/`.
-- Existing matching review queue and source verification rules:
-  `scripts/evidence-matching-review-queue.mjs`,
-  `scripts/source-verification-engine.mjs`,
-  `scripts/record-evidence-review.mjs`.
+- Existing matching review queue and source verification rules, invoked through their CLI/API. Read implementation source only to resolve a specific discrepancy.
 
 ## Process
 1. Present every candidate with exact claim, value, unit, qualifier, model/revision applicability, source, quote, and locator.
@@ -22,3 +19,6 @@ A human-readable review packet under `icm/parol6/runs/<run-id>/05_review/` and a
 
 ## Check
 PASS means the packet is complete and ready for a human, not that the claims are approved. The stage remains pending until an authorized human decision is recorded. No self-approval or publication.
+
+## Context budget
+Load the concise queue and only the claims under review. Do not read every parser, registry, or matching implementation file by default.
