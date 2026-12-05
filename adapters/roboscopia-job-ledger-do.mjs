@@ -171,7 +171,7 @@ export class RoboscopiaJobLedgerDO {
   }
 
   async getQuota(input) {
-    if (!PROVIDER_ID.test(input.providerId || "") || !ISO_DATE.test(input.date || "") ||
+    if (!PROVIDER_ID.test(input.providerId || "") || !validIsoDate(input.date) ||
         Object.keys(input).some(k => !["providerId","date"].includes(k))) return fail("INVALID_QUOTA");
     const state = await this.ctx.storage.get("quota");
     if (!state) return json({ ok: true, count: 0, jobIds: [] });
