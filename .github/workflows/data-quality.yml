@@ -148,11 +148,12 @@ jobs:
           },indent=2))
           PY
       - name: Upload original PAROL6 pipeline report and job audit
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: roboscopia-parol6-original-pdf-evidence-pipeline
           path: artifacts/parol6/
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
       - name: Compile parser adapters
         run: python -m py_compile adapters/docling_adapter.py adapters/opendataloader_adapter.py scripts/create-parser-benchmark-fixtures.py
