@@ -60,11 +60,11 @@ export async function enqueueRoboscopiaCrawl(env, {
   if (!stub) return { ok: false, code: "ROBO_SPIDER_LEDGER_UNAVAILABLE" };
   try {
     const claimed = await ledgerCall(stub, "/job/claim", { jobId, url: safeUrl, pageLimit, depth, now });
-    if (claimed.duplicate) return { ok: true, duplicate: true, jobId, status: claimed.state.status };
+    if (claimed.duplicate && claimed.state.status !== "queued") return { ok: true, duplicate: true, jobId, status: claimed.state.status };
     await env.ROBO_SPIDER_QUEUE.send({
       schemaVersion: 1, kind: "start", jobId, url: safeUrl, pageLimit, depth, queuedAt: now,
     });
-    return { ok: true, duplicate: false, jobId, status: "queued" };
+    return { ok: true, duplicate: Boolean(claimed.duplicate), requeued: Boolean(claimed.duplicate), jobId, status: "queued" };
   } catch {
     return { ok: false, code: "ROBO_SPIDER_ENQUEUE_FAILED" };
   }
