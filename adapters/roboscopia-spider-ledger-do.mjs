@@ -1,5 +1,6 @@
 // Roboscopia-owned Durable Object ledger. This class is intentionally independent
 // from CEOAI's SpiderJobLedgerDO, app allowlist and shared five-start quota.
+import { normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -49,6 +50,7 @@ export class RoboscopiaSpiderLedgerDO {
 
   async claimJob(input) {
     if (!JOB_ID.test(input.jobId || "") || typeof input.url !== "string" || input.url.length > 2048 ||
+        normalizeRoboscopiaCrawlUrl(input.url) !== input.url ||
         !Number.isSafeInteger(input.pageLimit) || input.pageLimit < 1 || input.pageLimit > 20 ||
         !Number.isSafeInteger(input.depth) || input.depth < 0 || input.depth > 2 ||
         !Number.isSafeInteger(input.now) || input.now < 0 ||

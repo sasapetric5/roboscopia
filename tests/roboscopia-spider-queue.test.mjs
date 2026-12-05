@@ -152,3 +152,26 @@ test("redelivery after an ambiguous start never starts a second provider crawl",
   const read = await getRoboscopiaCrawlJob(env, jobId);
   assert.equal(read.state.status, "start_unknown");
 });
+
+
+test("ledger rejects unsafe URLs even when called without the queue producer", async () => {
+  const unsafeUrls = [
+    "http://docs.example.com/",
+    "https://127.0.0.1/",
+    "https://192.168.1.10/private",
+    "https://docs.example.com:8443/manual",
+    "https://user:pass@docs.example.com/",
+    "https://docs.example.com/path?token=secret",
+  ];
+  for (const url of unsafeUrls) {
+    const env = { ROBO_SPIDER_LEDGER: namespace() };
+    const stub = env.ROBO_SPIDER_LEDGER.get(env.ROBO_SPIDER_LEDGER.idFromName("job:" + jobId));
+    const response = await stub.fetch("https://ledger.internal/job/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId, url, pageLimit: 5, depth: 1, now: now() }),
+    });
+    assert.equal(response.status, 400, url);
+    assert.equal((await response.json()).code, "INVALID_JOB", url);
+  }
+});
