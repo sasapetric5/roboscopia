@@ -38,9 +38,10 @@ test("keeps reach endpoints and payload wording as separate qualified atoms", ()
 test("keeps Python API and Commander speeds distinct, including tool modes", () => {
   const { atoms } = atomizeParol6Claims(pkg);
   const speeds = atoms.filter((atom) => atom.parentField === "Speed limits");
-  assert.equal(speeds.length, 16);
-  assert.ok(speeds.some((atom) => atom.specification === "joint_4_python_api_speed" && atom.value === 141 && atom.unit === "°/s"));
-  assert.ok(speeds.some((atom) => atom.specification === "joint_4_commander_speed" && atom.value === 309 && atom.unit === "°/s"));
+  assert.equal(speeds.length, 5);
+  const jointTable = speeds.find((atom) => atom.specification === "joint_speed_table");
+  assert.equal(jointTable.value, null);
+  assert.match(jointTable.qualifier, /intentionally unresolved/);
   assert.ok(speeds.some((atom) => atom.specification === "tool_linear_api_speed" && atom.value === 200 && atom.unit === "mm/s"));
   assert.ok(speeds.some((atom) => atom.specification === "tool_linear_commander_speed" && atom.value === 60 && atom.unit === "mm/s"));
 });
