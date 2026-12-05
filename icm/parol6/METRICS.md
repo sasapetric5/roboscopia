@@ -1,0 +1,32 @@
+# ICM pilot metrics and acceptance gate
+
+## What to measure
+For each cold run, record:
+- Walk-test tasks completed / attempted.
+- Missing or incorrect file routes.
+- Unsupported claims, identity/hash/locator mismatches, and rights-scope errors.
+- Stage check outcomes and false PASS count (target: zero).
+- Context size per stage: exact input files, UTF-8 bytes, and tokenizer token count when the runtime exposes a tokenizer. If unavailable, record a clearly labelled estimate; do not call it an exact token count.
+- Wall-clock duration and tool/model usage when exposed by the runtime.
+- Rework/retry count and reason.
+
+## Baseline status
+No quantitative baseline has yet been measured. The repository already contains a PAROL6 document package, a pilot report, a rights adapter, extraction/matching pipeline, and tests. This ICM scaffold is new. Do not reuse historical pipeline test counts as ICM walk-test results.
+
+## Cold walk-test protocol
+1. Start a fresh agent session with no conversational history or memory.
+2. Give it only `AGENTS.md` and one task from the checklist in `WALK_TEST.md`.
+3. Let it follow links and read only the routed contracts and listed inputs.
+4. Require citations/paths for each answer and record every file read.
+5. Compare output with the canonical package, source registry, existing pilot report, and stage contracts.
+6. Repeat each task at least three times or with three independent runs before claiming reliability.
+
+## Acceptance gate before category-wide rollout
+- 100% of routing and identity/hash checks pass.
+- Zero false PASS outcomes on evidence, rights, or review gates.
+- At least 95% task completion across repeated cold runs, with all errors counted.
+- Every stage stays below 8,000 measured tokens, or the contract is split.
+- No unauthorized catalog mutation, rights expansion, publication, or deployment.
+- Human reviewer confirms the review packet is usable.
+
+If a gate fails, revise the ICM structure and repeat the pilot. A successful document extraction alone is not a successful ICM pilot.
