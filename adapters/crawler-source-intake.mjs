@@ -8,12 +8,17 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 function canonicalHttps(value) {
   try {
     const url = new URL(value);
-    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    let host = url.hostname.toLowerCase();
+    if (host.endsWith(".")) host = host.slice(0, -1);
+    const labels = host.split(".");
+    const ipv4Like = labels.length === 4 && labels.every(label =>
+      label.length > 0 && [...label].every(char => char >= "0" && char <= "9"));
+    const localSuffixes = ["localhost", "local", "lan", "home", "internal", "test", "invalid", "onion", "arpa"];
+    const localHost = localSuffixes.some(suffix => host === suffix || host.endsWith("." + suffix));
     if (url.protocol !== "https:" || url.username || url.password || url.port ||
-        !host.includes(".") || host === "localhost" || host.startsWith("[") ||
-        /^(?:127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(host) ||
-        /^\\d+(?:\\.\\d+){0,3}$/.test(host) ||
-        /\\.(?:localhost|local|lan|home|internal|test|invalid|onion|arpa)$/.test(host)) return null;
+        !host.includes(".") || host === "localhost" || host.startsWith("[") || ipv4Like ||
+        host.startsWith("127.") || host.startsWith("10.") ||
+        host.startsWith("192.168.") || host.startsWith("169.254.") || localHost) return null;
     url.hash = "";
     return url.toString();
   } catch { return null; }
