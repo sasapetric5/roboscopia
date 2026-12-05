@@ -3,6 +3,7 @@ import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
 import { atomizeParol6Claims } from "./parol6-claim-atomizer.mjs";
+import { validateParol6AtomEvidence } from "./parol6-atom-evidence-validator.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
@@ -98,6 +99,34 @@ export function runParol6EvidencePipeline({
   }
 
   const atomization = atomizeParol6Claims(evidencePackage);
+  const atomEvidenceValidation = atomization.atoms
+    .filter((atom) => atom.parentField === "Speed limits")
+    .map((atom) => {
+      const candidate = extractionReport.candidates.find((item) => item.atomSpecification === atom.specification);
+      if (!candidate) {
+        return {
+          atomId: atom.atomId,
+          specification: atom.specification,
+          status: "unresolved",
+          reasons: ["NO_ATOM_LEVEL_EXTRACTION_CANDIDATE"],
+          reviewRequired: true,
+          factualVerification: "not_performed",
+          publicationEligible: false,
+          catalogMutationAllowed: false,
+        };
+      }
+      return {
+        ...validateParol6AtomEvidence(atom, candidate, {
+          documentSha256: expectedSha,
+          sourceId: evidencePackage.document.sourceId,
+          modelId: "parol6-pilot",
+          allowedPages: [...pagesFromLocator(atom.sourceLocator)],
+        }),
+        specification: atom.specification,
+        evidenceLocator: candidate.evidenceLocator,
+        evidenceQuote: candidate.evidenceQuote,
+      };
+    });
   const claims = toMatchingClaims(evidencePackage);
   const sourceReport = { claims };
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
@@ -149,6 +178,14 @@ export function runParol6EvidencePipeline({
     documentSha256: expectedSha,
     rightsDecision,
     atomization,
+    atomEvidenceValidation: {
+      scope: "Speed limits only; other atoms remain unresolved until their extractors are implemented",
+      checked: atomEvidenceValidation.length,
+      locatedUnverified: atomEvidenceValidation.filter((item) => item.status === "located_unverified").length,
+      rejected: atomEvidenceValidation.filter((item) => item.status === "rejected").length,
+      unresolved: atomEvidenceValidation.filter((item) => item.status === "unresolved").length,
+      details: atomEvidenceValidation,
+    },
     extraction: {
       pages: extractionReport.counts.pages,
       candidates: extractionReport.counts.candidates,
