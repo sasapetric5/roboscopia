@@ -8,8 +8,12 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 function canonicalHttps(value) {
   try {
     const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
     if (url.protocol !== "https:" || url.username || url.password || url.port ||
-        !url.hostname.includes(".") || url.hostname === "localhost") return null;
+        !host.includes(".") || host === "localhost" || host.startsWith("[") ||
+        /^(?:127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(host) ||
+        /^\\d+(?:\\.\\d+){0,3}$/.test(host) ||
+        /\\.(?:localhost|local|lan|home|internal|test|invalid|onion|arpa)$/.test(host)) return null;
     url.hash = "";
     return url.toString();
   } catch { return null; }
