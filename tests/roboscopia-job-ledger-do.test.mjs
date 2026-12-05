@@ -119,3 +119,36 @@ test("job status lookup never exposes another job", async () => {
   const missing = await post(instance, "/job/get", { jobId: "roboscopia-job-9999" });
   assert.equal(missing.body.job, null);
 });
+
+test("supports Spider Queue claim, enqueue acknowledgement and status polling contract", async () => {
+  const { instance } = createLedger();
+  const queued = await post(instance, "/job/claim", {
+    jobId: job.jobId, url: job.sourceUrl, pageLimit: 10, depth: 1, now: job.now
+  });
+  assert.equal(queued.body.state.status, "queued");
+  const ack = await post(instance, "/job/mark-enqueued", { jobId: job.jobId, now: job.now + 1 });
+  assert.equal(ack.body.state.queueEnqueued, true);
+  const starting = await post(instance, "/job/transition", {
+    jobId: job.jobId, status: "starting", now: job.now + 2
+  });
+  assert.equal(starting.body.state, undefined);
+  assert.equal(starting.body.job.status, "starting");
+  const running = await post(instance, "/job/transition", {
+    jobId: job.jobId, status: "running", providerId: "browser-run",
+    providerJobId: "provider-job-01", now: job.now + 3
+  });
+  assert.equal(running.body.job.status, "running");
+  assert.equal(running.body.job.providerId, "browser-run");
+  const polled = await post(instance, "/job/get", { jobId: job.jobId });
+  assert.equal(polled.body.state.status, "running");
+});
+
+test("rejects impossible calendar dates in provider quota claims", async () => {
+  const { instance } = createLedger();
+  const result = await post(instance, "/quota/claim", {
+    providerId: "browser-run", date: "2026-02-30", jobId: job.jobId,
+    dailyLimit: 3, now: job.now
+  });
+  assert.equal(result.status, 400);
+  assert.equal(result.body.code, "INVALID_QUOTA");
+});
