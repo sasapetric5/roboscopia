@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { evaluateParol6ProcessingPreflight } from "../scripts/run-parol6-evidence-pipeline.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workspace = resolve(repoRoot, "icm/parol6");
@@ -72,4 +73,23 @@ test("ICM preserves no-autonomy, no-catalog-write, and stage-local context bound
   assert.match(shared, /under 8,000 tokens per stage/);
   assert.match(metrics, /No quantitative baseline has yet been measured/);
   assert.match(review, /cannot submit a human decision/);
+});
+
+test("PAROL6 PROCESS rights are preflighted before pdftotext can run", async () => {
+  const db = JSON.parse(await read("data/robots.json"));
+  const pkg = JSON.parse(await read("data/evidence-packages/source-robotics-parol6-release1-2026-a.json"));
+  const source = db.sources.find((item) => item.id === pkg.document.sourceId);
+  const approved = evaluateParol6ProcessingPreflight({ evidencePackage: pkg, canonicalSource: source });
+  assert.equal(approved.status, "APPROVED");
+  assert.equal(approved.operation, "PROCESS");
+
+  const deniedPackage = structuredClone(pkg);
+  deniedPackage.rights.operationScope = ["REDISTRIBUTE"];
+  const denied = evaluateParol6ProcessingPreflight({ evidencePackage: deniedPackage, canonicalSource: source });
+  assert.equal(denied.status, "QUARANTINED");
+
+  const runner = await read("scripts/run-parol6-evidence-pipeline.mjs");
+  const gate = runner.indexOf("const rightsPreflight = evaluateParol6ProcessingPreflight");
+  const extraction = runner.indexOf('await execFileAsync("pdftotext"');
+  assert.ok(gate >= 0 && extraction > gate, "Rights preflight must precede PDF text extraction");
 });
