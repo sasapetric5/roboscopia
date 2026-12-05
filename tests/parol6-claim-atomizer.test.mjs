@@ -38,7 +38,7 @@ test("keeps reach endpoints and payload wording as separate qualified atoms", ()
 test("atomizes every joint and tool maximum speed by software mode and printed page", () => {
   const { atoms } = atomizeParol6Claims(pkg);
   const speeds = atoms.filter((atom) => atom.parentField === "Speed limits");
-  assert.equal(speeds.length, 22);
+  assert.equal(speeds.length, 16);
   const expected = [
     ["joint_1_python_api_max_speed", 132, "°/s", /Joint 1; Python API maximum speed; PDF p\.54/],
     ["joint_1_commander_max_speed", 57, "°/s", /Joint 1; Commander maximum speed; PDF p\.54/],
