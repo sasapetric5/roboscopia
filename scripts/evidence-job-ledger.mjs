@@ -316,6 +316,27 @@ export class EvidenceJobLedger {
           recovered.push({ jobId, action: "RESTORED_DELAYED_CLAIM_WITHOUT_ATTEMPT_EVENT" });
           continue;
         }
+        if (state.status === "failed") {
+          const jobEvents = allEvents.filter((event) => event.jobId === jobId);
+          const failure = [...jobEvents].reverse().find((event) => event.type === "ATTEMPT_FAILED");
+          const decision = failure?.data?.retryDecision;
+          await unlink(join(this.processingDir, name)).catch(() => {});
+          if (decision?.decision === "RETRY_SCHEDULED" && validTime(decision.nextAttemptAt)) {
+            await this.writeQueueFileUnlocked(this.delayedDir, jobId, decision.nextAttemptAt);
+            await this.appendEventUnlocked("RETRY_SCHEDULED", jobId, {
+              attempt: failure.data.attempt, nextAttemptAt: decision.nextAttemptAt,
+              retryKey: decision.retryKey, recoveredFromInterruptedFailureWrite: true,
+            });
+            recovered.push({ jobId, action: "RESTORED_RETRY_AFTER_INTERRUPTED_FAILURE_WRITE" });
+          } else {
+            await this.appendEventUnlocked("JOB_ESCALATED", jobId, {
+              reason: decision?.reason || "FAILED_JOB_WITHOUT_RECOVERY_PLAN",
+              failureCode: failure?.data?.failureCode || "UNKNOWN_FAILURE",
+            });
+            recovered.push({ jobId, action: "ESCALATED_INTERRUPTED_FAILURE_WRITE" });
+          }
+          continue;
+        }
         if (state.status === "completed" || state.status === "escalated") {
           await unlink(join(this.processingDir, name)).catch(() => {});
           recovered.push({ jobId, action: "REMOVED_STALE_TERMINAL_QUEUE_FILE" });
