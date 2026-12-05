@@ -197,6 +197,42 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
       evidence: null, reviewRequired: true, catalogMutationAllowed: false,
     });
   }
+  // Compare independent source candidates with one another, not only against
+  // the current catalog claim. Distinct manufacturer sources that disagree are
+  // surfaced explicitly and are never silently ranked or averaged.
+  const sourceConflicts = [];
+  for (const claim of claims) {
+    const claimPairs = pairs.filter((item) =>
+      item.claimId === claim.claimId && item.evidence?.sourceId && item.evidence?.extractedValue !== undefined
+    );
+    for (let leftIndex = 0; leftIndex < claimPairs.length; leftIndex++) {
+      for (let rightIndex = leftIndex + 1; rightIndex < claimPairs.length; rightIndex++) {
+        const left = claimPairs[leftIndex];
+        const right = claimPairs[rightIndex];
+        if (left.evidence.sourceId === right.evidence.sourceId) continue;
+        const comparison = compareValue(
+          { value: left.evidence.extractedValue, unit: left.evidence.unit },
+          { extractedValue: right.evidence.extractedValue, unit: right.evidence.unit },
+          left.field
+        );
+        if (comparison === "mismatch" || comparison === "unit_mismatch") {
+          sourceConflicts.push({
+            conflictId: sha([claim.claimId, left.evidence.sourceId, right.evidence.sourceId].sort().join("|")),
+            claimId: claim.claimId,
+            field: left.field,
+            status: "SOURCE_CONFLICT",
+            comparison,
+            sources: [
+              { sourceId: left.evidence.sourceId, candidateId: left.candidateId, value: left.evidence.extractedValue, unit: left.evidence.unit },
+              { sourceId: right.evidence.sourceId, candidateId: right.candidateId, value: right.evidence.extractedValue, unit: right.evidence.unit },
+            ],
+            reviewRequired: true,
+            catalogMutationAllowed: false,
+          });
+        }
+      }
+    }
+  }
   const knownMatchIds = new Set(pairs.map((item) => item.matchId));
   const validDecisions = decisions.filter((decision) =>
     decision && knownMatchIds.has(decision.matchId) && OUTCOMES.has(decision.outcome) &&
@@ -221,12 +257,13 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
     possibleStaleEvidence: pairs.filter((item) => item.status === "possible_stale_evidence").length,
     ambiguousMatches: pairs.filter((item) => item.status === "ambiguous_match").length,
     noMatchingEvidence: pairs.filter((item) => item.status === "no_matching_evidence").length,
+    sourceConflicts: sourceConflicts.length,
     humanReviewed: pairs.filter((item) => item.humanReview).length,
   };
   return {
     engineVersion: "1.0.0", schemaVersion: db?.schemaVersion ?? null, generatedAt: new Date(now).toISOString(),
     policy: { deterministicMatching: true, externalNetworkRequests: false, scraping: false, catalogMutated: false, automaticApproval: false, humanApprovalRequiredForCatalogChanges: true, unitConversionsAreComparisonOnly: true },
-    counts, matches: pairs, ignoredDecisionCount: decisions.length - validDecisions.length,
+    counts, matches: pairs, sourceConflicts, ignoredDecisionCount: decisions.length - validDecisions.length,
   };
 }
 
