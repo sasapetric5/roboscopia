@@ -172,3 +172,21 @@ test("an equal but qualified scalar remains review-only, never an exact value ma
   assert.equal(report.matches[0].status, "non_scalar_review");
   assert.equal(report.matches[0].reviewRequired, true);
 });
+
+test("detects numeric disagreement between independent manufacturer sources", () => {
+  const report = buildEvidenceMatchingReport(db, sourceReport, [{
+    candidates: [
+      candidate({ candidateId: "manufacturer-a", sourceId: "src-manufacturer-a", sourceUrl: "https://a.example/manual.pdf", extractedValue: 1.6 }),
+      candidate({ candidateId: "manufacturer-b", sourceId: "src-manufacturer-b", sourceUrl: "https://b.example/manual.pdf", extractedValue: 2.1 }),
+    ],
+  }]);
+  assert.equal(report.counts.sourceConflicts, 1);
+  assert.equal(report.sourceConflicts[0].status, "SOURCE_CONFLICT");
+  assert.equal(report.sourceConflicts[0].comparison, "mismatch");
+  assert.deepEqual(
+    report.sourceConflicts[0].sources.map((source) => source.sourceId).sort(),
+    ["src-manufacturer-a", "src-manufacturer-b"],
+  );
+  assert.equal(report.sourceConflicts[0].reviewRequired, true);
+  assert.equal(report.sourceConflicts[0].catalogMutationAllowed, false);
+});
