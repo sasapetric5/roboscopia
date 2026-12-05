@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { planEvidenceRetry } from "./evidence-remediation-engine.mjs";
 import { createParol6JobId, EvidenceJobLedger } from "./evidence-job-ledger.mjs";
@@ -31,6 +31,7 @@ export async function enqueueParol6EvidenceJob({
     pipelineVersion: "parol6-evidence-pipeline-1.0.0",
   });
   const destination = resolve(outputDir);
+  await mkdir(destination, { recursive: true, mode: 0o700 });
   const ledger = await new EvidenceJobLedger({ rootDir: ledgerRoot, now }).initialize();
   const result = await ledger.createJob({
     jobId, packageId: evidencePackage.id,
