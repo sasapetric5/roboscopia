@@ -96,7 +96,7 @@ test("consumer fails closed when Source Registry rights authorization is denied"
   const handler = createRoboscopiaSpiderQueueHandler({
     providers: [{ id: "test-provider", enabled: true, dailyLimit: 2, adapter: { async startCrawl() { throw new Error("must not run"); } } }],
     authorizeSource: async () => ({ allowed: false }),
-    now,
+    now: () => now() + 2,
   });
   await handler({ messages: [message] }, env);
   assert.deepEqual(message.calls, ["ack"]);
