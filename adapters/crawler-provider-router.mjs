@@ -12,9 +12,15 @@ function validProvider(provider) {
 function safeUrl(value) {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password || !url.hostname.includes(".") ||
-        url.hostname === "localhost" || /^(?:127\.|10\.|192\.168\.|169\.254\.)/.test(url.hostname) ||
-        /\.(?:local|internal|lan|home|test|invalid|onion)$/.test(url.hostname)) return null;
+    const host = url.hostname.toLowerCase().replace(/\\.$/, "");
+    const labels = host.split(".");
+    const ipv4Like = labels.length === 4 && labels.every(label =>
+      label.length > 0 && [...label].every(char => char >= "0" && char <= "9"));
+    if (url.protocol !== "https:" || url.username || url.password || url.port ||
+        !host.includes(".") || host === "localhost" || host.startsWith("[") || ipv4Like ||
+        host.startsWith("127.") || host.startsWith("10.") ||
+        host.startsWith("192.168.") || host.startsWith("169.254.") ||
+        /\\.(?:local|internal|lan|home|test|invalid|onion|arpa)$/.test(host)) return null;
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) {
       if (/(?:token|key|auth|session|password|secret|signature|sig|cookie)/i.test(key)) url.searchParams.delete(key);
