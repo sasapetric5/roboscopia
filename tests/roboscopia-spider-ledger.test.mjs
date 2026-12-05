@@ -108,3 +108,42 @@ test("rejects invalid dates, limits, identifiers and oversized payloads", async 
   assert.equal(badId.code, "INVALID_JOB");
   assert.equal(huge.status, 413);
 });
+
+
+test("dead-letter records bounded retry metadata and preserves ambiguous starts", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/claim", {
+    jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now,
+  });
+  const dead = await call(ledger, "/job/dead-letter", {
+    jobId, attempts: 5, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now: now + 1,
+  });
+  assert.equal(dead.ok, true);
+  assert.equal(dead.state.status, "dead_letter");
+  assert.equal(dead.state.deadLetter.attempts, 5);
+  const duplicate = await call(ledger, "/job/dead-letter", {
+    jobId, attempts: 5, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now: now + 2,
+  });
+  assert.equal(duplicate.duplicate, true);
+
+  const second = await call(ledger, "/job/claim", {
+    jobId: jobId2, url: "https://docs.example.com/other", pageLimit: 5, depth: 1, now,
+  });
+  assert.equal(second.ok, true);
+  await call(ledger, "/job/transition", {
+    jobId: jobId2, status: "starting", now: now + 1,
+  });
+  const ambiguous = await call(ledger, "/job/dead-letter", {
+    jobId: jobId2, attempts: 5, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now: now + 2,
+  });
+  assert.equal(ambiguous.state.status, "start_unknown");
+  assert.equal(ambiguous.state.deadLetter.statusAtReceipt, "starting");
+});
+
+test("dead-letter endpoint rejects malformed retry metadata", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const invalid = await call(ledger, "/job/dead-letter", {
+    jobId, attempts: 0, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now,
+  });
+  assert.equal(invalid.code, "INVALID_DEAD_LETTER");
+});
