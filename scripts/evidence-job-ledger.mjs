@@ -360,6 +360,16 @@ export class EvidenceJobLedger {
     return this.withLock(() => this.stateUnlocked(jobId));
   }
 
+  async listJobs() {
+    return this.withLock(async () => {
+      const events = await this.readEventsUnlocked();
+      const jobIds = [...new Set(events.filter((event) => event.type === "JOB_CREATED").map((event) => event.jobId))];
+      const jobs = [];
+      for (const jobId of jobIds) jobs.push(await this.stateUnlocked(jobId));
+      return jobs;
+    });
+  }
+
   async listAuditEvents(jobId = null) {
     return this.withLock(async () => (await this.readEventsUnlocked()).filter((event) => !jobId || event.jobId === jobId));
   }
