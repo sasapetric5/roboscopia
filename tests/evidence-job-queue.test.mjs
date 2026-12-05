@@ -101,3 +101,29 @@ test("audit events are linked to every execution attempt", async (t) => {
   ]);
   assert.equal((await ledger.verifyAuditChain()).valid, true);
 });
+
+test("queue drain waits for a scheduled transient retry and then completes", async (t) => {
+  const { ledger, outputPath } = await setup(t);
+  let current = 1_800_000_000_000;
+  let executions = 0;
+  const queue = createEvidenceJobQueue({
+    ledger, now: () => current,
+    sleep: async (ms) => { current += ms; },
+    executePipeline: async ({ outputPath: path }) => {
+      executions++;
+      if (executions === 1) { const error = new Error("temporary parser timeout"); error.code = "ETIMEDOUT"; throw error; }
+      await writeFile(path, JSON.stringify({
+        extractionDiagnostics: { actualPdfSha256: sha },
+        rightsPreflight: { status: "APPROVED" },
+        decisionAudit: { catalogMutationAllowed: false },
+      }), { flag: "wx" });
+    },
+  });
+  const drained = await queue.runUntilIdle({ maxExecutions: 4, waitForRetries: true });
+  assert.equal(drained.executions, 2);
+  assert.equal(drained.results[0].status, "retry_scheduled");
+  assert.equal(drained.results[1].status, "completed");
+  assert.equal(executions, 2);
+  assert.equal((await ledger.getJob(jobId)).status, "completed");
+  assert.equal((await readFile(outputPath, "utf8")).length > 0, true);
+});
