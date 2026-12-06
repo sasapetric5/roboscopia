@@ -21,11 +21,25 @@ main{padding:44px 0 86px}.eyebrow{display:flex;align-items:center;gap:9px;color:
 footer{border-top:1px solid #ffffff15;padding:25px 0;color:#718ba5;font-size:10px}footer .wrap{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:900px){.results{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-note{display:none}}
 @media(max-width:620px){.wrap{width:min(var(--max),calc(100% - 28px))}.nav{min-height:62px}.brand{font-size:13px}.navlink{display:none}main{padding-top:32px}.hero-row{display:block}.metrics{grid-template-columns:repeat(2,1fr);gap:8px;margin:22px 0}.metric{padding:11px 13px}.metric b{font-size:20px}.toolbar{grid-template-columns:1fr;padding:10px}.toolbar-meta{align-items:flex-start;flex-direction:column;gap:8px}.results{grid-template-columns:1fr;gap:12px}.art{height:190px}.desc{min-height:0}.comparebar{bottom:7px}.comparebar small{max-width:160px}.compare-actions .action{padding:8px}.notice{font-size:10px}}
-.compare-choice{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12;color:#9db7ce;font-size:10px;cursor:pointer}.compare-choice input{accent-color:#65d7df;width:15px;height:15px}.compare-choice input:disabled{opacity:.4}</style>
+.compare-choice{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12;color:#9db7ce;font-size:10px;cursor:pointer}.compare-choice input{accent-color:#65d7df;width:15px;height:15px}.compare-choice input:disabled{opacity:.4}
+/* High-tech depth layer: lightweight CSS only, no external 3D runtime */
+.card{transform-style:preserve-3d;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+.card:hover{transform:translateY(-6px) perspective(1000px) rotateX(1.6deg);border-color:#58c7e7;box-shadow:0 24px 52px #0007,0 0 24px #39bce51a}
+.art{isolation:isolate;perspective:900px}
+.art:after{transform:translate(-50%,-50%) rotateX(62deg);box-shadow:0 0 0 24px #7dcaff08,0 0 0 48px #7dcaff05,0 0 38px #53bfe51c}
+.art svg{transform:translateZ(18px);transition:transform .3s ease}
+.card:hover .art svg{transform:translateZ(30px) scale(1.025)}
+.metric,.toolbar,.compare-panel,.notice{box-shadow:0 16px 42px #0002}
+.navlink,.action,.field{transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+.navlink:hover,.action:hover{border-color:#65cce0;box-shadow:0 0 18px #38bce51a}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+@media(max-width:620px){.card:hover{transform:translateY(-2px)}.art svg{transform:none}.card:hover .art svg{transform:none}}
+@media(prefers-reduced-motion:reduce){.card,.art svg,.navlink,.action,.field{transition:none}}
+</style>
 </head>
 <body>
 <div class="topline"></div>
-<header><div class="wrap nav"><a class="brand" href="index.html"><span class="brandmark">R</span> ROBOSCOPIA</a><div class="navright"><a class="navlink" href="#results" data-en="Compare robots" data-sr="Uporedi robote">Compare robots</a><a class="navlink" href="index.html" data-en="Main platform" data-sr="Glavna strana">Main platform</a><button class="lang" id="languageToggle" type="button">SR / EN</button></div></div></header>
+<header><div class="wrap nav"><a class="brand" href="index.html"><span class="brandmark">R</span> ROBOSCOPIA</a><div class="navright"><a class="navlink" href="#results" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a><a class="navlink" href="index.html" data-en="Main platform" data-sr="Glavna strana">Main platform</a><button class="lang" id="languageToggle" type="button">SR / EN</button></div></div></header>
 <main class="wrap">
 <section class="hero-row"><div><div class="eyebrow" data-en="Global robotics intelligence · Knowledge base" data-sr="Globalna robotika · Baza znanja">Global robotics intelligence · Knowledge base</div><h1><span data-en="The world of robotics," data-sr="Svet robotike,">The world of robotics,</span><br><span data-en="clearly understood." data-sr="jasno predstavljen.">clearly understood.</span></h1><p class="intro" data-en="Explore machines shaping industry, research and everyday life. Compare core specifications, understand capabilities and follow every fact back to its source." data-sr="Istražite mašine koje oblikuju industriju, istraživanje i svakodnevni život. Uporedite ključne specifikacije, razumite mogućnosti i proverite izvor svakog podatka.">Explore machines shaping industry, research and everyday life. Compare core specifications, understand capabilities and follow every fact back to its source.</p></div><div class="hero-note" data-en="A growing reference library. Data is shown only when supported by an identifiable source." data-sr="Baza koja se stalno širi. Podaci se prikazuju samo kada imaju prepoznatljiv izvor.">A growing reference library. Data is shown only when supported by an identifiable source.</div></section>
 <section class="metrics" aria-label="Catalog overview"><div class="metric"><b id="metricProfiles">07</b><small data-en="Sourced profiles" data-sr="Profila sa izvorima">Sourced profiles</small></div><div class="metric"><b>04</b><small data-en="Robot categories" data-sr="Kategorija robota">Robot categories</small></div><div class="metric"><b>05</b><small data-en="Manufacturers" data-sr="Proizvođača">Manufacturers</small></div><div class="metric"><b>17</b><small data-en="Sources" data-sr="Izvora">Sources</small></div></section>
