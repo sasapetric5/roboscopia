@@ -161,8 +161,8 @@ test("recovery restores a queue event when queue file exists but enqueue append 
   const { ledger, rootDir } = await setup(t);
   await ledger.createJob(job());
   const path = join(rootDir, "events.jsonl");
-  const events = (await readFile(path, "utf8")).trimEnd().split("\\n");
-  await writeFile(path, events[0] + "\\n");
+  const events = (await readFile(path, "utf8")).trimEnd().split("\n");
+  await writeFile(path, events[0] + "\n");
   const recovered = await ledger.recoverInterrupted();
   assert.equal(recovered[0].action, "RESTORED_INITIAL_ENQUEUE_EVENT");
   assert.equal((await ledger.getJob(job().jobId)).status, "queued");
@@ -172,7 +172,7 @@ test("recovery restores a queue event when queue file exists but enqueue append 
 test("recovery does not replay a job while its worker process is still alive", async (t) => {
   const rootDir = await mkdtemp(join(tmpdir(), "roboscopia-live-worker-"));
   t.after(() => rm(rootDir, { recursive: true, force: true }));
-  const ledger = await new EvidenceJobLedger({ rootDir, now: () => now, isWorkerAlive: () => true }).initialize();
+  const ledger = await new EvidenceJobLedger({ rootDir, now: () => 1_800_000_000_000, isWorkerAlive: () => true }).initialize();
   await ledger.createJob(job());
   await ledger.claimNext();
   const recovered = await ledger.recoverInterrupted();
