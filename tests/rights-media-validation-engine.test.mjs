@@ -165,3 +165,21 @@ test("invalid rights evidence hash is quarantined", () => {
   assert.equal(result.status, "QUARANTINED");
   assert.equal(result.reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
 });
+
+
+test("future revocation does not revoke rights before its effective timestamp", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { revokedAt: "2026-12-07T00:00:00.000Z" } },
+    now: "2026-12-06T23:59:59.999Z"
+  });
+  assert.equal(result.status, "APPROVED");
+});
+
+test("revocation takes effect at the exact timestamp boundary", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { revokedAt: "2026-12-06T12:00:00.000Z" } },
+    now: "2026-12-06T12:00:00.000Z"
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "RIGHTS_REVOKED");
+});
