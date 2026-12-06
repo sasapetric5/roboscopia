@@ -136,6 +136,8 @@ export function appendMediaAssetRightsDecision(registry, input = {}) {
     rightsState,
     policyVersion: requiredText(decision.policyVersion, "decision.policyVersion"),
     reasonCodes: Array.isArray(decision.reasonCodes) ? [...decision.reasonCodes] : [],
+    reviewedBy: decision.evidence?.reviewedBy ?? null,
+    reviewedAt: decision.evidence?.reviewedAt ?? null,
     previousDecisionRef: latest?.decisionRef ?? null,
     publicationEligible: false
   };
