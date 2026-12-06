@@ -160,7 +160,10 @@ export function getMediaAsset(registry, assetId) {
       rightsState: event.rightsState,
       occurredAt: event.occurredAt,
       policyVersion: event.policyVersion,
-      reasonCodes: [...event.reasonCodes]
+      reasonCodes: [...event.reasonCodes],
+      reviewedBy: event.reviewedBy ?? null,
+      reviewedAt: event.reviewedAt ?? null,
+      previousDecisionRef: event.previousDecisionRef ?? null
     }))
   };
 }
