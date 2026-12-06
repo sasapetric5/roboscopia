@@ -5,25 +5,28 @@ import { evaluateMediaRightsDecision } from "../scripts/rights-media-validation-
 const NOW = "2026-12-06T12:00:00.000Z";
 const HASH = "a".repeat(64);
 function fixture(mediaType = "IMAGE", operation = "DISPLAY", overrides = {}) {
-  const source = { id: "src-1", reviewStatus: "verified" };
+  const source = { id: "src-1", reviewStatus: "verified", ...(overrides.source ?? {}) };
+  const baseEvidence = {
+    assetId: "asset-1", assetSha256: "b".repeat(64), mediaType,
+    assetUrl: "https://media.example/asset",
+    evidenceUrl: "https://media.example/rights", evidenceSha256: HASH,
+    locator: "Official media license, section 3", evidenceKind: "official_license",
+    reviewedBy: "reviewer-1", reviewedAt: "2026-12-01T00:00:00.000Z",
+    decisionBasis: "Explicit asset-level license grant", decisionVerified: true,
+    permissions: { DISPLAY: true }
+  };
+  const assetOverrides = overrides.asset ?? {};
+  const evidenceOverride = assetOverrides.rightsEvidence;
   const asset = {
     id: "asset-1", sourceId: "src-1", mediaType,
     url: "https://media.example/asset", sha256: "b".repeat(64),
-    rightsEvidence: {
-      assetId: "asset-1", assetSha256: "b".repeat(64), mediaType,
-      assetUrl: "https://media.example/asset",
-      evidenceUrl: "https://media.example/rights", evidenceSha256: HASH,
-      locator: "Official media license, section 3", evidenceKind: "official_license",
-      reviewedBy: "reviewer-1", reviewedAt: "2026-12-01T00:00:00.000Z",
-      decisionBasis: "Explicit asset-level license grant", decisionVerified: true,
-      permissions: { DISPLAY: true }
-    }
+    ...assetOverrides,
+    rightsEvidence: evidenceOverride === null
+      ? null
+      : { ...baseEvidence, ...(evidenceOverride ?? {}),
+          permissions: { ...baseEvidence.permissions, ...(evidenceOverride?.permissions ?? {}) } }
   };
-  Object.assign(asset, overrides.asset ?? {});
-  if (overrides.asset?.rightsEvidence) asset.rightsEvidence = { ...asset.rightsEvidence, ...overrides.asset.rightsEvidence,
-    permissions: { ...asset.rightsEvidence.permissions, ...overrides.asset.rightsEvidence.permissions } };
-  return { source: { ...source, ...overrides.source }, asset, operation,
-    context: overrides.context ?? {}, now: overrides.now ?? NOW };
+  return { source, asset, operation, context: overrides.context ?? {}, now: overrides.now ?? NOW };
 }
 const decide = (type, op, overrides) => evaluateMediaRightsDecision(fixture(type, op, overrides));
 
