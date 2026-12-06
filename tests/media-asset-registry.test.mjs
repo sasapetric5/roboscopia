@@ -67,6 +67,7 @@ test("records rights decisions as new events and preserves decision history", ()
       status: "RESTRICTED",
       policyVersion: "1.0.0",
       reasonCodes: ["PRESERVE_ATTRIBUTION"],
+      evidence: { reviewedBy: "reviewer-42", reviewedAt: "2026-12-06T12:05:00.000Z" },
       catalogMutationAllowed: false
     }
   });
@@ -74,6 +75,8 @@ test("records rights decisions as new events and preserves decision history", ()
   assert.equal(snapshot.rightsState, "RESTRICTED");
   assert.equal(snapshot.rightsDecisionRef, "rights-decision:001");
   assert.equal(snapshot.decisionHistory.length, 1);
+  assert.equal(linked.event.reviewedBy, "reviewer-42");
+  assert.equal(linked.event.reviewedAt, "2026-12-06T12:05:00.000Z");
   assert.equal(snapshot.publicationEligible, false);
   assert.equal(validateMediaAssetRegistry(linked.registry).length, 0);
 });
