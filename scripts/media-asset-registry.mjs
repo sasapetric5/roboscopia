@@ -176,19 +176,40 @@ export function validateMediaAssetRegistry(registry) {
   const registered = new Map();
   const latestDecisionRefs = new Map();
   const seenDecisionRefs = new Map();
+  const seenEventIds = new Set();
   let previousHash = null;
+  let previousOccurredAt = null;
   for (let index = 0; index < registry.events.length; index += 1) {
     const event = registry.events[index];
     if (!event || event.sequence !== index + 1) errors.push("Event sequence is not contiguous at index " + index + ".");
     if ((event?.previousEventHash ?? null) !== previousHash) errors.push("Previous event hash mismatch at sequence " + (index + 1) + ".");
+    if (typeof event?.eventId !== "string" || !event.eventId.trim() || seenEventIds.has(event.eventId)) {
+      errors.push("Missing or duplicate event ID at sequence " + (index + 1) + ".");
+    } else {
+      seenEventIds.add(event.eventId);
+    }
+    const occurredAtMs = typeof event?.occurredAt === "string" ? Date.parse(event.occurredAt) : NaN;
+    if (!Number.isFinite(occurredAtMs)) {
+      errors.push("Invalid event timestamp at sequence " + (index + 1) + ".");
+    } else {
+      if (previousOccurredAt !== null && occurredAtMs < previousOccurredAt) {
+        errors.push("Event timestamp order violation at sequence " + (index + 1) + ".");
+      }
+      previousOccurredAt = occurredAtMs;
+    }
     const { eventHash, ...hashable } = event ?? {};
     const expectedHash = digest(stableJson(hashable));
     if (eventHash !== expectedHash) errors.push("Event hash mismatch at sequence " + (index + 1) + ".");
     if (event?.type === "ASSET_REGISTERED") {
       if (registered.has(event.assetId)) errors.push("Duplicate asset registration: " + event.assetId + ".");
       registered.set(event.assetId, event);
+      const expectedAssetId = typeof event.sourceId === "string" && MEDIA_TYPES.has(event.mediaType) &&
+        typeof event.assetUrl === "string" && typeof event.contentSha256 === "string"
+        ? "media_" + digest([event.sourceId, event.mediaType, event.assetUrl, event.contentSha256].join("\\n")).slice(0, 32)
+        : null;
       if (!MEDIA_TYPES.has(event.mediaType) || !SHA256.test(event.contentSha256 ?? "") ||
-          !/^https:\/\//i.test(event.assetUrl ?? "")) {
+          !/^https:\/\//i.test(event.assetUrl ?? "") || !event.sourceId ||
+          event.assetId !== expectedAssetId) {
         errors.push("Invalid asset identity at sequence " + (index + 1) + ".");
       }
       if (event.rightsState !== "QUARANTINED" || event.publicationEligible !== false ||
