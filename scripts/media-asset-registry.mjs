@@ -205,7 +205,7 @@ export function validateMediaAssetRegistry(registry) {
       registered.set(event.assetId, event);
       const expectedAssetId = typeof event.sourceId === "string" && MEDIA_TYPES.has(event.mediaType) &&
         typeof event.assetUrl === "string" && typeof event.contentSha256 === "string"
-        ? "media_" + digest([event.sourceId, event.mediaType, event.assetUrl, event.contentSha256].join("\\n")).slice(0, 32)
+        ? "media_" + digest([event.sourceId, event.mediaType, event.assetUrl, event.contentSha256].join("\n")).slice(0, 32)
         : null;
       if (!MEDIA_TYPES.has(event.mediaType) || !SHA256.test(event.contentSha256 ?? "") ||
           !/^https:\/\//i.test(event.assetUrl ?? "") || !event.sourceId ||
