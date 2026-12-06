@@ -126,6 +126,31 @@ test("cannot link a decision to another asset, media type or mutable catalog dec
   }), /forbid catalog mutation/);
 });
 
+test("replaying the same decision reference is idempotent and conflicting reuse is rejected", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const input = {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:retry-safe",
+    rightsState: "RESTRICTED",
+    occurredAt: "2026-12-06T12:10:00.000Z",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "RESTRICTED",
+      policyVersion: "1.0.0", reasonCodes: ["PRESERVE_ATTRIBUTION"],
+      evidence: { reviewedBy: "reviewer-retry", reviewedAt: "2026-12-06T12:05:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  };
+  const first = appendMediaAssetRightsDecision(registered.registry, input);
+  const replay = appendMediaAssetRightsDecision(first.registry, input);
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.registry.events.length, first.registry.events.length);
+  assert.equal(replay.event.eventHash, first.event.eventHash);
+  assert.throws(() => appendMediaAssetRightsDecision(first.registry, {
+    ...input, rightsState: "APPROVED",
+    decision: { ...input.decision, status: "APPROVED" }
+  }), /different decision snapshot/);
+});
+
 test("detects altered event history and does not allow silent edits", () => {
   const registered = registerMediaAsset(createMediaAssetRegistry(), base);
   const altered = structuredClone(registered.registry);
