@@ -53,6 +53,11 @@ test("rejects evidence bound to another hash", () => assert.equal(decide("IMAGE"
 test("rejects media type mismatch", () => assert.equal(decide("VIDEO", "DISPLAY", { asset: { rightsEvidence: { mediaType: "IMAGE" } } }).reasonCodes[0], "ASSET_RIGHTS_SCOPE_MISMATCH"));
 test("rejects unverified source", () => assert.equal(decide("IMAGE", "DISPLAY", { source: { reviewStatus: "pending" } }).reasonCodes[0], "SOURCE_NOT_VERIFIED"));
 test("requires provenance and reviewer", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { reviewedBy: "" } } }).reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE"));
+test("preserves reviewer identity and normalized review timestamp in the decision", () => {
+  const result = decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { reviewedBy: "  reviewer-42  ", reviewedAt: "2026-12-01T01:00:00+01:00" } } });
+  assert.equal(result.evidence.reviewedBy, "reviewer-42");
+  assert.equal(result.evidence.reviewedAt, "2026-12-01T00:00:00.000Z");
+});
 test("rejects future-dated review", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { reviewedAt: "2027-01-01T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_REVIEW_FROM_FUTURE"));
 test("rejects expired evidence", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { validUntil: "2026-12-05T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_EXPIRED"));
 test("revoked evidence is quarantined", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { revokedAt: "2026-12-05T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_REVOKED"));
