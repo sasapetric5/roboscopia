@@ -1,0 +1,43 @@
+# Media Asset Registry
+
+Status: implemented as an append-only, hash-chained ledger foundation. No production acquisition, rights approval, catalog mutation or publication is enabled.
+
+## Identity model
+
+Each registered asset is independent and bound to:
+
+- canonical source ID and optional source-document ID;
+- media type: TEXT, IMAGE or VIDEO;
+- exact HTTPS asset URL;
+- SHA-256 digest of the asset bytes.
+
+The registry requires a content hash at registration. A discovery result without a locally obtained, verified hash remains a discovery candidate and must not be promoted into this registry as a fully identified asset. This is deliberate: a URL alone does not prove that the bytes have not changed.
+
+The asset ID is deterministic for the source, media type, URL and content hash. Two assets on the same page remain separate records when their media type, URL or content hash differs.
+
+## Append-only audit model
+
+The initial event types are:
+
+- `ASSET_REGISTERED`: records exact identity and starts in `QUARANTINED`;
+- `RIGHTS_DECISION_LINKED`: links a separately evaluated rights decision to that exact asset.
+
+Every event has a sequence number, previous-event hash and SHA-256 event hash. Validation detects event edits, broken ordering, duplicate registrations and decisions that precede registration. The module returns new registry values rather than mutating existing events.
+
+## Rights boundary
+
+The registry stores the state and reference of a rights decision; it does not decide whether a licence is valid. A linked decision must identify the exact asset and media type, match its status, include a policy version and explicitly set `catalogMutationAllowed: false`.
+
+Missing rights evidence leaves an asset quarantined. A registry entry is never publication authorization. Publication and catalog integration remain separate, later gates.
+
+## API
+
+- `createMediaAssetRegistry()`
+- `registerMediaAsset(registry, input)`
+- `appendMediaAssetRightsDecision(registry, input)`
+- `getMediaAsset(registry, assetId)`
+- `validateMediaAssetRegistry(registry)`
+
+## Tests
+
+Run: `node --test tests/media-asset-registry.test.mjs`
