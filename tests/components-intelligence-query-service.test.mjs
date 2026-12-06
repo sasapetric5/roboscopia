@@ -45,7 +45,8 @@ test("exact configuration selection includes only its matching component", async
   assert.equal(result.modelComponents.go2[0].componentId, "fixture-gripper");
   assert.equal(result.modelComponents.go2[0].verificationStatus, "source_linked_unverified");
   assert.equal(result.modelComponents.go2[0].sources[0].id, "src-0003");
-  assert.equal(result.modelComponents.go2[0].sources[0].rights.processingPermitted, undefined);
+  assert.equal(result.modelComponents.go2[0].sources[0].rights, null,
+    "absence of rights metadata must remain unknown, not be converted to permission");
 });
 
 test("invalid configuration selection blocks the complete comparison", async () => {
