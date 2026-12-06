@@ -1,7 +1,7 @@
 # Components + Intelligence — integration contract and staged plan
 
-Status: architecture proposal; no runtime integration enabled.
-Target branch: main.
+Status: staged read-only integration adapters and validators; no production runtime or deployment enabled.
+Target branch: staging/icm-parol6-pilot (main remains unchanged).
 Scope: integrate the Components and Intelligence modules from the 2026-12-04 ZIP archives with the existing ROBOSCOPIA data model without copying canonical records or changing publication state.
 
 ## 1. Current repository facts
@@ -114,14 +114,14 @@ This plan does not authorize:
 
 ## 10. Gate 1 implementation — read-only integration audit
 
-Implemented on `main`:
+Implemented on `staging/icm-parol6-pilot`:
 - `scripts/components-intelligence-integration-audit.mjs`
 - `tests/components-intelligence-integration-audit.test.mjs`
 - CI invocation in `.github/workflows/data-quality.yml`; its JSON report is uploaded with the Phase 1 audit artifacts.
 
 The validator uses a deliberately small integration manifest contract: `components[]`, each with a mandatory stable `componentId`, `modelRef: { domain: "robot" | "cnc", modelId }`, an explicit `applicability` scope, and one or more canonical `sourceIds`. Optional `sourceUrls` are checked for placeholder domains. This is an adapter contract for future integration; it does not assume the ZIP's demo catalog is production-ready or silently translate its records.
 
-Checks include canonical robot IDs, duplicate identities, source IDs on existing robot specifications, source/provenance consistency, component model references, canonical source references, sample/demo flags and `example.com` placeholders. CNC model references fail closed until a canonical CNC database with a `records[]` collection is explicitly supplied. The repository currently supplies no such canonical CNC dataset, so no CNC model IDs are accepted by default.
+Checks include canonical robot IDs, duplicate identities, source IDs on existing robot specifications, source/provenance consistency, component model references, canonical source references, sample/demo flags and `example.com` placeholders. CNC model references fail closed until a canonical CNC database with a `records[]` collection is explicitly supplied. The canonical CNC dataset is now supplied explicitly through `data/cnc.json`; missing or malformed CNC input remains blocked.
 
 The audit is read-only, performs no network access, makes no rights or verification decisions, and does not write to the canonical catalog. Tests cover valid references, unknown robot/source IDs, blocked CNC references, demo placeholders, source mismatches and immutability. The ZIP standalone validators remain separate.
 
@@ -166,3 +166,20 @@ The strict component contract is:
 Regression tests cover missing/duplicate component IDs, known and unknown robot/CNC model IDs, canonical source IDs, sample/placeholder rejection, model-wide scope, valid exact robot configuration, unknown configuration and missing applicability. The audit remains read-only, makes no rights or verification decisions and cannot publish or mutate catalog records.
 
 The Components ZIP's sample records remain excluded. This commit establishes the integration contract and validator wiring only; it does not claim that production component records have been imported or reviewed.
+
+
+## 13. Intelligence canonical read adapter — staged implementation (2026-12-06)
+
+Added `adapters/canonical-intelligence-read-service.mjs`. It adapts the existing canonical `data/robots.json` and `data/cnc.json` records directly to the existing read-only `agents/comparison-compatibility-agent.mjs` service contract. No `data/robots/models` or `data/cnc/models` directories are scanned or required, and no second catalog is generated.
+
+Safety and data-integrity behavior:
+- Both canonical domains must be explicitly supplied and contain non-empty `records[]`; missing or empty input returns an explicit blocked result. It cannot silently convert a missing directory into an empty catalog.
+- Duplicate IDs within either catalog and ID collisions across robot/CNC domains block service creation.
+- Unknown model IDs return no model/claims; malformed or duplicate specification names fail closed at model inspection / comparison input.
+- Specification values retain their original units, qualifiers, source IDs and verification status. No human review is inferred; `humanReview` remains null.
+- The service is read-only, makes no network calls, creates no files and exposes no publication or approval operation.
+- Existing comparison logic remains the comparison engine; the adapter supplies it canonical data rather than copying or re-implementing its policies.
+
+Regression tests cover both-domain resolution, missing/empty catalog blocking, duplicate/colliding model IDs, preservation of provenance and qualifiers, malformed specifications, unknown IDs, immutability and integration with the existing comparison agent.
+
+This is a staged adapter implementation, not a claim that the Intelligence ZIP's sample application catalogue has been imported or that an AI assistant/API has been activated. The ZIP's demo records remain excluded. Full workflow CI is required before treating this gate as passed.
