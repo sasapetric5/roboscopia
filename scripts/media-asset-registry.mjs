@@ -41,6 +41,12 @@ function digest(value) {
 }
 
 function stableJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + stableJson(value[key])
+    ).join(",") + "}";
+  }
   return JSON.stringify(value);
 }
 
@@ -131,17 +137,17 @@ export function appendMediaAssetRightsDecision(registry, input = {}) {
   if (decision.catalogMutationAllowed !== false) {
     throw new Error("Linked rights decision must explicitly forbid catalog mutation");
   }
+  const decisionSnapshotHash = digest(stableJson(decision));
+  if (decisionRef.startsWith("sha256:") && decisionRef !== "sha256:" + decisionSnapshotHash) {
+    throw new Error("Decision reference does not match the decision snapshot");
+  }
   const existingDecision = registry.events.find(event =>
     event.type === "RIGHTS_DECISION_LINKED" &&
     event.assetId === assetId &&
     event.decisionRef === decisionRef
   );
   if (existingDecision) {
-    const sameSnapshot = existingDecision.rightsState === rightsState &&
-      existingDecision.policyVersion === decision.policyVersion &&
-      JSON.stringify(existingDecision.reasonCodes) === JSON.stringify(Array.isArray(decision.reasonCodes) ? decision.reasonCodes : []) &&
-      (existingDecision.reviewedBy ?? null) === (decision.evidence?.reviewedBy ?? null) &&
-      (existingDecision.reviewedAt ?? null) === (decision.evidence?.reviewedAt ?? null);
+    const sameSnapshot = existingDecision.decisionSnapshotHash === decisionSnapshotHash;
     if (!sameSnapshot) throw new Error("Decision reference already exists with a different decision snapshot");
     return { registry, event: existingDecision, duplicate: true };
   }
@@ -153,6 +159,7 @@ export function appendMediaAssetRightsDecision(registry, input = {}) {
     occurredAt,
     assetId,
     decisionRef,
+    decisionSnapshotHash,
     rightsState,
     policyVersion: requiredText(decision.policyVersion, "decision.policyVersion"),
     reasonCodes: Array.isArray(decision.reasonCodes) ? [...decision.reasonCodes] : [],
@@ -238,12 +245,17 @@ export function validateMediaAssetRegistry(registry) {
       }
     } else if (event?.type === "RIGHTS_DECISION_LINKED") {
       if (!registered.has(event.assetId)) errors.push("Rights decision precedes asset registration at sequence " + (index + 1) + ".");
-      if (!RIGHTS_STATES.has(event.rightsState) || event.publicationEligible !== false) {
+      if (!RIGHTS_STATES.has(event.rightsState) || event.publicationEligible !== false ||
+          !SHA256.test(event.decisionSnapshotHash ?? "")) {
         errors.push("Invalid rights decision event at sequence " + (index + 1) + ".");
       }
       const expectedPreviousDecisionRef = latestDecisionRefs.get(event.assetId) ?? null;
       if ((event.previousDecisionRef ?? null) !== expectedPreviousDecisionRef) {
         errors.push("Previous decision reference mismatch at sequence " + (index + 1) + ".");
+      }
+      if (typeof event.decisionRef === "string" && event.decisionRef.startsWith("sha256:") &&
+          event.decisionRef !== "sha256:" + event.decisionSnapshotHash) {
+        errors.push("Decision reference does not bind to snapshot at sequence " + (index + 1) + ".");
       }
       const refsForAsset = seenDecisionRefs.get(event.assetId) ?? new Set();
       if (typeof event.decisionRef !== "string" || !event.decisionRef.trim() || refsForAsset.has(event.decisionRef)) {
