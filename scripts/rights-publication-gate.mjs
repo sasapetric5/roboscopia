@@ -10,6 +10,7 @@ export function evaluateRightsPublicationGate({ source, document, factualDecisio
   if (source.reviewStatus !== "verified" || !["manufacturer_primary", "independent_primary"].includes(source.authorityTier)) return blocked("SOURCE_NOT_VERIFIED_PRIMARY", "Only a reviewed primary source may support automatic factual publication.");
   if (factualDecision.status !== "AUTO_VERIFIED" || factualDecision.automaticVerification !== true) return blocked("FACTS_NOT_AUTO_VERIFIED", "Factual verification must pass independently before publication.");
   if (!Array.isArray(assets)) return blocked("ASSET_LIST_INVALID", "Assets must be an array.");
+  if (assets.length === 0) return { ...blocked("NO_ASSETS_TO_AUTHORIZE", "No source asset was supplied for a reuse decision."), status: "NO_ASSETS" };
   const decisions = [];
   for (const asset of assets) {
     if (!asset || typeof asset !== "object" || !ASSET_OPERATIONS[asset.mode]) { decisions.push({ assetId: asset?.assetId ?? null, status: "BLOCKED", reasonCodes: ["ASSET_MODE_UNSUPPORTED"] }); continue; }
