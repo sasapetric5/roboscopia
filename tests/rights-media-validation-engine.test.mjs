@@ -183,3 +183,30 @@ test("revocation takes effect at the exact timestamp boundary", () => {
   assert.equal(result.status, "QUARANTINED");
   assert.equal(result.reasonCodes[0], "RIGHTS_REVOKED");
 });
+
+test("empty supplied validFrom timestamp is invalid, not silently ignored", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { validFrom: "" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "RIGHTS_VALIDITY_DATE_INVALID");
+});
+
+test("malformed supplied validUntil timestamp fails closed", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { validUntil: "not-a-date" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "RIGHTS_VALIDITY_DATE_INVALID");
+});
+
+test("reversed rights validity interval is rejected", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: {
+      validFrom: "2026-12-10T00:00:00.000Z",
+      validUntil: "2026-12-09T00:00:00.000Z"
+    } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "RIGHTS_VALIDITY_INTERVAL_INVALID");
+});
