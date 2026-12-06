@@ -298,6 +298,8 @@ export function runParol6EvidencePipeline({
     },
     matchingReport,
     reviewQueue,
+    factualDecision,
+    rightsPublicationGate,
     policyDecision,
     publicationReadiness,
     decisionAudit,
