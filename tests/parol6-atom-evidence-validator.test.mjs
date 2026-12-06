@@ -99,3 +99,14 @@ test("requires qualifier tokens as whole words rather than substrings", () => {
   assert.equal(result.status, "rejected");
   assert.ok(result.reasons.includes("QUALIFIER_NOT_SUPPORTED_BY_QUOTE"));
 });
+
+
+test("rejects ambiguous three-digit decimal/grouping notation instead of guessing", () => {
+  const fractionalAtom = { ...atom, value: 1.234 };
+  const result = validateParol6AtomEvidence(fractionalAtom, candidate({
+    extractedValue: 1.234,
+    evidenceQuote: "Reach 1,234 mm to flange",
+  }), expected);
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("QUOTE_DOES_NOT_CONTAIN_VALUE_AND_UNIT"));
+});
