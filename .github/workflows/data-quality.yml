@@ -1,7 +1,7 @@
 name: ROBOSCOPIA Data Quality
 on:
   push:
-    branches: [main]
+    branches: [main, staging/icm-parol6-pilot]
   pull_request:
     branches: [main]
   workflow_dispatch:
