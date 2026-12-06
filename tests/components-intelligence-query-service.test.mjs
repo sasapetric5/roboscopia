@@ -108,3 +108,41 @@ test("source linkage never grants processing or redistribution rights", async ()
   assert.equal(source.rights.automatedAccessPermitted, false);
   assert.equal(result.policy.rightsGrant, false);
 });
+
+
+test("model-wide components remain available while configuration components stay isolated", async () => {
+  const service = createComponentsIntelligenceQueryService({
+    robotDatabase: robots, cncDatabase: cnc,
+    componentManifest: { components: [
+      { componentId: "model-wide-sensor", modelRef: { domain: "robot", modelId: "go2" },
+        applicability: { scope: "model" }, sourceIds: ["src-0003"] },
+      component({ componentId: "air-only-payload" })
+    ] }
+  });
+  const modelQuery = await service.compare({ modelIds: ["go2", "h1"] });
+  assert.equal(modelQuery.ok, true);
+  assert.deepEqual(modelQuery.modelComponents.go2.map(item => item.componentId), ["model-wide-sensor"]);
+  const exactConfig = await service.compare({
+    modelIds: ["go2", "h1"], configurationIds: { go2: "air" }
+  });
+  assert.deepEqual(exactConfig.modelComponents.go2.map(item => item.componentId),
+    ["model-wide-sensor", "air-only-payload"]);
+});
+
+test("cross-domain comparison preserves each model's domain and claim provenance", async () => {
+  const service = createComponentsIntelligenceQueryService({
+    robotDatabase: robots, cncDatabase: cnc,
+    componentManifest: { components: [
+      { componentId: "go2-sensor", modelRef: { domain: "robot", modelId: "go2" },
+        applicability: { scope: "model" }, sourceIds: ["src-0003"] },
+      { componentId: "haas-tooling", modelRef: { domain: "cnc", modelId: "haas-vf-2ss" },
+        applicability: { scope: "model" }, sourceIds: ["src-0021"] }
+    ] }
+  });
+  const result = await service.compare({ modelIds: ["go2", "haas-vf-2ss"] });
+  assert.equal(result.ok, true);
+  assert.equal(result.modelComponents.go2[0].modelRef.domain, "robot");
+  assert.equal(result.modelComponents["haas-vf-2ss"][0].modelRef.domain, "cnc");
+  assert.equal(result.claimEvidence.go2.every(claim => claim.domain === "robot"), true);
+  assert.equal(result.claimEvidence["haas-vf-2ss"].every(claim => claim.domain === "cnc"), true);
+});
