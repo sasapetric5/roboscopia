@@ -1,7 +1,7 @@
 const normalizeText = (value) => String(value ?? "")
   .normalize("NFKC")
   .toLowerCase()
-  .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+  .replace(/[^\p{L}\p{N}]+/gu, " ")
   .trim()
   .replace(/\\s+/g, " ");
 
@@ -9,7 +9,7 @@ const toFiniteNumber = (value) =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
 function numericTokens(value) {
-  const matches = String(value ?? "").matchAll(/(?<![\\p{L}\\p{N}])[-+]?\\d+(?:[.,]\\d+)*(?![\\p{L}\\p{N}])/gu);
+  const matches = String(value ?? "").matchAll(/(?<![\p{L}\p{N}])[-+]?\d+(?:[.,]\d+)*(?![\p{L}\p{N}])/gu);
   return [...matches].map(([raw]) => {
     // Evidence values use a decimal comma or decimal point. Thousands
     // separators are deliberately not guessed because that is locale-dependent.
