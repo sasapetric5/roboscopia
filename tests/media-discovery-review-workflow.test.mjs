@@ -63,10 +63,13 @@ test("rejects missing provider result arrays rather than silently dropping candi
 test("preserves duplicate candidate detection from the review queue", () => {
   assert.throws(() => createMediaDiscoveryReviewWorkflow({
     modelId: "robot-model-1",
-    discoveryResults: [
-      { provider: "openverse", candidates: [openverse.candidates[0]] },
-      { provider: "wikimedia_commons", candidates: [openverse.candidates[0]] }
-    ]
+    discoveryResults: [{
+      provider: "openverse",
+      candidates: [
+        openverse.candidates[0],
+        { ...openverse.candidates[0], title: "Duplicate identifier from same provider" }
+      ]
+    }]
   }), /Duplicate media candidate id/);
 });
 
