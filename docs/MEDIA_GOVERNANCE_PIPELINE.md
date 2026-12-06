@@ -1,0 +1,31 @@
+# Media Governance Pipeline
+
+Status: initial deterministic integration of the Media Asset Registry and Rights & Media Validation Engine. This is a pure orchestration layer; it does not perform acquisition or publication.
+
+## Flow
+
+1. Discovery adapters return candidates only. Candidates are not complete asset records.
+2. A caller must lawfully obtain the media bytes and independently calculate the SHA-256 content hash before registration.
+3. `registerMediaAsset` creates a separate quarantined record for each exact source/type/URL/hash identity.
+4. `evaluateAndRecordMediaRights` loads that registered identity, checks the canonical source ID, and invokes the Rights & Media Validation Engine for one requested operation.
+5. The resulting operation-specific decision is linked to the asset in the append-only registry using a content-addressed decision reference.
+6. Missing or incomplete evidence remains quarantined. The registry never sets publication eligibility to true.
+
+## Important boundaries
+
+- A candidate licence label from Openverse or Wikimedia Commons is not itself reviewed rights evidence.
+- No downloading or storage is performed by this module.
+- Each operation (for example DISPLAY, EMBED, DOWNLOAD, STORE or COMMERCIAL_USE) is evaluated separately.
+- Video EMBED permission does not authorize DOWNLOAD.
+- The decision reference is a SHA-256 content identifier for the decision snapshot. It protects integrity when the snapshot is retained separately; it is not a digital signature and does not independently authenticate reviewer identity.
+- No automatic publication, canonical catalog mutation, or deployment is enabled.
+
+## API
+
+`evaluateAndRecordMediaRights({ registry, assetId, source, rightsEvidence, operation, context, now })`
+
+Returns the updated registry, the evaluated decision, a content-addressed decision reference and a read-only asset snapshot.
+
+## Verification
+
+`node --test tests/media-governance-pipeline.test.mjs`
