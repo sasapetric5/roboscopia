@@ -96,7 +96,7 @@ export function evaluateMediaRightsDecision({
       policyVersion: POLICY_VERSION, status: "PROHIBITED", mediaType, operation,
       reasonCodes: ["EXPLICIT_OPERATION_PROHIBITION"],
       message: "Reviewed rights evidence explicitly prohibits this operation.",
-      conditions: [], evidence: { sourceId: source.id, assetId: asset.id, evidenceSha256: evidence.evidenceSha256.toLowerCase() },
+      conditions: [], evidence: { sourceId: source.id, assetId: asset.id, evidenceSha256: evidence.evidenceSha256.toLowerCase(), reviewedBy: evidence.reviewedBy.trim(), reviewedAt: new Date(evidence.reviewedAt).toISOString() },
       catalogMutationAllowed: false
     };
   }
