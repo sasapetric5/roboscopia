@@ -23,6 +23,7 @@ Status: initial deterministic integration of the Media Asset Registry and Rights
 - A permission for an individual operation does not automatically authorize the same asset in a commercial context. When the caller marks `context.commercialContext: true`, the evidence must also explicitly set `commercialUseAllowed: true`.
 - Rights are scoped to the exact asset ID, media type, URL and SHA-256 hash. A changed URL or hash requires fresh asset-bound evidence and a new decision.
 - Operation permissions are independent: DISPLAY, DOWNLOAD and PROCESS do not imply one another. A verified negative permission prohibits only the operation it names.
+- Supplied `validFrom` and `validUntil` boundaries must be valid timestamps; malformed or empty supplied values and reversed intervals fail closed into quarantine.
 
 ## API
 
