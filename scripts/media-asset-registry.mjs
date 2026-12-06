@@ -174,6 +174,8 @@ export function validateMediaAssetRegistry(registry) {
     return ["Unsupported registry schema or missing events array."];
   }
   const registered = new Map();
+  const latestDecisionRefs = new Map();
+  const seenDecisionRefs = new Map();
   let previousHash = null;
   for (let index = 0; index < registry.events.length; index += 1) {
     const event = registry.events[index];
@@ -197,6 +199,23 @@ export function validateMediaAssetRegistry(registry) {
       if (!registered.has(event.assetId)) errors.push("Rights decision precedes asset registration at sequence " + (index + 1) + ".");
       if (!RIGHTS_STATES.has(event.rightsState) || event.publicationEligible !== false) {
         errors.push("Invalid rights decision event at sequence " + (index + 1) + ".");
+      }
+      const expectedPreviousDecisionRef = latestDecisionRefs.get(event.assetId) ?? null;
+      if ((event.previousDecisionRef ?? null) !== expectedPreviousDecisionRef) {
+        errors.push("Previous decision reference mismatch at sequence " + (index + 1) + ".");
+      }
+      const refsForAsset = seenDecisionRefs.get(event.assetId) ?? new Set();
+      if (typeof event.decisionRef !== "string" || !event.decisionRef.trim() || refsForAsset.has(event.decisionRef)) {
+        errors.push("Missing or duplicate decision reference at sequence " + (index + 1) + ".");
+      } else {
+        refsForAsset.add(event.decisionRef);
+        seenDecisionRefs.set(event.assetId, refsForAsset);
+        latestDecisionRefs.set(event.assetId, event.decisionRef);
+      }
+      if (event.rightsState !== "QUARANTINED" &&
+          (typeof event.reviewedBy !== "string" || !event.reviewedBy.trim() ||
+           typeof event.reviewedAt !== "string" || !Number.isFinite(Date.parse(event.reviewedAt)))) {
+        errors.push("Reviewed rights decisions require reviewer identity and timestamp at sequence " + (index + 1) + ".");
       }
     } else {
       errors.push("Unsupported event type at sequence " + (index + 1) + ".");
