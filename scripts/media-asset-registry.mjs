@@ -59,6 +59,12 @@ export function createMediaAssetRegistry() {
 
 function appendEvent(registry, eventData) {
   const previous = registry.events.at(-1);
+  if (registry.events.some(existing => existing.eventId === eventData.eventId)) {
+    throw new Error("Event ID must be unique");
+  }
+  if (previous && Date.parse(eventData.occurredAt) < Date.parse(previous.occurredAt)) {
+    throw new Error("Event timestamp cannot precede the previous ledger event");
+  }
   const event = {
     sequence: registry.events.length + 1,
     previousEventHash: previous?.eventHash ?? null,
