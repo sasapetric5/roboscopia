@@ -183,3 +183,27 @@ Safety and data-integrity behavior:
 Regression tests cover both-domain resolution, missing/empty catalog blocking, duplicate/colliding model IDs, preservation of provenance and qualifiers, malformed specifications, unknown IDs, immutability and integration with the existing comparison agent.
 
 This is a staged adapter implementation, not a claim that the Intelligence ZIP's sample application catalogue has been imported or that an AI assistant/API has been activated. The ZIP's demo records remain excluded. Full workflow CI is required before treating this gate as passed.
+
+
+## 14. Components → Intelligence query bridge — staged implementation (2026-12-06)
+
+Added `adapters/components-intelligence-query-service.mjs`. It accepts an explicit component manifest, runs the strict Components integration audit, resolves model identities through the canonical Intelligence read service, and delegates technical comparisons to the existing comparison/compatibility agent.
+
+The bridge returns three deliberately separate views:
+- the existing comparison result, without rewriting its comparison semantics;
+- component records grouped by canonical model, with exact `componentId`, `modelRef`, `applicability`, `sourceIds[]`, component verification status and the corresponding shared Source Registry records;
+- original claim-level evidence metadata, preserving source IDs, units, qualifiers and verification status that the comparison agent's compact result does not expose.
+
+Configuration rules:
+- Model-wide components are included for a model query.
+- Configuration-scoped components are excluded from model-wide queries.
+- They are included only when the caller selects the exact registered `configurationId`.
+- Unknown or ambiguous configuration selections block the comparison rather than silently falling back.
+
+Rights and publication safeguards:
+- Source Registry rights/restriction metadata is passed through as metadata only; a source link never grants acquisition, processing, storage, display or redistribution rights.
+- Component verification defaults to `source_linked_unverified` only when the record carries no explicit status; existing explicit status is preserved.
+- Sample/demo records and invalid model/source references fail closed.
+- No network access, source acquisition, catalog mutation, automatic approval, compatibility decision, ranking or publication is performed.
+
+Tests cover robot and CNC component joins, configuration isolation, unknown configuration rejection, provenance preservation, rights metadata pass-through, sample rejection and catalog immutability. The bridge accepts a manifest explicitly; this does not mean the Components ZIP demo records have been imported or that production component data currently exists. Full CI is required before this integration gate is considered passed.
