@@ -32,7 +32,7 @@ export function createComponentsIntelligenceQueryService({
     return blocked("COMPONENT_MANIFEST_REQUIRED");
 
   const audit = auditComponentsIntelligenceIntegration({ robotDatabase, cncDatabase, componentManifest });
-  if (audit.status === "blocked" || audit.counts.error > 0)
+  if (audit.status !== "passed" || audit.counts.error > 0)
     return blocked("COMPONENT_INTEGRATION_BLOCKED", { audit });
 
   const intelligence = createCanonicalIntelligenceReadService({ robotDatabase, cncDatabase });
