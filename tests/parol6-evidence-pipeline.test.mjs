@@ -86,10 +86,14 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.rightsDecision.status, "APPROVED");
   assert.equal(result.extraction.pages, 402);
   assert.equal(result.coverage.packageClaims, 21);
-  assert.equal(result.atomEvidenceValidation.checked, 16);
+  assert.equal(result.atomEvidenceValidation.checked, 67);
   assert.equal(result.atomEvidenceValidation.locatedUnverified, 16);
   assert.equal(result.atomEvidenceValidation.rejected, 0);
-  assert.equal(result.atomEvidenceValidation.unresolved, 0);
+  assert.equal(result.atomEvidenceValidation.unresolved, 51);
+  assert.equal(result.atomEvidenceValidation.details.length, 67);
+  assert.ok(result.atomEvidenceValidation.details
+    .filter((item) => item.status === "unresolved")
+    .every((item) => item.reasons.includes("NO_ATOM_LEVEL_EXTRACTION_CANDIDATE")));
   assert.equal(result.coverage.candidateLocatedPackageClaims, 21);
   assert.equal(result.coverage.uncoveredPackageClaims, 0);
   assert.equal(
