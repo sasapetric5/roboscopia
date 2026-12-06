@@ -119,7 +119,7 @@ Implemented on `main`:
 - `tests/components-intelligence-integration-audit.test.mjs`
 - CI invocation in `.github/workflows/data-quality.yml`; its JSON report is uploaded with the Phase 1 audit artifacts.
 
-The validator uses a deliberately small integration manifest contract: `components[]`, each with a stable `id`, `modelRef: { domain: "robot" | "cnc", modelId }`, and one or more canonical `sourceIds`. Optional `sourceUrls` are checked for placeholder domains. This is an adapter contract for future integration; it does not assume the ZIP's demo catalog is production-ready or silently translate its records.
+The validator uses a deliberately small integration manifest contract: `components[]`, each with a mandatory stable `componentId`, `modelRef: { domain: "robot" | "cnc", modelId }`, an explicit `applicability` scope, and one or more canonical `sourceIds`. Optional `sourceUrls` are checked for placeholder domains. This is an adapter contract for future integration; it does not assume the ZIP's demo catalog is production-ready or silently translate its records.
 
 Checks include canonical robot IDs, duplicate identities, source IDs on existing robot specifications, source/provenance consistency, component model references, canonical source references, sample/demo flags and `example.com` placeholders. CNC model references fail closed until a canonical CNC database with a `records[]` collection is explicitly supplied. The repository currently supplies no such canonical CNC dataset, so no CNC model IDs are accepted by default.
 
@@ -150,3 +150,19 @@ The canonical CNC machine-tool catalog now exists at `data/cnc.json` (schema 1.0
 - The Data Quality workflow runs the CNC audit and supplies `data/cnc.json` to the Components/Intelligence integration audit.
 
 The initial seed is intentionally small: it proves the canonical schema and source-reference path with three real manufacturer models from three manufacturers, not breadth of market coverage. The next data phase should add more models only from manufacturer-owned model pages or official downloadable technical documents, preserving configurations, units, qualifiers, source revision and evidence locators. Do not mark a claim verified until a reviewer has checked the exact value and applicability against the source. CNC records remain outside publication until the existing review/publication gates permit them.
+
+
+## 12. Shared canonical adapter and strict Components contract (2026-12-06)
+
+The staging integration audit now delegates robot/CNC model resolution to `adapters/canonical-model-reference.mjs`; it no longer maintains a separate permissive model lookup path.
+
+The strict component contract is:
+- `componentId`: required, stable and unique within the supplied component manifest. Legacy `id` is not silently accepted as a substitute.
+- `modelRef`: required and resolved through the shared adapter against `data/robots.json` or `data/cnc.json`. Unknown IDs, duplicate canonical IDs and unavailable domain catalogs fail closed.
+- `sourceIds[]`: required and every value must resolve in the shared Source Registry in `data/robots.json:sources[]`. Placeholder URLs remain prohibited.
+- `applicability`: required and explicit. `{ scope: "model" }` declares model-wide applicability. `{ scope: "configuration", configurationId }` is accepted only when that exact configuration ID exists on the resolved canonical model. No implicit inheritance or guessed compatibility is allowed.
+- A CNC model with no declared configuration registry cannot accept a configuration-scoped component reference.
+
+Regression tests cover missing/duplicate component IDs, known and unknown robot/CNC model IDs, canonical source IDs, sample/placeholder rejection, model-wide scope, valid exact robot configuration, unknown configuration and missing applicability. The audit remains read-only, makes no rights or verification decisions and cannot publish or mutate catalog records.
+
+The Components ZIP's sample records remain excluded. This commit establishes the integration contract and validator wiring only; it does not claim that production component records have been imported or reviewed.
