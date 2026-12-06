@@ -6,6 +6,7 @@ function blocked(code, detail) { return { status: "BLOCKED", publishEligible: fa
 /** A canonical link does not copy a source file; hosted assets require explicit asset-scoped permission. */
 export function evaluateRightsPublicationGate({ source, document, factualDecision, assets = [], now = new Date().toISOString() } = {}) {
   if (!source || !document || !factualDecision) return blocked("REQUIRED_INPUT_MISSING", "Source, document and factual verification decision are required.");
+  if (document.sourceId !== source.id) return blocked("SOURCE_DOCUMENT_ID_MISMATCH", "The document must reference the exact canonical source record.");
   if (source.reviewStatus !== "verified" || !["manufacturer_primary", "independent_primary"].includes(source.authorityTier)) return blocked("SOURCE_NOT_VERIFIED_PRIMARY", "Only a reviewed primary source may support automatic factual publication.");
   if (factualDecision.status !== "AUTO_VERIFIED" || factualDecision.automaticVerification !== true) return blocked("FACTS_NOT_AUTO_VERIFIED", "Factual verification must pass independently before publication.");
   if (!Array.isArray(assets)) return blocked("ASSET_LIST_INVALID", "Assets must be an array.");
@@ -18,6 +19,7 @@ export function evaluateRightsPublicationGate({ source, document, factualDecisio
       decisions.push(valid ? { assetId: asset.assetId ?? null, mode: asset.mode, status: "APPROVED", operation: "LINK_ONLY", reasonCodes: [], copied: false } : { assetId: asset.assetId ?? null, mode: asset.mode, status: "BLOCKED", operation: "LINK_ONLY", reasonCodes: ["CANONICAL_EXTERNAL_URL_MISMATCH"], copied: false });
       continue;
     }
+    if (typeof asset.assetId !== "string" || !asset.assetId.trim()) { decisions.push({ status: "BLOCKED", mode: asset.mode, reasonCodes: ["ASSET_ID_REQUIRED"] }); continue; }
     const assetDocument = { ...document, id: asset.documentId ?? document.id, assetId: asset.assetId, rightsEvidence: asset.rightsEvidence };
     const operation = ASSET_OPERATIONS[asset.mode];
     const decision = evaluateRightsDecision({ source, document: assetDocument, operation, context: asset.context ?? {}, now });
