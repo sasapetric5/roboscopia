@@ -33,3 +33,9 @@ Returns the updated registry, the evaluated decision, a content-addressed decisi
 ## Verification
 
 `node --test tests/media-governance-pipeline.test.mjs`
+
+## Media type continuity
+
+- Current Openverse and Wikimedia Commons discovery adapters search image endpoints and therefore emit candidates with the explicit `IMAGE` media type.
+- The human review queue validates and preserves `TEXT`, `IMAGE` or `VIDEO`; missing or unsupported media types are rejected instead of inferred.
+- When video or text discovery providers are added, they must emit their own explicit media type and pass through the same asset-scoped rights workflow. A media type from one candidate never authorizes another candidate.
