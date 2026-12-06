@@ -70,10 +70,23 @@ export function evaluateMediaRightsDecision({
     if (!validDate(evidence.revokedAt)) return quarantine("REVOCATION_DATE_INVALID", "The revocation date is invalid.", mediaType, operation);
     if (Date.parse(evidence.revokedAt) <= Date.parse(now)) return quarantine("RIGHTS_REVOKED", "The rights evidence has been revoked.", mediaType, operation);
   }
-  if (evidence.validFrom && (!validDate(evidence.validFrom) || Date.parse(evidence.validFrom) > Date.parse(now))) {
+  // If an optional validity boundary is supplied, it must be a valid
+  // timestamp. Empty strings and malformed values must not silently behave
+  // like an omitted restriction.
+  if (evidence.validFrom != null && !validDate(evidence.validFrom)) {
+    return quarantine("RIGHTS_VALIDITY_DATE_INVALID", "The rights validFrom timestamp is invalid.", mediaType, operation);
+  }
+  if (evidence.validUntil != null && !validDate(evidence.validUntil)) {
+    return quarantine("RIGHTS_VALIDITY_DATE_INVALID", "The rights validUntil timestamp is invalid.", mediaType, operation);
+  }
+  if (evidence.validFrom != null && evidence.validUntil != null &&
+      Date.parse(evidence.validFrom) > Date.parse(evidence.validUntil)) {
+    return quarantine("RIGHTS_VALIDITY_INTERVAL_INVALID", "The rights validity interval ends before it begins.", mediaType, operation);
+  }
+  if (evidence.validFrom != null && Date.parse(evidence.validFrom) > Date.parse(now)) {
     return quarantine("RIGHTS_NOT_YET_VALID", "The rights evidence is not yet valid.", mediaType, operation);
   }
-  if (evidence.validUntil && (!validDate(evidence.validUntil) || Date.parse(evidence.validUntil) < Date.parse(now))) {
+  if (evidence.validUntil != null && Date.parse(evidence.validUntil) < Date.parse(now)) {
     return quarantine("RIGHTS_EXPIRED", "The rights evidence has expired.", mediaType, operation);
   }
 
