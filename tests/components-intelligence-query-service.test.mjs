@@ -49,6 +49,16 @@ test("exact configuration selection includes only its matching component", async
     "absence of rights metadata must remain unknown, not be converted to permission");
 });
 
+test("direct component query rejects unknown or ambiguous configurations", () => {
+  const service = createComponentsIntelligenceQueryService({
+    robotDatabase: robots, cncDatabase: cnc,
+    componentManifest: { components: [component()] }
+  });
+  const result = service.getApplicableComponents("go2", "not-real");
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "UNKNOWN_OR_AMBIGUOUS_CONFIGURATION");
+});
+
 test("invalid configuration selection blocks the complete comparison", async () => {
   const service = createComponentsIntelligenceQueryService({
     robotDatabase: robots, cncDatabase: cnc,
