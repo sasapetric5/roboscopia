@@ -226,3 +226,33 @@ test("reversed rights validity interval is rejected", () => {
   assert.equal(result.status, "QUARANTINED");
   assert.equal(result.reasonCodes[0], "RIGHTS_VALIDITY_INTERVAL_INVALID");
 });
+
+
+test("thumbnail or preview marked as a derivative cannot pass through DISPLAY permission", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    context: { isDerivative: true }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "DERIVATIVE_OPERATION_REQUIRED");
+});
+
+test("ShareAlike derivative use requires the compatible licence condition", () => {
+  const base = {
+    asset: { rightsEvidence: {
+      permissions: { DERIVATIVE: true },
+      derivativesAllowed: true,
+      shareAlikeRequired: true
+    } },
+    context: { isDerivative: true }
+  };
+  const blocked = decide("IMAGE", "DERIVATIVE", base);
+  assert.equal(blocked.status, "QUARANTINED");
+  assert.equal(blocked.reasonCodes[0], "SHARE_ALIKE_CONDITION_NOT_MET");
+
+  const allowed = decide("IMAGE", "DERIVATIVE", {
+    ...base,
+    context: { isDerivative: true, shareAlikeApplied: true }
+  });
+  assert.equal(allowed.status, "RESTRICTED");
+  assert.ok(allowed.conditions.includes("PRESERVE_SHARE_ALIKE"));
+});
