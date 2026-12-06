@@ -100,6 +100,9 @@ export function evaluateMediaRightsDecision({
       catalogMutationAllowed: false
     };
   }
+  if (permission === true && evidence.decisionVerified !== true) {
+    return quarantine("RIGHTS_GRANT_NOT_VERIFIED", "An explicit permission is not sufficient until the rights decision itself has been verified.", mediaType, operation);
+  }
   if (permission !== true) return quarantine("OPERATION_PERMISSION_UNKNOWN", "No verified explicit permission exists for this operation; absence is not treated as a prohibition.", mediaType, operation);
   if (context.commercialContext === true && evidence.commercialUseAllowed !== true) {
     return quarantine("COMMERCIAL_CONTEXT_NOT_AUTHORIZED", "Permission for the requested operation does not by itself authorize use in a commercial context.", mediaType, operation);
