@@ -103,34 +103,34 @@ export function runParol6EvidencePipeline({
   }
 
   const atomization = atomizeParol6Claims(evidencePackage);
-  const atomEvidenceValidation = atomization.atoms
-    .filter((atom) => atom.parentField === "Speed limits")
-    .map((atom) => {
-      const candidate = extractionReport.candidates.find((item) => item.atomSpecification === atom.specification);
-      if (!candidate) {
-        return {
-          atomId: atom.atomId,
-          specification: atom.specification,
-          status: "unresolved",
-          reasons: ["NO_ATOM_LEVEL_EXTRACTION_CANDIDATE"],
-          reviewRequired: true,
-          factualVerification: "not_performed",
-          publicationEligible: false,
-          catalogMutationAllowed: false,
-        };
-      }
+  // Validate every atom, not only the speed-limit subset. Missing atom-level
+  // extraction is explicitly recorded as unresolved; it is never counted as passed.
+  const atomEvidenceValidation = atomization.atoms.map((atom) => {
+    const candidate = extractionReport.candidates.find((item) => item.atomSpecification === atom.specification);
+    if (!candidate) {
       return {
-        ...validateParol6AtomEvidence(atom, candidate, {
-          documentSha256: expectedSha,
-          sourceId: evidencePackage.document.sourceId,
-          modelId: "parol6-pilot",
-          allowedPages: [...pagesFromLocator(atom.sourceLocator)],
-        }),
+        atomId: atom.atomId,
         specification: atom.specification,
-        evidenceLocator: candidate.evidenceLocator,
-        evidenceQuote: candidate.evidenceQuote,
+        status: "unresolved",
+        reasons: ["NO_ATOM_LEVEL_EXTRACTION_CANDIDATE"],
+        reviewRequired: true,
+        factualVerification: "not_performed",
+        publicationEligible: false,
+        catalogMutationAllowed: false,
       };
-    });
+    }
+    return {
+      ...validateParol6AtomEvidence(atom, candidate, {
+        documentSha256: expectedSha,
+        sourceId: evidencePackage.document.sourceId,
+        modelId: "parol6-pilot",
+        allowedPages: [...pagesFromLocator(atom.sourceLocator)],
+      }),
+      specification: atom.specification,
+      evidenceLocator: candidate.evidenceLocator,
+      evidenceQuote: candidate.evidenceQuote,
+    };
+  });
   const claims = toMatchingClaims(evidencePackage);
   const sourceReport = { claims };
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
@@ -275,7 +275,7 @@ export function runParol6EvidencePipeline({
     rightsDecision,
     atomization,
     atomEvidenceValidation: {
-      scope: "Speed limits only; other atoms remain unresolved until their extractors are implemented",
+      scope: "All atoms; missing atom-level extraction candidates remain explicitly unresolved",
       checked: atomEvidenceValidation.length,
       locatedUnverified: atomEvidenceValidation.filter((item) => item.status === "located_unverified").length,
       rejected: atomEvidenceValidation.filter((item) => item.status === "rejected").length,
