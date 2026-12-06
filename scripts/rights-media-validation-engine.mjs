@@ -134,7 +134,7 @@ export function evaluateMediaRightsDecision({
     mediaType, operation, reasonCodes: [],
     message: conditions.length ? "Permitted only while all listed conditions are preserved." : "This operation is explicitly permitted for the exact reviewed asset.",
     conditions,
-    evidence: { sourceId: source.id, assetId: asset.id, evidenceSha256: evidence.evidenceSha256.toLowerCase() },
+    evidence: { sourceId: source.id, assetId: asset.id, evidenceSha256: evidence.evidenceSha256.toLowerCase(), reviewedBy: evidence.reviewedBy.trim(), reviewedAt: new Date(evidence.reviewedAt).toISOString() },
     catalogMutationAllowed: false
   };
 }
