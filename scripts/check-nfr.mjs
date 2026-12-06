@@ -50,7 +50,7 @@ for (const path of files.filter((p) => /\.(?:html|js)$/.test(p) && !rel(p).start
     const id = (tag.match(/\bid=["']([^"']+)["']/i) || [])[1];
     const before = source.slice(Math.max(0, match.index - 160), match.index);
     const labelled = /aria-label\s*=|aria-labelledby\s*=|\btitle\s*=/i.test(tag) ||
-      (id && new RegExp(\`for=["']\${id.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&')}["']\`, 'i').test(source)) ||
+      (id && (source.includes('for="' + id + '"') || source.includes("for='" + id + "'"))) ||
       /<label\b[^>]*>[^<]*$/i.test(before);
     if (!labelled) add('A11Y-LABEL', path, tag.slice(0, 80));
   }
