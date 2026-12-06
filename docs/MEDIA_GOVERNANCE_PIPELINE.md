@@ -18,6 +18,7 @@ Status: initial deterministic integration of the Media Asset Registry and Rights
 - Each operation (for example DISPLAY, EMBED, DOWNLOAD, STORE or COMMERCIAL_USE) is evaluated separately.
 - Video EMBED permission does not authorize DOWNLOAD.
 - The decision reference is a SHA-256 content identifier for the decision snapshot. It protects integrity when the snapshot is retained separately; it is not a digital signature and does not independently authenticate reviewer identity.
+- Rights decisions preserve the asserted reviewer identifier and normalized review timestamp in the append-only ledger. This improves traceability but does not prove that the named person controlled the account; authenticated reviewer identity requires a separate trusted identity/signature mechanism.
 - No automatic publication, canonical catalog mutation, or deployment is enabled.
 
 - A permission for an individual operation does not automatically authorize the same asset in a commercial context. When the caller marks `context.commercialContext: true`, the evidence must also explicitly set `commercialUseAllowed: true`.
