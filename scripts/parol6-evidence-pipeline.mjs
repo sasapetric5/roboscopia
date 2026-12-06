@@ -6,6 +6,8 @@ import { atomizeParol6Claims } from "./parol6-claim-atomizer.mjs";
 import { validateParol6AtomEvidence } from "./parol6-atom-evidence-validator.mjs";
 import { evaluateEvidencePublicationPolicy } from "./evidence-publication-policy-engine.mjs";
 import { evaluatePublicationReadiness } from "./publication-readiness-engine.mjs";
+import { evaluateFactualVerification } from "./factual-verification-engine.mjs";
+import { evaluateRightsPublicationGate } from "./rights-publication-gate.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
@@ -196,8 +198,22 @@ export function runParol6EvidencePipeline({
     qualifierValidation: false,
     conflictDetected: payloadWordingConflict || (matchingReport.sourceConflicts?.length ?? 0) > 0,
   };
-  const riskSignals = payloadWordingConflict || (matchingReport.sourceConflicts?.length ?? 0) > 0
-    ? ["SOURCE_CONFLICT"] : [];
+  const riskSignals = [
+    ...(payloadWordingConflict ? ["AMBIGUOUS_QUALIFIER"] : []),
+    ...((matchingReport.sourceConflicts?.length ?? 0) > 0 ? ["SOURCE_CONFLICT"] : []),
+  ];
+  const factualDecision = evaluateFactualVerification({
+    checks: evidenceChecks,
+    riskSignals,
+    automationExhausted: false,
+  });
+  const rightsPublicationGate = evaluateRightsPublicationGate({
+    source: canonicalSource,
+    document: { id: evidencePackage.id, sourceId: evidencePackage.document.sourceId, url: evidencePackage.document.sourceUrl, sha256: expectedSha },
+    factualDecision,
+    assets: [{ assetId: "canonical-source-document-link", mode: "external_link", url: evidencePackage.document.sourceUrl }],
+    now,
+  });
   const policyDecision = evaluateEvidencePublicationPolicy({
     evidence: evidenceChecks,
     rightsDecision: {
@@ -289,7 +305,7 @@ export function runParol6EvidencePipeline({
       pilotOnly: true,
       processingOnly: true,
       humanReviewRequired: policyDecision.reviewRequired,
-      factualStatus: policyDecision.factualStatus,
+      factualStatus: factualDecision.status,
       publicationStatus: policyDecision.publicationStatus,
       automaticApproval: false,
       automaticPublication: false,
