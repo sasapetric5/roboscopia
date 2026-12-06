@@ -60,3 +60,42 @@ test("rejects document, source and model identity mismatches", () => {
   assert.ok(result.reasons.includes("SOURCE_ID_MISMATCH"));
   assert.ok(result.reasons.includes("MODEL_ID_MISMATCH"));
 });
+
+
+test("rejects a quote where the expected number appears only as a substring of a larger number", () => {
+  const result = validateParol6AtomEvidence(atom, candidate({
+    evidenceQuote: "Maximum reach is 1408 mm to flange",
+  }), expected);
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("QUOTE_DOES_NOT_CONTAIN_VALUE_AND_UNIT"));
+});
+
+test("accepts a decimal-formatted exact value without accepting a numeric substring", () => {
+  const result = validateParol6AtomEvidence(atom, candidate({
+    evidenceQuote: "Reach 408.0 mm to flange measured from axis of joint 1",
+  }), expected);
+  assert.equal(result.status, "located_unverified");
+});
+
+test("rejects a unit embedded in a longer unit token", () => {
+  const result = validateParol6AtomEvidence(atom, candidate({
+    evidenceQuote: "Reach 408 mmol to flange",
+  }), expected);
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("QUOTE_DOES_NOT_CONTAIN_VALUE_AND_UNIT"));
+});
+
+test("fails closed when the allowed-page policy is missing", () => {
+  const { allowedPages, ...incompletePolicy } = expected;
+  const result = validateParol6AtomEvidence(atom, candidate(), incompletePolicy);
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("PAGE_POLICY_MISSING"));
+});
+
+test("requires qualifier tokens as whole words rather than substrings", () => {
+  const result = validateParol6AtomEvidence(atom, candidate({
+    evidenceQuote: "Reach 408 mm to flanged TCP assembly",
+  }), expected);
+  assert.equal(result.status, "rejected");
+  assert.ok(result.reasons.includes("QUALIFIER_NOT_SUPPORTED_BY_QUOTE"));
+});
