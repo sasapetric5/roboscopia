@@ -118,3 +118,50 @@ test("commercial-context display passes only with explicit operation and commerc
   });
   assert.equal(result.status, "APPROVED");
 });
+
+
+test("asset URL mismatch quarantines otherwise valid rights evidence", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { assetUrl: "https://media.example/different-asset" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "ASSET_RIGHTS_SCOPE_MISMATCH");
+});
+
+test("PROCESS permission does not imply DOWNLOAD permission", () => {
+  const result = decide("IMAGE", "DOWNLOAD", {
+    asset: { rightsEvidence: { permissions: { PROCESS: true } } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "OPERATION_PERMISSION_UNKNOWN");
+});
+
+test("DISPLAY permission does not imply PROCESS permission", () => {
+  const result = decide("IMAGE", "PROCESS", {
+    asset: { rightsEvidence: { permissions: { DISPLAY: true } } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "OPERATION_PERMISSION_UNKNOWN");
+});
+
+test("explicit verified prohibition applies only to the named operation", () => {
+  const evidence = { permissions: { DISPLAY: true, DOWNLOAD: false }, decisionVerified: true };
+  assert.equal(decide("IMAGE", "DOWNLOAD", { asset: { rightsEvidence: evidence } }).status, "PROHIBITED");
+  assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: evidence } }).status, "APPROVED");
+});
+
+test("malformed revocation timestamp fails closed", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { revokedAt: "not-a-date" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "REVOCATION_DATE_INVALID");
+});
+
+test("invalid rights evidence hash is quarantined", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    asset: { rightsEvidence: { evidenceSha256: "not-a-sha256" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
+});
