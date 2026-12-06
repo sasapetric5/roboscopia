@@ -17,6 +17,7 @@ Status: deterministic orchestration of existing discovery adapters and the non-p
 - The workflow does not download, process, store or display candidate media.
 - Missing metadata is not silently discarded; malformed provider results fail explicitly.
 - Duplicate candidate IDs are rejected.
+- Each candidate's provider identity must match the enclosing provider result; mismatches fail closed.
 - All items remain `review_required`; `publicationEligible` and `catalogMutationAllowed` remain false.
 - No automatic approval, catalog mutation, or deployment occurs.
 
@@ -26,4 +27,6 @@ Status: deterministic orchestration of existing discovery adapters and the non-p
 
 ## Verification
 
-`node --test tests/media-discovery-review-workflow.test.mjs`
+`node --test tests/media-discovery-review-workflow.test.mjs tests/media-governance-end-to-end.test.mjs`
+
+The end-to-end integration test uses mocked provider responses and fixture bytes. It verifies the boundary between a human review record and separate operation-specific Rights Engine evidence, then checks exact asset registration and the append-only decision ledger. It does not perform network media downloads or authorize production acquisition.
