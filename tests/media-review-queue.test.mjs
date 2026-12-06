@@ -5,6 +5,7 @@ import { buildMediaReviewQueue, validateMediaReviewDecision } from "../adapters/
 const candidate = {
   id: "openverse:asset-1",
   provider: "openverse",
+  mediaType: "IMAGE",
   title: "Industrial robot arm",
   creator: "Photographer",
   sourceAssetUrl: "https://example.org/photo/1",
@@ -20,10 +21,16 @@ test("builds a model-scoped queue without granting publication rights", () => {
   const queue = buildMediaReviewQueue({ modelId: "ur5e", candidates: [candidate], createdAt: "2026-11-22T12:00:00.000Z" });
   assert.equal(queue.modelId, "ur5e");
   assert.equal(queue.items[0].status, "review_required");
+  assert.equal(queue.items[0].mediaType, "IMAGE");
   assert.equal(queue.items[0].publicationEligible, false);
   assert.equal(queue.items[0].rightsEvidence, null);
   assert.equal(queue.items[0].checks.originalAssetPageReviewed, false);
   assert.equal(queue.publicationEligible, false);
+});
+
+test("rejects missing or unsupported media type", () => {
+  assert.throws(() => buildMediaReviewQueue({ modelId: "ur5e", candidates: [{ ...candidate, mediaType: undefined }] }), /candidate.mediaType/);
+  assert.throws(() => buildMediaReviewQueue({ modelId: "ur5e", candidates: [{ ...candidate, mediaType: "AUDIO" }] }), /TEXT, IMAGE or VIDEO/);
 });
 
 test("rejects unsafe URLs and duplicate candidate identities", () => {
