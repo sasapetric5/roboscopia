@@ -2,6 +2,8 @@
  * Build a human-review queue from discovery candidates.
  * This module never writes to the canonical robot catalog or grants media rights.
  */
+const MEDIA_TYPES = new Set(["TEXT", "IMAGE", "VIDEO"]);
+
 const REQUIRED_APPROVAL_FIELDS = [
   "reference",
   "reviewedAt",
@@ -39,9 +41,12 @@ export function buildMediaReviewQueue({ modelId, candidates, createdAt = new Dat
     const sourceAssetUrl = httpsUrl(candidate.sourceAssetUrl, "candidate.sourceAssetUrl");
     const mediaUrl = candidate.mediaUrl ? httpsUrl(candidate.mediaUrl, "candidate.mediaUrl") : null;
     const previewUrl = candidate.previewUrl ? httpsUrl(candidate.previewUrl, "candidate.previewUrl") : null;
+    const mediaType = requiredText(candidate.mediaType, "candidate.mediaType").toUpperCase();
+    if (!MEDIA_TYPES.has(mediaType)) throw new RangeError("candidate.mediaType must be TEXT, IMAGE or VIDEO");
     return {
       id,
       modelId: targetModelId,
+      mediaType,
       provider: requiredText(candidate.provider, "candidate.provider"),
       title: requiredText(candidate.title, "candidate.title"),
       creator: candidate.creator ?? null,
