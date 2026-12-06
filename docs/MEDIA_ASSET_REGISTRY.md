@@ -22,7 +22,7 @@ The initial event types are:
 - `ASSET_REGISTERED`: records exact identity and starts in `QUARANTINED`;
 - `RIGHTS_DECISION_LINKED`: links a separately evaluated rights decision to that exact asset.
 
-Every event has a sequence number, previous-event hash and SHA-256 event hash. Validation also checks each asset's decision-reference chain: the first decision must point to null and every later decision must point to the immediately preceding decision for that same asset. Duplicate or missing decision references are rejected. Non-quarantined decisions must retain a non-empty reviewer identity and valid review timestamp. Validation detects event edits, broken ordering, broken decision links, duplicate registrations and decisions that precede registration. The module returns new registry values rather than mutating existing events.
+Every event has a sequence number, previous-event hash and SHA-256 event hash. Validation also checks each asset's decision-reference chain: the first decision must point to null and every later decision must point to the immediately preceding decision for that same asset. Duplicate or missing decision references are rejected. Non-quarantined decisions must retain a non-empty reviewer identity and valid review timestamp. Event IDs must be unique, event timestamps must be valid and non-decreasing in ledger order, and the registered asset ID is recomputed from its source/type/URL/content hash. Validation detects event edits, forged asset identity, backdated events, broken ordering, broken decision links, duplicate registrations and decisions that precede registration. The module returns new registry values rather than mutating existing events.
 
 ## Rights boundary
 
