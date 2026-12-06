@@ -68,7 +68,7 @@ test("CNC components join the same comparison bridge and retain shared source id
       modelRef: { domain: "cnc", modelId: "haas-vf-2ss" },
       applicability: { scope: "model" },
       sourceIds: ["src-0021"]
-    }]
+    }] }
   });
   const result = await service.compare({ modelIds: ["haas-vf-2ss", "okuma-mu-s600v"] });
   assert.equal(result.ok, true);
