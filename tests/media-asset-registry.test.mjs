@@ -149,6 +149,46 @@ test("replaying the same decision reference is idempotent and conflicting reuse 
     ...input,
     decision: { ...input.decision, reasonCodes: ["DIFFERENT_BASIS"] }
   }), /different decision snapshot/);
+  assert.throws(() => appendMediaAssetRightsDecision(first.registry, {
+    ...input,
+    decision: { ...input.decision, conditions: ["NEW_CONDITION"] }
+  }), /different decision snapshot/);
+  assert.throws(() => appendMediaAssetRightsDecision(first.registry, {
+    ...input,
+    decision: { ...input.decision, permissions: { DISPLAY: true, DOWNLOAD: true } }
+  }), /different decision snapshot/);
+  assert.throws(() => appendMediaAssetRightsDecision(first.registry, {
+    ...input,
+    decision: { ...input.decision, evidence: {
+      ...input.decision.evidence, evidenceUrl: "https://attacker.example/license"
+    } }
+  }), /different decision snapshot/);
+});
+
+test("recovery after a lost response replays the persisted decision without a duplicate event", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const input = {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:recovery",
+    rightsState: "RESTRICTED",
+    occurredAt: "2026-12-06T12:10:00.000Z",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "RESTRICTED",
+      policyVersion: "1.0.0", reasonCodes: ["PRESERVE_ATTRIBUTION"],
+      conditions: ["PRESERVE_ATTRIBUTION"],
+      evidence: { reviewedBy: "recovery-reviewer", reviewedAt: "2026-12-06T12:05:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  };
+  const committed = appendMediaAssetRightsDecision(registered.registry, input);
+  // Simulate a worker restart: only the persisted registry survives; the
+  // caller has lost the response and retries the same immutable decision.
+  const recoveredRegistry = structuredClone(committed.registry);
+  const recovered = appendMediaAssetRightsDecision(recoveredRegistry, input);
+  assert.equal(recovered.duplicate, true);
+  assert.equal(recovered.registry.events.length, 2);
+  assert.equal(recovered.event.eventHash, committed.event.eventHash);
+  assert.equal(validateMediaAssetRegistry(recovered.registry).length, 0);
 });
 
 test("detects altered event history and does not allow silent edits", () => {
