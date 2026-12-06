@@ -20,6 +20,10 @@ Status: initial deterministic integration of the Media Asset Registry and Rights
 - The decision reference is a SHA-256 content identifier for the decision snapshot. It protects integrity when the snapshot is retained separately; it is not a digital signature and does not independently authenticate reviewer identity.
 - No automatic publication, canonical catalog mutation, or deployment is enabled.
 
+- A permission for an individual operation does not automatically authorize the same asset in a commercial context. When the caller marks `context.commercialContext: true`, the evidence must also explicitly set `commercialUseAllowed: true`.
+- Rights are scoped to the exact asset ID, media type, URL and SHA-256 hash. A changed URL or hash requires fresh asset-bound evidence and a new decision.
+- Operation permissions are independent: DISPLAY, DOWNLOAD and PROCESS do not imply one another. A verified negative permission prohibits only the operation it names.
+
 ## API
 
 `evaluateAndRecordMediaRights({ registry, assetId, source, rightsEvidence, operation, context, now })`
