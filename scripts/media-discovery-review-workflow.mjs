@@ -29,7 +29,12 @@ export function createMediaDiscoveryReviewWorkflow({
       throw new TypeError("discoveryResult.candidates must be an array");
     }
     providers.push(provider);
-    candidates.push(...result.candidates);
+    for (const candidate of result.candidates) {
+      if (!candidate || candidate.provider !== provider) {
+        throw new Error("Candidate provider must match its discovery result provider");
+      }
+      candidates.push(candidate);
+    }
   }
 
   const queue = buildMediaReviewQueue({ modelId, candidates, createdAt });
