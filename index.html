@@ -58,6 +58,28 @@
     .status-label{white-space:nowrap;color:#9ce8db;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
     footer{padding:30px 0 45px;color:#8195ad;font-size:12px;border-top:1px solid #ffffff12}
     footer .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+    /* Roboscopia high-tech visual layer */
+    .hero{isolation:isolate;min-height:650px;display:flex;align-items:center}
+    .hero .wrap{position:relative;width:min(var(--max),calc(100% - 40px));padding:12px 0}
+    .hero h1,.hero .lead,.hero .actions,.hero .micro,.hero .eyebrow{position:relative;z-index:2;max-width:66%}
+    .hero-stage{position:absolute;z-index:1;right:-26px;top:50%;width:min(48%,560px);aspect-ratio:1;transform:translateY(-48%);perspective:1000px;pointer-events:none}
+    .hero-stage:before{content:"";position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle,#2b9edb25 0,transparent 65%);filter:blur(12px)}
+    .stage-grid{position:absolute;inset:12%;border:1px solid #6bd8f02b;border-radius:50%;transform:rotateX(68deg) rotateZ(-18deg);box-shadow:0 0 0 18px #58c8f009,0 0 0 38px #58c8f006,0 0 48px #2aa9e51c}
+    .stage-orbit{position:absolute;inset:3% 17%;border:1px solid #65d8e344;border-radius:50%;transform:rotateY(68deg) rotateZ(28deg)}
+    .stage-orbit:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#7de8ed;box-shadow:0 0 18px #6de5ef;left:10%;top:22%}
+    .hero-robot{position:absolute;inset:8%;width:84%;height:84%;filter:drop-shadow(0 22px 24px #0009);transform:rotateY(-17deg) rotateX(4deg);transform-style:preserve-3d;animation:robot-float 7s ease-in-out infinite}
+    .stage-label{position:absolute;right:3%;bottom:14%;padding:9px 12px;border:1px solid #66d5e43b;border-radius:8px;background:#071827c9;color:#9feaf0;font-size:9px;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 10px 30px #0005}
+    .stage-label:before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:#6ce4df;box-shadow:0 0 10px #6ce4df}
+    @keyframes robot-float{0%,100%{transform:translateY(0) rotateY(-17deg) rotateX(4deg)}50%{transform:translateY(-11px) rotateY(-12deg) rotateX(2deg)}}
+    .card,.category,.principle,.status{transform-style:preserve-3d;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+    .card:hover{transform:translateY(-7px) perspective(900px) rotateX(2deg);border-color:#58c7e7;box-shadow:0 24px 55px #0006,0 0 22px #39bce51a}
+    .category:hover,.principle:hover{transform:translateY(-3px);border-color:#4c91b7;box-shadow:0 12px 28px #0004}
+    .btn{transition:transform .2s ease,box-shadow .2s ease,filter .2s ease}
+    .btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px #0005;filter:brightness(1.08)}
+    a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+    @media(max-width:760px){.hero{min-height:0;display:block;padding:56px 0 38px}.hero .wrap{padding:0}.hero h1,.hero .lead,.hero .actions,.hero .micro,.hero .eyebrow{max-width:100%}.hero-stage{position:relative;right:auto;top:auto;transform:none;width:min(100%,390px);margin:4px auto -28px}.stage-label{right:0;bottom:12%}}
+    @media(prefers-reduced-motion:reduce){.hero-robot{animation:none}.card,.category,.principle,.status,.btn{transition:none}}
     @media(max-width:760px){.navlinks{display:none}.hero{padding:76px 0 66px}.section{padding:58px 0}.section-head{display:block}.pillars{grid-template-columns:1fr}.categories{grid-template-columns:repeat(2,1fr)}.principles{grid-template-columns:1fr}.status{display:block}.status-label{display:inline-block;margin-top:16px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
   </style>
@@ -69,7 +91,7 @@
       <a class="brand" href="#" aria-label="ROBOSCOPIA home"><span class="mark" aria-hidden="true">◆</span><span>ROBOSCOPIA</span></a>
       <nav class="navlinks" aria-label="Main navigation">
         <a href="knowledge-base.html" data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</a>
-        <a href="knowledge-base.html#results" data-en="Compare robots" data-sr="Uporedi robote">Compare robots</a>
+        <a href="knowledge-base.html#results" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a>
         <a href="#platform" data-en="Platform" data-sr="Platforma">Platform</a>
         <a href="#domains" data-en="Technology" data-sr="Tehnologije">Technology</a>
         <a href="#principles" data-en="Principles" data-sr="Principi">Principles</a>
@@ -85,10 +107,26 @@
         <p class="lead" data-en="Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned." data-sr="Otkrijte industrijske robote, humanoidne robote, CNC sisteme i autonomne platforme kroz strukturisane specifikacije i poređenja sa povezanim izvorima. Vizuelni sadržaji i analiza uz pomoć veštačke inteligencije su planirani.">Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned.</p>
         <div class="actions">
           <a class="btn primary" href="knowledge-base.html" data-en="Explore Knowledge Base" data-sr="Istražite bazu znanja">Explore Knowledge Base</a>
-          <a class="btn secondary" href="knowledge-base.html#results" data-en="Compare robots" data-sr="Uporedi robote">Compare robots</a>
+          <a class="btn secondary" href="knowledge-base.html#results" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a>
           <a class="btn secondary" href="#principles" data-en="Our approach" data-sr="Naš pristup">Our approach</a>
         </div>
         <div class="micro" data-en="Independent project · Evidence-led information · International by design" data-sr="Nezavisan projekat · Informacije zasnovane na dokazima · Međunarodno usmerenje">Independent project · Evidence-led information · International by design</div>
+        <div class="hero-stage" aria-hidden="true">
+          <div class="stage-grid"></div><div class="stage-orbit"></div>
+          <svg class="hero-robot" viewBox="0 0 520 520" role="presentation" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9f4ff"/><stop offset=".42" stop-color="#6297b9"/><stop offset="1" stop-color="#18334e"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ef5f0"/><stop offset="1" stop-color="#3284d2"/></linearGradient><radialGradient id="core"><stop stop-color="#b6ffff"/><stop offset=".35" stop-color="#4ed6e8"/><stop offset="1" stop-color="#1473ad"/></radialGradient></defs>
+            <g stroke="#8bdff0" stroke-opacity=".45" stroke-width="2" fill="none"><path d="M260 42V12M260 508v-30M54 260H22M498 260h-32"/><circle cx="260" cy="260" r="202" stroke-dasharray="3 12"/></g>
+            <g stroke="#a9d8ed" stroke-width="5" stroke-linejoin="round">
+              <path fill="url(#shell)" d="M205 104 224 76 296 76 315 104 306 171 214 171Z"/><path fill="#102d48" d="M219 119 238 105 282 105 301 119 296 151 224 151Z"/><path fill="url(#core)" stroke="url(#edge)" d="M235 127h50v12h-50z"/><path fill="#6ce6eb" stroke="none" d="M248 130h24v5h-24z"/>
+              <path fill="url(#shell)" d="M205 178 315 178 347 218 329 330 191 330 173 218Z"/><path fill="#173b59" d="M222 195 298 195 316 222 302 292 218 292 204 222Z"/><path fill="url(#core)" stroke="url(#edge)" d="M239 221 281 221 290 260 230 260Z"/><path fill="none" stroke="#b9faff" stroke-width="3" d="M215 307h90M225 319h70"/>
+              <path fill="url(#shell)" d="M177 202 146 216 116 296 136 307 184 248Z"/><path fill="#244967" d="M116 286 91 344 111 355 145 305Z"/><circle cx="103" cy="355" r="17" fill="url(#core)"/>
+              <path fill="url(#shell)" d="M343 202 374 216 404 296 384 307 336 248Z"/><path fill="#244967" d="M404 286 429 344 409 355 375 305Z"/><circle cx="417" cy="355" r="17" fill="url(#core)"/>
+              <path fill="url(#shell)" d="M205 333 255 333 248 421 220 451 194 437Z"/><path fill="url(#shell)" d="M265 333 315 333 326 437 300 451 272 421Z"/><path fill="#173b59" d="M193 431h53l-2 23h-61zM276 431h53l10 23h-61z"/>
+            </g>
+            <g fill="none" stroke="url(#edge)" stroke-width="3"><path d="M195 181h130M184 215l-25 30M336 215l25 30M214 336h92"/><circle cx="260" cy="242" r="27" stroke-dasharray="4 7"/></g>
+          </svg>
+          <div class="stage-label">Robotics intelligence / 01</div>
+        </div>
       </div>
     </section>
     <section class="section" id="platform">
