@@ -93,3 +93,28 @@ test("does not mutate source or asset records", () => {
 });
 test("never allows catalog mutation", () => assert.equal(decide("VIDEO", "DISPLAY").catalogMutationAllowed, false));
 test("invalid media class is quarantined", () => assert.equal(decide("AUDIO", "DISPLAY").reasonCodes[0], "UNSUPPORTED_MEDIA_TYPE"));
+
+test("commercial-context display requires a separate commercial-use grant", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    context: { commercialContext: true, attributionProvided: true },
+    asset: { rightsEvidence: { permissions: { DISPLAY: true }, commercialUseAllowed: false } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "COMMERCIAL_CONTEXT_NOT_AUTHORIZED");
+});
+
+test("commercial-context display remains quarantined when commercial scope is missing", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    context: { commercialContext: true },
+    asset: { rightsEvidence: { permissions: { DISPLAY: true } } }
+  });
+  assert.equal(result.reasonCodes[0], "COMMERCIAL_CONTEXT_NOT_AUTHORIZED");
+});
+
+test("commercial-context display passes only with explicit operation and commercial grants", () => {
+  const result = decide("IMAGE", "DISPLAY", {
+    context: { commercialContext: true, attributionProvided: true },
+    asset: { rightsEvidence: { permissions: { DISPLAY: true }, commercialUseAllowed: true } }
+  });
+  assert.equal(result.status, "APPROVED");
+});
