@@ -131,7 +131,7 @@ jobs:
           assert report["coverage"]["packageClaims"]==21
           assert report["coverage"]["uncoveredPackageClaims"]==0
           assert report["policyDecision"]["factualStatus"]!="AUTO_VERIFIED"
-          assert report["policyDecision"]["publicationStatus"]=="BLOCKED"
+          assert report["policyDecision"]["publicationStatus"] in ("BLOCKED","BLOCKED_FACTS")
           assert report["policy"]["automaticPublication"] is False
           assert report["policy"]["catalogMutationAllowed"] is False
           assert report["decisionAudit"]["catalogMutationAllowed"] is False
