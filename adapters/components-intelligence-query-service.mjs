@@ -55,6 +55,16 @@ export function createComponentsIntelligenceQueryService({
   function getApplicableComponents(modelId, configurationId) {
     const model = intelligence.getModel(modelId);
     if (!model) return blocked("MODEL_NOT_REGISTERED", { modelId });
+    if (configurationId !== undefined) {
+      const canonicalRecord = model.domain === "robot"
+        ? robotDatabase.records.find(record => record.id === modelId)
+        : cncDatabase.records.find(record => record.id === modelId);
+      const configurations = Array.isArray(canonicalRecord?.configurations)
+        ? canonicalRecord.configurations : [];
+      const matches = configurations.filter(configuration => configuration?.id === configurationId);
+      if (typeof configurationId !== "string" || matches.length !== 1)
+        return blocked("UNKNOWN_OR_AMBIGUOUS_CONFIGURATION", { modelId, configurationId });
+    }
     const records = componentsByModel.get(modelId) ?? [];
     const selected = records.filter(component => {
       if (component.applicability.scope === "model") return true;
