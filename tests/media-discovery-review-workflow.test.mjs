@@ -8,6 +8,7 @@ const openverse = {
   candidates: [{
     id: "openverse:img-1",
     provider: "openverse",
+    mediaType: "IMAGE",
     title: "Industrial robot arm",
     sourceAssetUrl: "https://openverse.example/asset/1",
     mediaUrl: "https://cdn.example/robot.jpg",
@@ -26,6 +27,7 @@ const commons = {
   candidates: [{
     id: "wikimedia:22",
     provider: "wikimedia_commons",
+    mediaType: "IMAGE",
     title: "CNC machine",
     sourceAssetUrl: "https://commons.wikimedia.org/wiki/File:CNC.jpg",
     mediaUrl: "https://upload.wikimedia.org/cnc.jpg",
@@ -47,6 +49,7 @@ test("combines discovery provider results into a model-scoped human review queue
   assert.deepEqual(result.providers, ["openverse", "wikimedia_commons"]);
   assert.equal(result.queue.modelId, "robot-model-1");
   assert.ok(result.queue.items.every(item => item.status === "review_required"));
+  assert.ok(result.queue.items.every(item => item.mediaType === "IMAGE"));
   assert.ok(result.queue.items.every(item => item.rightsEvidence === null));
   assert.ok(result.queue.items.every(item => item.publicationEligible === false));
   assert.equal(result.publicationEligible, false);
