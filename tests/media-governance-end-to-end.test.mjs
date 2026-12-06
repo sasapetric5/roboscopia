@@ -152,6 +152,22 @@ test("end-to-end: discovery → human review → identified asset → operation-
   assert.equal(governed.publicationEligible, false);
   assert.equal(validateMediaAssetRegistry(governed.registry).length, 0);
   assert.equal(governed.registry.events.length, 2);
+
+  // 6. A retried identical governance operation must not append a duplicate
+  // decision event or rewrite the original audit record.
+  const replay = evaluateAndRecordMediaRights({
+    registry: governed.registry,
+    assetId: registered.event.assetId,
+    source: SOURCE,
+    rightsEvidence,
+    operation: "DISPLAY",
+    context: { attributionProvided: true },
+    now: NOW
+  });
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.registry.events.length, governed.registry.events.length);
+  assert.equal(replay.asset.decisionHistory.length, 1);
+  assert.equal(replay.registry.events[1].eventHash, governed.registry.events[1].eventHash);
 });
 
 test("rejects a candidate whose provider identity conflicts with its provider result", () => {
