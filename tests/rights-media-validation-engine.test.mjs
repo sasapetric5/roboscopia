@@ -40,6 +40,17 @@ test("missing license evidence is quarantined, not prohibited", () => {
 test("unknown operation permission is quarantined", () => {
   assert.equal(decide("IMAGE", "DOWNLOAD").reasonCodes[0], "OPERATION_PERMISSION_UNKNOWN");
 });
+
+test("positive permission without a verified rights decision is quarantined", () => {
+  for (const decisionVerified of [false, null, undefined]) {
+    const result = decide("IMAGE", "DISPLAY", {
+      asset: { rightsEvidence: { decisionVerified } }
+    });
+    assert.equal(result.status, "QUARANTINED");
+    assert.equal(result.reasonCodes[0], "RIGHTS_GRANT_NOT_VERIFIED");
+    assert.equal(result.catalogMutationAllowed, false);
+  }
+});
 test("explicit verified prohibition is PROHIBITED", () => {
   const r = decide("IMAGE", "DOWNLOAD", { asset: { rightsEvidence: { permissions: { DOWNLOAD: false } } } });
   assert.equal(r.status, "PROHIBITED");
