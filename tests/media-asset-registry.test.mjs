@@ -146,8 +146,8 @@ test("replaying the same decision reference is idempotent and conflicting reuse 
   assert.equal(replay.registry.events.length, first.registry.events.length);
   assert.equal(replay.event.eventHash, first.event.eventHash);
   assert.throws(() => appendMediaAssetRightsDecision(first.registry, {
-    ...input, rightsState: "APPROVED",
-    decision: { ...input.decision, status: "APPROVED" }
+    ...input,
+    decision: { ...input.decision, reasonCodes: ["DIFFERENT_BASIS"] }
   }), /different decision snapshot/);
 });
 
