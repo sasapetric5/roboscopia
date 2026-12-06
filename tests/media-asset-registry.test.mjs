@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createMediaAssetRegistry,
+  registerMediaAsset,
+  appendMediaAssetRightsDecision,
+  getMediaAsset,
+  validateMediaAssetRegistry
+} from "../scripts/media-asset-registry.mjs";
+
+const hashA = "a".repeat(64);
+const hashB = "b".repeat(64);
+const base = {
+  sourceId: "manufacturer:example",
+  sourceDocumentId: "doc:catalog-2026",
+  mediaType: "IMAGE",
+  assetUrl: "https://cdn.example.org/robot.jpg",
+  contentSha256: hashA,
+  discoveredAt: "2026-12-06T12:00:00.000Z"
+};
+
+test("registers a distinct asset with exact identity and fail-closed defaults", () => {
+  const result = registerMediaAsset(createMediaAssetRegistry(), base);
+  assert.equal(result.duplicate, false);
+  assert.match(result.event.assetId, /^media_[a-f0-9]{32}$/);
+  assert.equal(result.event.rightsState, "QUARANTINED");
+  assert.equal(result.event.publicationEligible, false);
+  assert.equal(validateMediaAssetRegistry(result.registry).length, 0);
+});
+
+test("registration is idempotent for the same source, type, URL and content hash", () => {
+  const first = registerMediaAsset(createMediaAssetRegistry(), base);
+  const second = registerMediaAsset(first.registry, { ...base, discoveredAt: "2026-12-06T13:00:00.000Z" });
+  assert.equal(second.duplicate, true);
+  assert.equal(second.event.assetId, first.event.assetId);
+  assert.equal(second.registry.events.length, 1);
+});
+
+test("same page can register separate image and video assets", () => {
+  let registry = createMediaAssetRegistry();
+  const image = registerMediaAsset(registry, base);
+  registry = image.registry;
+  const video = registerMediaAsset(registry, {
+    ...base, mediaType: "VIDEO", assetUrl: "https://cdn.example.org/demo.mp4", contentSha256: hashB
+  });
+  assert.notEqual(image.event.assetId, video.event.assetId);
+  assert.equal(video.registry.events.length, 2);
+});
+
+test("rejects missing hashes, invalid media types and non-HTTPS asset URLs", () => {
+  const registry = createMediaAssetRegistry();
+  assert.throws(() => registerMediaAsset(registry, { ...base, contentSha256: "" }), /contentSha256/);
+  assert.throws(() => registerMediaAsset(registry, { ...base, mediaType: "AUDIO" }), /mediaType/);
+  assert.throws(() => registerMediaAsset(registry, { ...base, assetUrl: "http://example.org/a.jpg" }), /HTTPS/);
+});
+
+test("records rights decisions as new events and preserves decision history", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const linked = appendMediaAssetRightsDecision(registered.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:001",
+    rightsState: "RESTRICTED",
+    occurredAt: "2026-12-06T12:10:00.000Z",
+    decision: {
+      assetId: registered.event.assetId,
+      mediaType: "IMAGE",
+      status: "RESTRICTED",
+      policyVersion: "1.0.0",
+      reasonCodes: ["PRESERVE_ATTRIBUTION"],
+      catalogMutationAllowed: false
+    }
+  });
+  const snapshot = getMediaAsset(linked.registry, registered.event.assetId);
+  assert.equal(snapshot.rightsState, "RESTRICTED");
+  assert.equal(snapshot.rightsDecisionRef, "rights-decision:001");
+  assert.equal(snapshot.decisionHistory.length, 1);
+  assert.equal(snapshot.publicationEligible, false);
+  assert.equal(validateMediaAssetRegistry(linked.registry).length, 0);
+});
+
+test("cannot link a decision to another asset, media type or mutable catalog decision", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const common = {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:bad",
+    rightsState: "APPROVED",
+    decision: {
+      assetId: "media_other",
+      mediaType: "VIDEO",
+      status: "APPROVED",
+      policyVersion: "1.0.0",
+      catalogMutationAllowed: false
+    }
+  };
+  assert.throws(() => appendMediaAssetRightsDecision(registered.registry, common), /exact registered asset/);
+  assert.throws(() => appendMediaAssetRightsDecision(registered.registry, {
+    ...common, decision: { ...common.decision, assetId: registered.event.assetId, mediaType: "IMAGE", catalogMutationAllowed: true }
+  }), /forbid catalog mutation/);
+});
+
+test("detects altered event history and does not allow silent edits", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const altered = structuredClone(registered.registry);
+  altered.events[0].assetUrl = "https://attacker.example/changed.jpg";
+  assert.ok(validateMediaAssetRegistry(altered).some(error => error.includes("Event hash mismatch")));
+  assert.throws(() => registerMediaAsset(altered, { ...base, contentSha256: "c".repeat(64) }), /integrity failure/);
+});
+
+test("unknown asset lookup returns null", () => {
+  assert.equal(getMediaAsset(createMediaAssetRegistry(), "missing"), null);
+});
