@@ -131,6 +131,20 @@ export function appendMediaAssetRightsDecision(registry, input = {}) {
   if (decision.catalogMutationAllowed !== false) {
     throw new Error("Linked rights decision must explicitly forbid catalog mutation");
   }
+  const existingDecision = registry.events.find(event =>
+    event.type === "RIGHTS_DECISION_LINKED" &&
+    event.assetId === assetId &&
+    event.decisionRef === decisionRef
+  );
+  if (existingDecision) {
+    const sameSnapshot = existingDecision.rightsState === rightsState &&
+      existingDecision.policyVersion === decision.policyVersion &&
+      JSON.stringify(existingDecision.reasonCodes) === JSON.stringify(Array.isArray(decision.reasonCodes) ? decision.reasonCodes : []) &&
+      (existingDecision.reviewedBy ?? null) === (decision.evidence?.reviewedBy ?? null) &&
+      (existingDecision.reviewedAt ?? null) === (decision.evidence?.reviewedAt ?? null);
+    if (!sameSnapshot) throw new Error("Decision reference already exists with a different decision snapshot");
+    return { registry, event: existingDecision, duplicate: true };
+  }
   const occurredAt = validTimestamp(input.occurredAt ?? new Date().toISOString(), "occurredAt");
   const latest = [...registry.events].reverse().find(event => event.assetId === assetId && event.type === "RIGHTS_DECISION_LINKED");
   const eventData = {
