@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateMediaRightsDecision } from "../scripts/rights-media-validation-engine.mjs";
+
+const NOW = "2026-12-06T12:00:00.000Z";
+const HASH = "a".repeat(64);
+function fixture(mediaType = "IMAGE", operation = "DISPLAY", overrides = {}) {
+  const source = { id: "src-1", reviewStatus: "verified" };
+  const asset = {
+    id: "asset-1", sourceId: "src-1", mediaType,
+    url: "https://media.example/asset", sha256: "b".repeat(64),
+    rightsEvidence: {
+      assetId: "asset-1", assetSha256: "b".repeat(64), mediaType,
+      assetUrl: "https://media.example/asset",
+      evidenceUrl: "https://media.example/rights", evidenceSha256: HASH,
+      locator: "Official media license, section 3", evidenceKind: "official_license",
+      reviewedBy: "reviewer-1", reviewedAt: "2026-12-01T00:00:00.000Z",
+      decisionBasis: "Explicit asset-level license grant", decisionVerified: true,
+      permissions: { DISPLAY: true }
+    }
+  };
+  Object.assign(asset, overrides.asset ?? {});
+  if (overrides.asset?.rightsEvidence) asset.rightsEvidence = { ...asset.rightsEvidence, ...overrides.asset.rightsEvidence,
+    permissions: { ...asset.rightsEvidence.permissions, ...overrides.asset.rightsEvidence.permissions } };
+  return { source: { ...source, ...overrides.source }, asset, operation,
+    context: overrides.context ?? {}, now: overrides.now ?? NOW };
+}
+const decide = (type, op, overrides) => evaluateMediaRightsDecision(fixture(type, op, overrides));
+
+test("approves explicitly licensed exact image display", () => assert.equal(decide("IMAGE", "DISPLAY").status, "APPROVED"));
+test("supports text, image and video as separate media classes", () => {
+  for (const type of ["TEXT", "IMAGE", "VIDEO"]) assert.equal(decide(type, "DISPLAY").status, "APPROVED");
+});
+test("missing license evidence is quarantined, not prohibited", () => {
+  assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: null } }).status, "QUARANTINED");
+});
+test("unknown operation permission is quarantined", () => {
+  assert.equal(decide("IMAGE", "DOWNLOAD").reasonCodes[0], "OPERATION_PERMISSION_UNKNOWN");
+});
+test("explicit verified prohibition is PROHIBITED", () => {
+  const r = decide("IMAGE", "DOWNLOAD", { asset: { rightsEvidence: { permissions: { DOWNLOAD: false } } } });
+  assert.equal(r.status, "PROHIBITED");
+});
+test("unverified negative permission is unknown, not prohibited", () => {
+  const r = decide("IMAGE", "DOWNLOAD", { asset: { rightsEvidence: { permissions: { DOWNLOAD: false }, decisionVerified: false } } });
+  assert.equal(r.status, "QUARANTINED");
+});
+test("rejects evidence bound to another asset", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { assetId: "other" } } }).reasonCodes[0], "ASSET_RIGHTS_SCOPE_MISMATCH"));
+test("rejects evidence bound to another hash", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { assetSha256: "c".repeat(64) } } }).reasonCodes[0], "ASSET_RIGHTS_SCOPE_MISMATCH"));
+test("rejects media type mismatch", () => assert.equal(decide("VIDEO", "DISPLAY", { asset: { rightsEvidence: { mediaType: "IMAGE" } } }).reasonCodes[0], "ASSET_RIGHTS_SCOPE_MISMATCH"));
+test("rejects unverified source", () => assert.equal(decide("IMAGE", "DISPLAY", { source: { reviewStatus: "pending" } }).reasonCodes[0], "SOURCE_NOT_VERIFIED"));
+test("requires provenance and reviewer", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { reviewedBy: "" } } }).reasonCodes[0], "RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE"));
+test("rejects future-dated review", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { reviewedAt: "2027-01-01T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_REVIEW_FROM_FUTURE"));
+test("rejects expired evidence", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { validUntil: "2026-12-05T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_EXPIRED"));
+test("revoked evidence is quarantined", () => assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { revokedAt: "2026-12-05T00:00:00Z" } } }).reasonCodes[0], "RIGHTS_REVOKED"));
+test("video embed requires platform terms review", () => {
+  assert.equal(decide("VIDEO", "EMBED", { asset: { rightsEvidence: { permissions: { EMBED: true } } } }).reasonCodes[0], "VIDEO_EMBED_TERMS_NOT_REVIEWED");
+});
+test("video embed can pass with explicit permission and reviewed terms", () => {
+  assert.equal(decide("VIDEO", "EMBED", { asset: { rightsEvidence: { permissions: { EMBED: true } } }, context: { platformEmbedTermsReviewed: true } }).status, "APPROVED");
+});
+test("video embed permission does not authorize download", () => {
+  assert.equal(decide("VIDEO", "DOWNLOAD", { asset: { rightsEvidence: { permissions: { DOWNLOAD: true } } } }).reasonCodes[0], "VIDEO_DOWNLOAD_NOT_CONFIRMED");
+});
+test("video download requires separate authorization", () => {
+  assert.equal(decide("VIDEO", "DOWNLOAD", { asset: { rightsEvidence: { permissions: { DOWNLOAD: true } } }, context: { downloadAuthorizationConfirmed: true } }).status, "APPROVED");
+});
+test("text full republication requires a separate review", () => {
+  assert.equal(decide("TEXT", "REDISTRIBUTE", { asset: { rightsEvidence: { permissions: { REDISTRIBUTE: true } } } }).reasonCodes[0], "TEXT_REPUBLICATION_NOT_REVIEWED");
+});
+test("image derivative requires explicit derivative grant", () => {
+  assert.equal(decide("IMAGE", "DERIVATIVE", { asset: { rightsEvidence: { permissions: { DERIVATIVE: true } } } }).reasonCodes[0], "DERIVATIVE_SCOPE_NOT_CONFIRMED");
+});
+test("attribution condition blocks display until supplied", () => {
+  assert.equal(decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { attributionRequired: true } } }).reasonCodes[0], "ATTRIBUTION_REQUIRED");
+});
+test("attribution is recorded as a condition", () => {
+  const r = decide("IMAGE", "DISPLAY", { asset: { rightsEvidence: { attributionRequired: true } }, context: { attributionProvided: true } });
+  assert.equal(r.status, "RESTRICTED");
+  assert.ok(r.conditions.includes("PRESERVE_ATTRIBUTION"));
+});
+test("robots or image recognition cannot create rights permission", () => {
+  assert.equal(decide("IMAGE", "DOWNLOAD", { context: { robotsAllowed: true, imageRecognitionSaysFree: true } }).status, "QUARANTINED");
+});
+test("does not mutate source or asset records", () => {
+  const input = fixture("IMAGE", "DISPLAY");
+  const before = JSON.stringify(input);
+  evaluateMediaRightsDecision(input);
+  assert.equal(JSON.stringify(input), before);
+});
+test("never allows catalog mutation", () => assert.equal(decide("VIDEO", "DISPLAY").catalogMutationAllowed, false));
+test("invalid media class is quarantined", () => assert.equal(decide("AUDIO", "DISPLAY").reasonCodes[0], "UNSUPPORTED_MEDIA_TYPE"));
