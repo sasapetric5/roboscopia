@@ -15,3 +15,32 @@ test("external link to a different URL is blocked", () => { const result = evalu
 test("document reproduction is blocked when no explicit asset rights exist", () => { const result = evaluateRightsPublicationGate({ source, document, factualDecision: verified, assets: [{ assetId: "pdf", mode: "document_copy", rightsEvidence: null }] }); assert.equal(result.status, "BLOCKED"); assert.equal(result.publishEligible, false); });
 test("unverified factual claims block publication", () => { const pending = evaluateFactualVerification({ checks: {} }); const result = evaluateRightsPublicationGate({ source, document, factualDecision: pending, assets: [] }); assert.equal(result.reasonCodes[0], "FACTS_NOT_AUTO_VERIFIED"); });
 test("unverified source blocks automatic publication", () => { const result = evaluateRightsPublicationGate({ source: { ...source, reviewStatus: "pending" }, document, factualDecision: verified, assets: [] }); assert.equal(result.reasonCodes[0], "SOURCE_NOT_VERIFIED_PRIMARY"); });
+
+test("conditional asset rights are not silently treated as publication approval", () => {
+  const rightsEvidence = {
+    documentId: "doc-1",
+    assetId: "image-1",
+    documentSha256: "a".repeat(64),
+    documentUrl: document.url,
+    url: "https://maker.example/rights",
+    sha256: "b".repeat(64),
+    locator: "license section",
+    evidenceKind: "license",
+    licenseId: "CC-BY-4.0",
+    permissions: { publicDisplay: true },
+  };
+  const result = evaluateRightsPublicationGate({
+    source,
+    document,
+    factualDecision: verified,
+    assets: [{
+      assetId: "image-1",
+      mode: "image_display",
+      rightsEvidence,
+      context: { attributionProvided: true },
+    }],
+  });
+  assert.equal(result.assets[0].status, "RESTRICTED");
+  assert.equal(result.publishEligible, false);
+  assert.ok(result.reasonCodes.includes("RIGHTS_CONDITIONS_REQUIRE_EXPLICIT_CLEARANCE"));
+});
