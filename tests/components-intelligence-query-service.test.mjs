@@ -146,3 +146,13 @@ test("cross-domain comparison preserves each model's domain and claim provenance
   assert.equal(result.claimEvidence.go2.every(claim => claim.domain === "robot"), true);
   assert.equal(result.claimEvidence["haas-vf-2ss"].every(claim => claim.domain === "cnc"), true);
 });
+
+
+test("empty component manifest cannot be presented as a successful integration", () => {
+  const service = createComponentsIntelligenceQueryService({
+    robotDatabase: robots, cncDatabase: cnc, componentManifest: { components: [] }
+  });
+  assert.equal(service.ok, false);
+  assert.equal(service.code, "COMPONENT_INTEGRATION_BLOCKED");
+  assert.equal(service.audit.status, "review_required");
+});
