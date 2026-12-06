@@ -105,7 +105,7 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.policy.catalogMutationAllowed, false);
   assert.equal(result.policyDecision.factualStatus, "ESCALATED");
   assert.equal(result.policyDecision.reviewRequired, true);
-  assert.equal(result.policyDecision.publicationStatus, "BLOCKED");
+  assert.equal(result.policyDecision.publicationStatus, "BLOCKED_FACTS");
   assert.equal(result.policyDecision.automaticPublicationEligible, false);
   assert.equal(result.publicationReadiness.decision, "quarantine");
   assert.equal(result.publicationReadiness.publishEligible, false);
