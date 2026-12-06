@@ -25,8 +25,10 @@ export function evaluateRightsPublicationGate({ source, document, factualDecisio
     const decision = evaluateRightsDecision({ source, document: assetDocument, operation, context: asset.context ?? {}, now });
     decisions.push({ assetId: asset.assetId ?? null, mode: asset.mode, ...decision, copied: true });
   }
-  const denied = decisions.filter((decision) => !["APPROVED", "RESTRICTED"].includes(decision.status));
   const conditional = decisions.filter((decision) => decision.status === "RESTRICTED");
+  // Conditional grants are not auto-publishable: the caller must resolve and
+  // preserve their obligations in a separate, auditable rights workflow.
+  const denied = decisions.filter((decision) => decision.status !== "APPROVED");
   const eligible = denied.length === 0;
-  return { engineVersion: "1.0.0", status: eligible ? (conditional.length ? "APPROVED_WITH_CONDITIONS" : "APPROVED") : "BLOCKED", publishEligible: eligible, reasonCodes: denied.flatMap((decision) => decision.reasonCodes ?? []), assets: decisions, counts: { assets: decisions.length, approved: decisions.filter((item) => item.status === "APPROVED").length, conditional: conditional.length, blocked: denied.length }, factualDecisionUsed: factualDecision.status, sourceId: source.id, documentId: document.id, publicationActionPerformed: false, catalogMutationAllowed: false };
+  return { engineVersion: "1.0.0", status: eligible ? (conditional.length ? "APPROVED_WITH_CONDITIONS" : "APPROVED") : "BLOCKED", publishEligible: eligible, reasonCodes: denied.flatMap((decision) => decision.status === "RESTRICTED" ? ["RIGHTS_CONDITIONS_REQUIRE_EXPLICIT_CLEARANCE"] : (decision.reasonCodes ?? [])), assets: decisions, counts: { assets: decisions.length, approved: decisions.filter((item) => item.status === "APPROVED").length, conditional: conditional.length, blocked: denied.length }, factualDecisionUsed: factualDecision.status, sourceId: source.id, documentId: document.id, publicationActionPerformed: false, catalogMutationAllowed: false };
 }
