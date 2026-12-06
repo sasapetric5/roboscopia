@@ -108,6 +108,10 @@ export function evaluateMediaRightsDecision({
     return quarantine("COMMERCIAL_CONTEXT_NOT_AUTHORIZED", "Permission for the requested operation does not by itself authorize use in a commercial context.", mediaType, operation);
   }
 
+  if (context.isDerivative === true && operation !== "DERIVATIVE") {
+    return quarantine("DERIVATIVE_OPERATION_REQUIRED", "Crops, thumbnails, previews and other transformed media must pass the derivative-use gate; display permission alone is insufficient.", mediaType, operation);
+  }
+
   const conditions = [];
   if (["DISPLAY", "REDISTRIBUTE", "DERIVATIVE"].includes(operation) && evidence.attributionRequired === true) {
     if (context.attributionProvided !== true) return quarantine("ATTRIBUTION_REQUIRED", "Required attribution has not been supplied.", mediaType, operation);
@@ -118,6 +122,13 @@ export function evaluateMediaRightsDecision({
   }
   if (operation === "DERIVATIVE" && evidence.derivativesAllowed !== true) {
     return quarantine("DERIVATIVE_SCOPE_NOT_CONFIRMED", "Adaptation or derivative use is not explicitly covered.", mediaType, operation);
+  }
+  if (evidence.shareAlikeRequired === true && context.isDerivative === true &&
+      ["DERIVATIVE", "REDISTRIBUTE"].includes(operation)) {
+    if (context.shareAlikeApplied !== true) {
+      return quarantine("SHARE_ALIKE_CONDITION_NOT_MET", "A derivative under ShareAlike terms must retain the required compatible licence.", mediaType, operation);
+    }
+    conditions.push("PRESERVE_SHARE_ALIKE");
   }
   if (mediaType === "VIDEO" && operation === "EMBED" && context.platformEmbedTermsReviewed !== true) {
     return quarantine("VIDEO_EMBED_TERMS_NOT_REVIEWED", "Video embedding requires review of the platform's applicable embed terms.", mediaType, operation);
