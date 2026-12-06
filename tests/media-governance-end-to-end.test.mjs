@@ -169,3 +169,70 @@ test("rejects a candidate whose provider identity conflicts with its provider re
     createdAt: NOW
   }), /Candidate provider must match/);
 });
+
+
+test("each media asset on the same model page receives an independent rights decision", () => {
+  const registry0 = createMediaAssetRegistry();
+  const imageHash = "c".repeat(64);
+  const videoHash = "d".repeat(64);
+  const image = registerMediaAsset(registry0, {
+    sourceId: SOURCE.id,
+    sourceDocumentId: "model-page:ur5e",
+    mediaType: "IMAGE",
+    assetUrl: "https://media.example/ur5e-photo.jpg",
+    contentSha256: imageHash,
+    discoveredAt: NOW
+  });
+  const video = registerMediaAsset(image.registry, {
+    sourceId: SOURCE.id,
+    sourceDocumentId: "model-page:ur5e",
+    mediaType: "VIDEO",
+    assetUrl: "https://media.example/ur5e-demo.mp4",
+    contentSha256: videoHash,
+    discoveredAt: NOW
+  });
+  assert.notEqual(image.event.assetId, video.event.assetId);
+
+  const imageEvidence = {
+    assetId: image.event.assetId,
+    assetSha256: imageHash,
+    mediaType: "IMAGE",
+    assetUrl: "https://media.example/ur5e-photo.jpg",
+    evidenceUrl: "https://license.example/asset-terms",
+    evidenceSha256: "e".repeat(64),
+    locator: "Asset-specific grant, clause 2",
+    evidenceKind: "reviewed_license",
+    reviewedBy: "reviewer-1",
+    reviewedAt: NOW,
+    decisionBasis: "Explicit permission for this exact image",
+    decisionVerified: true,
+    permissions: { DISPLAY: true }
+  };
+
+  const imageDecision = evaluateAndRecordMediaRights({
+    registry: video.registry,
+    assetId: image.event.assetId,
+    source: SOURCE,
+    rightsEvidence: imageEvidence,
+    operation: "DISPLAY",
+    now: NOW
+  });
+  assert.equal(imageDecision.decision.status, "APPROVED");
+
+  const videoDecision = evaluateAndRecordMediaRights({
+    registry: imageDecision.registry,
+    assetId: video.event.assetId,
+    source: SOURCE,
+    rightsEvidence: null,
+    operation: "DISPLAY",
+    now: NOW
+  });
+  assert.equal(videoDecision.decision.status, "QUARANTINED");
+  assert.equal(videoDecision.decision.reasonCodes[0], "ASSET_RIGHTS_EVIDENCE_MISSING");
+
+  assert.equal(getMediaAsset(videoDecision.registry, image.event.assetId).rightsState, "APPROVED");
+  assert.equal(getMediaAsset(videoDecision.registry, video.event.assetId).rightsState, "QUARANTINED");
+  assert.equal(getMediaAsset(videoDecision.registry, image.event.assetId).publicationEligible, false);
+  assert.equal(getMediaAsset(videoDecision.registry, video.event.assetId).publicationEligible, false);
+  assert.equal(validateMediaAssetRegistry(videoDecision.registry).length, 0);
+});
