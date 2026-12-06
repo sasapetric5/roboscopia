@@ -199,7 +199,7 @@ export function runParol6EvidencePipeline({
     conflictDetected: payloadWordingConflict || (matchingReport.sourceConflicts?.length ?? 0) > 0,
   };
   const riskSignals = [
-    ...(payloadWordingConflict ? ["AMBIGUOUS_QUALIFIER"] : []),
+    ...(payloadWordingConflict ? ["SOURCE_CONFLICT", "AMBIGUOUS_QUALIFIER"] : []),
     ...((matchingReport.sourceConflicts?.length ?? 0) > 0 ? ["SOURCE_CONFLICT"] : []),
   ];
   const factualDecision = evaluateFactualVerification({
