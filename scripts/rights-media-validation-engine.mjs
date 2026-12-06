@@ -88,6 +88,9 @@ export function evaluateMediaRightsDecision({
     };
   }
   if (permission !== true) return quarantine("OPERATION_PERMISSION_UNKNOWN", "No verified explicit permission exists for this operation; absence is not treated as a prohibition.", mediaType, operation);
+  if (context.commercialContext === true && evidence.commercialUseAllowed !== true) {
+    return quarantine("COMMERCIAL_CONTEXT_NOT_AUTHORIZED", "Permission for the requested operation does not by itself authorize use in a commercial context.", mediaType, operation);
+  }
 
   const conditions = [];
   if (["DISPLAY", "REDISTRIBUTE", "DERIVATIVE"].includes(operation) && evidence.attributionRequired === true) {
