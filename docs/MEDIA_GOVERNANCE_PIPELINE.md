@@ -8,7 +8,7 @@ Status: initial deterministic integration of the Media Asset Registry and Rights
 2. A caller must lawfully obtain the media bytes and independently calculate the SHA-256 content hash before registration.
 3. `registerMediaAsset` creates a separate quarantined record for each exact source/type/URL/hash identity.
 4. `evaluateAndRecordMediaRights` loads that registered identity, checks the canonical source ID, and invokes the Rights & Media Validation Engine for one requested operation.
-5. The resulting operation-specific decision is linked to the asset in the append-only registry using a content-addressed decision reference.
+5. The resulting operation-specific decision is linked to the asset in the append-only registry using a content-addressed decision reference. Retrying the same decision snapshot is idempotent: the original event is returned and no duplicate audit event is appended; conflicting reuse of a decision reference is rejected.
 6. Missing or incomplete evidence remains quarantined. The registry never sets publication eligibility to true.
 
 ## Important boundaries
