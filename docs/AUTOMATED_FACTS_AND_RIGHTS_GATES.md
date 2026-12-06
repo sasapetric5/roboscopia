@@ -11,10 +11,10 @@ Roboscopia uses two independent decisions.
 - An external link must match the canonical document URL and is marked copied=false.
 - Document copies require REDISTRIBUTE; images/videos require PUBLIC_DISPLAY permission under the existing strict Rights Decision Engine.
 - Unknown, incomplete, mismatched, expired or revoked rights fail closed.
-- Restricted licenses are eligible only with their listed conditions; this gate does not itself publish anything.
+- Conditional or restricted grants are not auto-publishable; they are blocked until a separate auditable workflow explicitly clears and preserves every obligation. This gate does not itself publish anything.
 - Both modules are pure/read-only: publicationActionPerformed and catalogMutationAllowed remain false.
 
-## Test
+The rights gate evaluates reuse of source assets only; it does not itself grant copyright permission for structured factual claims. A zero-asset result must not be interpreted as permission to reproduce the source document.\n\n## Test
 
 Run: node --test tests/automated-publication-gates.test.mjs
 
