@@ -77,8 +77,32 @@ test("records rights decisions as new events and preserves decision history", ()
   assert.equal(snapshot.decisionHistory.length, 1);
   assert.equal(linked.event.reviewedBy, "reviewer-42");
   assert.equal(linked.event.reviewedAt, "2026-12-06T12:05:00.000Z");
-  assert.equal(snapshot.publicationEligible, false);
-  assert.equal(validateMediaAssetRegistry(linked.registry).length, 0);
+  assert.equal(snapshot.decisionHistory[0].reviewedBy, "reviewer-42");
+  assert.equal(snapshot.decisionHistory[0].reviewedAt, "2026-12-06T12:05:00.000Z");
+  assert.equal(snapshot.decisionHistory[0].previousDecisionRef, null);
+
+  const second = appendMediaAssetRightsDecision(linked.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:002",
+    rightsState: "APPROVED",
+    occurredAt: "2026-12-06T12:20:00.000Z",
+    decision: {
+      assetId: registered.event.assetId,
+      mediaType: "IMAGE",
+      status: "APPROVED",
+      policyVersion: "1.0.0",
+      reasonCodes: [],
+      evidence: { reviewedBy: "reviewer-77", reviewedAt: "2026-12-06T12:15:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  });
+  const updated = getMediaAsset(second.registry, registered.event.assetId);
+  assert.equal(updated.decisionHistory.length, 2);
+  assert.equal(updated.decisionHistory[1].previousDecisionRef, "rights-decision:001");
+  assert.equal(updated.decisionHistory[1].reviewedBy, "reviewer-77");
+  assert.equal(updated.decisionHistory[0].decisionRef, "rights-decision:001");
+  assert.equal(updated.publicationEligible, false);
+  assert.equal(validateMediaAssetRegistry(second.registry).length, 0);
 });
 
 test("cannot link a decision to another asset, media type or mutable catalog decision", () => {
