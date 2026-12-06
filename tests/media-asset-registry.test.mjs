@@ -231,6 +231,24 @@ test("detects forged asset identity and backdated events after hashes are recomp
   assert.ok(validateMediaAssetRegistry(backdated).some(error => error.includes("timestamp order violation")));
 });
 
+test("append operations reject duplicate event IDs and backdated ledger events", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  assert.throws(() => registerMediaAsset(registered.registry, {
+    ...base, assetUrl: "https://cdn.example.org/older.jpg",
+    contentSha256: hashB, discoveredAt: "2026-12-06T11:59:00.000Z"
+  }), /cannot precede the previous ledger event/);
+  assert.throws(() => appendMediaAssetRightsDecision(registered.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:backdated",
+    rightsState: "QUARANTINED",
+    occurredAt: "2026-12-06T11:59:00.000Z",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "QUARANTINED",
+      policyVersion: "1.0.0", reasonCodes: [], catalogMutationAllowed: false
+    }
+  }), /cannot precede the previous ledger event/);
+});
+
 test("unknown asset lookup returns null", () => {
   assert.equal(getMediaAsset(createMediaAssetRegistry(), "missing"), null);
 });
