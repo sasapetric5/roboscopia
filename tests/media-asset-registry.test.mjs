@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   createMediaAssetRegistry,
   registerMediaAsset,
@@ -131,6 +132,66 @@ test("detects altered event history and does not allow silent edits", () => {
   altered.events[0].assetUrl = "https://attacker.example/changed.jpg";
   assert.ok(validateMediaAssetRegistry(altered).some(error => error.includes("Event hash mismatch")));
   assert.throws(() => registerMediaAsset(altered, { ...base, contentSha256: "c".repeat(64) }), /integrity failure/);
+});
+
+test("detects a broken decision chain even when event hashes are recomputed", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const first = appendMediaAssetRightsDecision(registered.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:chain-001",
+    rightsState: "RESTRICTED",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "RESTRICTED",
+      policyVersion: "1.0.0", reasonCodes: [],
+      evidence: { reviewedBy: "reviewer-a", reviewedAt: "2026-12-06T12:05:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  });
+  const second = appendMediaAssetRightsDecision(first.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:chain-002",
+    rightsState: "APPROVED",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "APPROVED",
+      policyVersion: "1.0.0", reasonCodes: [],
+      evidence: { reviewedBy: "reviewer-b", reviewedAt: "2026-12-06T12:15:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  });
+  const altered = structuredClone(second.registry);
+  altered.events[2].previousDecisionRef = "rights-decision:forged";
+  let previousHash = null;
+  for (const event of altered.events) {
+    event.previousEventHash = previousHash;
+    const { eventHash, ...hashable } = event;
+    const recalculated = createHash("sha256").update(JSON.stringify(hashable)).digest("hex");
+    event.eventHash = recalculated;
+    previousHash = recalculated;
+  }
+  assert.ok(validateMediaAssetRegistry(altered).some(error => error.includes("Previous decision reference mismatch")));
+  assert.throws(() => appendMediaAssetRightsDecision(altered, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:chain-003",
+    rightsState: "QUARANTINED",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "QUARANTINED",
+      policyVersion: "1.0.0", reasonCodes: [], catalogMutationAllowed: false
+    }
+  }), /integrity failure/);
+});
+
+test("reviewed decisions require reviewer identity and a valid review timestamp", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const linked = appendMediaAssetRightsDecision(registered.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:missing-reviewer",
+    rightsState: "APPROVED",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "APPROVED",
+      policyVersion: "1.0.0", reasonCodes: [], catalogMutationAllowed: false
+    }
+  });
+  assert.ok(validateMediaAssetRegistry(linked.registry).some(error => error.includes("reviewer identity and timestamp")));
 });
 
 test("unknown asset lookup returns null", () => {
