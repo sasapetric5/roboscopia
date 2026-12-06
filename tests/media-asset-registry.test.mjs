@@ -194,6 +194,43 @@ test("reviewed decisions require reviewer identity and a valid review timestamp"
   assert.ok(validateMediaAssetRegistry(linked.registry).some(error => error.includes("reviewer identity and timestamp")));
 });
 
+test("detects forged asset identity and backdated events after hashes are recomputed", () => {
+  const registered = registerMediaAsset(createMediaAssetRegistry(), base);
+  const linked = appendMediaAssetRightsDecision(registered.registry, {
+    assetId: registered.event.assetId,
+    decisionRef: "rights-decision:chronology",
+    rightsState: "RESTRICTED",
+    occurredAt: "2026-12-06T12:10:00.000Z",
+    decision: {
+      assetId: registered.event.assetId, mediaType: "IMAGE", status: "RESTRICTED",
+      policyVersion: "1.0.0", reasonCodes: [],
+      evidence: { reviewedBy: "reviewer-time", reviewedAt: "2026-12-06T12:05:00.000Z" },
+      catalogMutationAllowed: false
+    }
+  });
+
+  const recomputeHashes = registry => {
+    let previousHash = null;
+    for (const event of registry.events) {
+      event.previousEventHash = previousHash;
+      const { eventHash, ...hashable } = event;
+      const recalculated = createHash("sha256").update(JSON.stringify(hashable)).digest("hex");
+      event.eventHash = recalculated;
+      previousHash = recalculated;
+    }
+  };
+
+  const forgedIdentity = structuredClone(registered.registry);
+  forgedIdentity.events[0].assetId = "media_" + "f".repeat(32);
+  recomputeHashes(forgedIdentity);
+  assert.ok(validateMediaAssetRegistry(forgedIdentity).some(error => error.includes("Invalid asset identity")));
+
+  const backdated = structuredClone(linked.registry);
+  backdated.events[1].occurredAt = "2026-12-06T11:59:00.000Z";
+  recomputeHashes(backdated);
+  assert.ok(validateMediaAssetRegistry(backdated).some(error => error.includes("timestamp order violation")));
+});
+
 test("unknown asset lookup returns null", () => {
   assert.equal(getMediaAsset(createMediaAssetRegistry(), "missing"), null);
 });
