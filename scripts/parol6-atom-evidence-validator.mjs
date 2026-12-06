@@ -13,7 +13,7 @@ function numericTokens(value) {
   return [...matches].map(([raw]) => {
     // Evidence values use a decimal comma or decimal point. Thousands
     // separators are deliberately not guessed because that is locale-dependent.
-    if (/^[-+]?\\d{1,3}[,.]\\d{3}$/.test(raw)) return Number.NaN; // ambiguous decimal/grouping notation
+    if (/^[-+]?\d{1,3}[,.]\d{3}$/.test(raw)) return Number.NaN; // ambiguous decimal/grouping notation
     if ((raw.match(/[,.]/g) ?? []).length > 1) return Number.NaN;
     return Number(raw.replace(",", "."));
   }).filter(Number.isFinite);
