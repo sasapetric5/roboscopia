@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { searchMediaSources } from "../adapters/media-discovery.mjs";
 import { createMediaDiscoveryReviewWorkflow } from "../scripts/media-discovery-review-workflow.mjs";
 import { validateMediaReviewDecision } from "../adapters/media-review-queue.mjs";
-import { createMediaAssetRegistry, registerMediaAsset, validateMediaAssetRegistry } from "../scripts/media-asset-registry.mjs";
+import { createMediaAssetRegistry, registerMediaAsset, getMediaAsset, validateMediaAssetRegistry } from "../scripts/media-asset-registry.mjs";
 import { evaluateAndRecordMediaRights } from "../scripts/media-governance-pipeline.mjs";
 
 const NOW = "2026-12-06T12:00:00.000Z";
