@@ -94,12 +94,13 @@ test("never grants catalog mutation from publication eligibility alone", () => {
   assert.equal(result.catalogMutationAllowed, false);
 });
 
-test("blocks processing when rights explicitly deny it", () => {
+test("keeps factual verification independent when publication rights explicitly deny it", () => {
   const result = evaluateEvidencePublicationPolicy({
     evidence: completeEvidence,
     rightsDecision: { status: "DENIED", permittedOperations: [] },
   });
-  assert.equal(result.factualStatus, "BLOCKED");
+  assert.equal(result.factualStatus, "AUTO_VERIFIED");
   assert.equal(result.reviewRequired, false);
-  assert.ok(result.decisionReasons.includes("PROCESSING_NOT_PERMITTED"));
+  assert.equal(result.publicationStatus, "BLOCKED_RIGHTS_SCOPE");
+  assert.equal(result.automaticPublicationEligible, false);
 });
