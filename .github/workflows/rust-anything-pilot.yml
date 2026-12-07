@@ -1,0 +1,65 @@
+name: ROBOSCOPIA Rust Anything pilot (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roboscopia-rust-anything-pilot
+  cancel-in-progress: false
+
+jobs:
+  inspect-and-profile:
+    name: Analyze and profile the evidence extractor
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout selected commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install pinned Rust Anything release
+        run: cargo install rust-anything --version 5.1.0 --locked
+
+      - name: Verify toolchain
+        run: |
+          node --version
+          rustc --version
+          cargo --version
+          rust-anything --version
+
+      - name: Run focused JavaScript baseline
+        run: node --test tests/technical-evidence-extraction-engine.test.mjs
+
+      - name: Create report directory
+        run: mkdir -p artifacts/rust-anything
+
+      - name: Analyze repository without changing source
+        run: |
+          rust-anything analyze . --json > artifacts/rust-anything/analyze.json
+          cat artifacts/rust-anything/analyze.json
+
+      - name: Profile focused extractor tests
+        run: |
+          rust-anything profile . --json -- node --test tests/technical-evidence-extraction-engine.test.mjs > artifacts/rust-anything/profile.json
+          cat artifacts/rust-anything/profile.json
+
+      - name: Upload pilot reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roboscopia-rust-anything-readonly-pilot
+          path: artifacts/rust-anything/
+          if-no-files-found: warn
+          retention-days: 14

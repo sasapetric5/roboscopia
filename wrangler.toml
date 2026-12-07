@@ -1,0 +1,33 @@
+name = "roboscopia-spider-worker"
+main = "worker/roboscopia-worker.mjs"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "ROBO_SPIDER_LEDGER"
+class_name = "RoboscopiaSpiderLedgerDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoboscopiaSpiderLedgerDO"]
+
+[[queues.producers]]
+binding = "ROBO_SPIDER_QUEUE"
+queue = "roboscopia-spider-jobs"
+
+[[queues.consumers]]
+queue = "roboscopia-spider-jobs"
+max_batch_size = 5
+max_batch_timeout = 5
+max_retries = 5
+dead_letter_queue = "roboscopia-spider-dead-letter"
+
+[[queues.consumers]]
+queue = "roboscopia-spider-dead-letter"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 10
+
+[observability]
+enabled = true

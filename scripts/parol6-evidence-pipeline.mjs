@@ -1,0 +1,178 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
+import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
+import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
+
+const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
+
+function pagesFromLocator(locator) {
+  const pages = new Set();
+  const pattern = /pp?\.\s*(\d+)(?:\s*[–—-]\s*(\d+))?/gi;
+  for (const match of String(locator ?? "").matchAll(pattern)) {
+    const start = Number(match[1]);
+    const end = Number(match[2] ?? match[1]);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end - start > 20) continue;
+    for (let page = start; page <= end; page++) pages.add(page);
+  }
+  return pages;
+}
+
+function toMatchingClaims(evidencePackage) {
+  const claims = [];
+  for (const [index, item] of evidencePackage.extraction.claims.entries()) {
+    const base = {
+      modelId: "parol6",
+      model: "PAROL6",
+      value: item.value,
+      unit: "",
+      configurationId: null,
+      sourceId: evidencePackage.document.sourceId,
+      sourceUrl: evidencePackage.document.sourceUrl,
+    };
+    const split = item.field === "Speed limits"
+      ? [
+          { specification: "joint_speed_limits", value: item.value },
+          { specification: "tool_speed_limits", value: item.value },
+        ]
+      : [{ specification: item.field, value: item.value }];
+    for (const [part, spec] of split.entries()) {
+      claims.push({
+        claimId: sha([evidencePackage.id, index, item.field, part].join("|")),
+        ...base,
+        specification: spec.specification,
+        value: spec.value,
+        packageClaimIndex: index,
+        packageField: item.field,
+        packageLocator: item.locator,
+        packageQualifier: item.qualifier ?? null,
+      });
+    }
+  }
+  return claims;
+}
+
+/**
+ * Read-only PAROL6 pilot bridge:
+ * Evidence Package -> scoped Rights Decision -> Extraction report -> Matching -> Review Queue.
+ * The caller must provide extraction output generated from the exact local PDF.
+ */
+export function runParol6EvidencePipeline({
+  evidencePackage,
+  canonicalSource,
+  db,
+  extractionReport,
+  now = new Date().toISOString(),
+} = {}) {
+  if (!evidencePackage?.document || !Array.isArray(evidencePackage?.extraction?.claims) ||
+      !canonicalSource || !db || !extractionReport?.document || !Array.isArray(extractionReport.candidates)) {
+    throw new TypeError("PAROL6 pipeline requires the package, canonical source, database, and extraction report.");
+  }
+
+  // Resolve rights only from the canonical database supplied to this run.
+  // A caller-provided object must never be able to elevate permissions.
+  if (!Array.isArray(db.sources)) {
+    throw new TypeError("PAROL6 pipeline requires the canonical Source Registry in db.sources.");
+  }
+  const canonicalMatches = db.sources.filter((item) => item?.id === evidencePackage.document.sourceId);
+  if (canonicalMatches.length !== 1) {
+    throw new Error("PAROL6 pipeline requires exactly one canonical Source Registry record for the package source.");
+  }
+  if (!isDeepStrictEqual(canonicalSource, canonicalMatches[0])) {
+    throw new Error("PAROL6 caller-supplied source differs from the canonical Source Registry record.");
+  }
+  const resolvedCanonicalSource = canonicalMatches[0];
+
+  const rightsDecision = evaluateEvidencePackageRights({
+    evidencePackage, canonicalSource: resolvedCanonicalSource, operation: "PROCESS", now,
+  });
+  if (rightsDecision.status !== "APPROVED") {
+    throw new Error("PAROL6 processing blocked by Rights Decision Engine: " + rightsDecision.reasonCodes.join(", "));
+  }
+
+  const expectedSha = evidencePackage.document.sha256?.toLowerCase();
+  const extractedSha = extractionReport.document.sha256?.toLowerCase();
+  if (!expectedSha || expectedSha !== extractedSha) {
+    throw new Error("PAROL6 extraction report does not match the Evidence Package document SHA-256.");
+  }
+  if (extractionReport.document.sourceId !== evidencePackage.document.sourceId ||
+      extractionReport.document.sourceUrl !== evidencePackage.document.sourceUrl) {
+    throw new Error("PAROL6 extraction report source identity does not match the Evidence Package.");
+  }
+  if (extractionReport.document.pageCount !== evidencePackage.document.pageCount) {
+    throw new Error("PAROL6 extraction report page count does not match the Evidence Package.");
+  }
+  for (const candidate of extractionReport.candidates) {
+    if (candidate.documentSha256?.toLowerCase() !== expectedSha ||
+        candidate.sourceId !== evidencePackage.document.sourceId ||
+        candidate.modelId !== "parol6" ||
+        !candidate.evidenceLocator || !Number.isInteger(candidate.evidenceLocator.page)) {
+      throw new Error("PAROL6 extraction candidate has missing or mismatched document/source/model identity or locator.");
+    }
+  }
+
+  const claims = toMatchingClaims(evidencePackage);
+  const sourceReport = { claims };
+  const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
+  const reviewQueue = buildEvidenceMatchingReviewQueue(matchingReport);
+
+  const claimCoverage = evidencePackage.extraction.claims.map((claim, index) => {
+    const claimMatches = matchingReport.matches.filter((match) => match.catalog?.modelId === "parol6" &&
+      match.claimId && claims.some((item) => item.claimId === match.claimId && item.packageClaimIndex === index));
+    const allowedPages = pagesFromLocator(claim.locator);
+    const locatedMatches = claimMatches.filter((match) => {
+      const evidence = match.evidence;
+      return evidence?.documentSha256?.toLowerCase() === expectedSha &&
+        Number.isInteger(evidence?.evidenceLocator?.page) &&
+        allowedPages.has(evidence.evidenceLocator.page);
+    });
+    return {
+      packageClaimIndex: index,
+      field: claim.field,
+      locator: claim.locator,
+      candidateComparisons: claimMatches.length,
+      locatedComparisons: locatedMatches.length,
+      covered: locatedMatches.length > 0,
+    };
+  });
+
+  const uncovered = claimCoverage.filter((item) => !item.covered);
+  if (uncovered.length) {
+    throw new Error("PAROL6 extraction-to-matching locator coverage incomplete: " +
+      uncovered.map((item) => item.field).join(", "));
+  }
+  if (matchingReport.counts.noMatchingEvidence !== 0) {
+    throw new Error("PAROL6 pipeline produced one or more claims without matching evidence.");
+  }
+
+  return {
+    pipelineVersion: "1.0.0",
+    packageId: evidencePackage.id,
+    sourceId: evidencePackage.document.sourceId,
+    documentSha256: expectedSha,
+    rightsDecision,
+    extraction: {
+      pages: extractionReport.counts.pages,
+      candidates: extractionReport.counts.candidates,
+      fields: extractionReport.counts.candidateFields,
+    },
+    coverage: {
+      packageClaims: evidencePackage.extraction.claims.length,
+      normalizedMatchingClaims: claims.length,
+      coveredPackageClaims: claimCoverage.filter((item) => item.covered).length,
+      uncoveredPackageClaims: uncovered.length,
+      details: claimCoverage,
+    },
+    matchingReport,
+    reviewQueue,
+    policy: {
+      pilotOnly: true,
+      processingOnly: true,
+      humanReviewRequired: true,
+      automaticApproval: false,
+      automaticPublication: false,
+      catalogMutationAllowed: false,
+      catalogMutated: false,
+    },
+  };
+}
