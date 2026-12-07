@@ -1,7 +1,8 @@
 /**
  * Roboscopia media discovery adapters.
- * Discovery only: no media downloads, rights grants, or automatic approvals.
+ * Discovery only: no media downloads, rights grants, or publication approvals.
  */
+import { assessOpenMediaLicense } from "../scripts/media-license-policy.mjs";
 const OPENVERSE_ENDPOINT = "https://api.openverse.org/v1/images/";
 const COMMONS_ENDPOINT = "https://commons.wikimedia.org/w/api.php";
 const MAX_QUERY_LENGTH = 200;
@@ -61,7 +62,8 @@ function openverseCandidate(item) {
     licenseVersion: text(item.license_version),
     licenseUrl: text(item.license_url),
     attribution: text(item.attribution),
-    rightsStatus: "review_required",
+    licenseAssessment: assessOpenMediaLicense({ license: text(item.license), licenseVersion: text(item.license_version), licenseUrl: text(item.license_url), creator: text(item.creator), sourceAssetUrl: text(item.foreign_landing_url) }),
+    rightsStatus: "automated_verification_pending",
     rightsEvidence: null,
     publicationEligible: false
   };
@@ -113,7 +115,8 @@ function commonsCandidate(page) {
     licenseUrl: value("LicenseUrl"),
     attribution: value("Attribution"),
     usageTerms: value("UsageTerms"),
-    rightsStatus: "review_required",
+    licenseAssessment: assessOpenMediaLicense({ license: value("LicenseShortName"), licenseVersion: value("LicenseVersion"), licenseUrl: value("LicenseUrl"), creator: value("Artist"), sourceAssetUrl: text(page.canonicalurl) }),
+    rightsStatus: "automated_verification_pending",
     rightsEvidence: null,
     publicationEligible: false
   };
