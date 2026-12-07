@@ -60,7 +60,8 @@ export function assessOpenMediaLicense(candidate = {}) {
       "rightsholder_authority_and_third_party_rights_checked",
       "commercial_public_display_scope_confirmed",
       "hosting_and_required_transformations_permitted",
-      "attribution_payload_complete"
+      "attribution_payload_complete",
+      ...(license.id === "CC-BY-SA-4.0" ? ["share_alike_downstream_license_compatibility_confirmed"] : [])
     ],
     publicationEligible: false
   };
