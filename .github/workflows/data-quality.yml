@@ -201,3 +201,23 @@ jobs:
           path: artifacts/parser-benchmark-report.json
           if-no-files-found: error
           retention-days: 14
+
+  media-rights-fast:
+    name: Parallel media rights regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run media rights and policy tests in parallel
+        run: >-
+          node --test
+          tests/rights-decision-engine.test.mjs
+          tests/evidence-package-rights-adapter.test.mjs
+          tests/media-rights-verification-engine.test.mjs
+          tests/media-rights-verification-batch.test.mjs
+          tests/media-operation-scope-engine.test.mjs
+          tests/media-license-policy.test.mjs
+          tests/media-review-queue.test.mjs
