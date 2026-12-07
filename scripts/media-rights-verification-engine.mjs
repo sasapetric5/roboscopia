@@ -10,6 +10,7 @@ const LICENSES = new Map([
   ["by-sa", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
   ["by-sa-4.0", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
   ["cc by-sa 4.0", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
+  ["cc0 1.0", { id: "CC0-1.0", version: "1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/", commercial: true, derivatives: true }],
   ["cc0", { id: "CC0-1.0", version: "1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/", commercial: true, derivatives: true }],
   ["public domain", { id: "CC0-1.0", version: "1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/", commercial: true, derivatives: true }]
 ]);

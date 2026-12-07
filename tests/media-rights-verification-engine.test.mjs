@@ -170,3 +170,27 @@ test("requires a valid verification timestamp and never fetches media binaries",
   assert.equal(result.reasonCodes[0], "INVALID_VERIFICATION_TIMESTAMP");
   assert.equal(calls, 0);
 });
+
+
+test("verifies the exact Wikimedia Commons CC0 1.0 label without requiring attribution", async () => {
+  const candidate = {
+    id: "wikimedia:456", provider: "wikimedia_commons",
+    sourceAssetUrl: "https://commons.wikimedia.org/wiki/File:Open_Robot.jpg"
+  };
+  const payload = { query: { pages: [{
+    pageid: 456, title: "File:Open Robot.jpg", canonicalurl: candidate.sourceAssetUrl,
+    imageinfo: [{ url: "https://upload.wikimedia.org/open-robot.jpg", extmetadata: {
+      Artist: { value: "Unknown" },
+      LicenseShortName: { value: "CC0 1.0" },
+      LicenseVersion: { value: "1.0" },
+      LicenseUrl: { value: "https://creativecommons.org/publicdomain/zero/1.0/" },
+      Attribution: { value: "" }, Copyrighted: { value: "false" }, Restrictions: { value: "" }
+    }}]
+  }] }};
+  const result = await verifyMediaRightsCandidate({ candidate, fetchImpl: mock(payload) });
+  assert.equal(result.status, "METADATA_VERIFIED");
+  assert.equal(result.licenseCategory, 1);
+  assert.equal(result.attribution.licenseId, "CC0-1.0");
+  assert.equal(result.attribution.attributionText, null);
+  assert.equal(result.publicationEligible, false);
+});
