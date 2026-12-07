@@ -38,7 +38,10 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
     const codes = Array.isArray(result?.reasonCodes) ? result.reasonCodes : [];
     const exception = result?.status === "QUARANTINED" && codes.some(code => HUMAN_EXCEPTION_CODES.has(code));
     const metadataVerified = result?.status === "METADATA_VERIFIED";
-    const transientFailure = result?.status === "QUARANTINED" && codes.some(code => code.includes("_REQUEST_FAILED") || code.includes("_HTTP_") || code.includes("_INVALID_JSON"));
+    const permanentUnavailable = result?.status === "QUARANTINED" && codes.some(code => /_HTTP_(404|410)$/.test(code));
+    const transientFailure = result?.status === "QUARANTINED" && !permanentUnavailable && codes.some(code =>
+      code.includes("_REQUEST_FAILED") || code.includes("_INVALID_JSON") || /_HTTP_(408|425|429|5\\d\\d)$/.test(code)
+    );
     const reviewLane = exception ? "human_exception_review" : metadataVerified ? "automated_scope_checks_pending" : "excluded_or_deferred";
     const status = metadataVerified ? "metadata_verified_scope_checks_pending" : exception ? "human_exception_review_required" : "deferred_rights_policy";
     const outputItem = {
@@ -46,7 +49,8 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
       rightsEvidence: metadataVerified ? result.metadataEvidence : null,
       attributionRecord: metadataVerified ? result.attribution : null,
       publicationEligible: false, checks: { ...(original.checks ?? {}) },
-      ...(transientFailure ? { deferralReason: "provider_temporarily_unavailable" } : {})
+      ...(transientFailure ? { deferralReason: "provider_temporarily_unavailable" } :
+        permanentUnavailable ? { deferralReason: "provider_asset_unavailable" } : {})
     };
     items.push(outputItem);
     if (recordAudit) {

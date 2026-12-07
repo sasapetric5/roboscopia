@@ -207,3 +207,15 @@ test("includes title, creator, media locator, licence and attribution in metadat
   assert.equal(result.metadataEvidence.attributionText, openverseDetail.attribution);
   assert.equal(result.publicationEligible, false);
 });
+
+
+test("treats a provider 404 for a removed asset as unavailable without inferring licence status", async () => {
+  const result = await verifyMediaRightsCandidate({
+    candidate: openverseCandidate,
+    fetchImpl: mock({}, 404)
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "openverse_METADATA_HTTP_404");
+  assert.equal(result.publicationEligible, false);
+  assert.equal(result.catalogMutationAllowed, false);
+});

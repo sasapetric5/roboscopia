@@ -50,3 +50,15 @@ test("persists stable media rights audit events when an audit sink is supplied",
   assert.equal((await verifyPublicationAuditLog(filePath)).entries,1);
  } finally { await import("node:fs/promises").then(m=>m.rm(root,{recursive:true,force:true})); }
 });
+
+
+test("defers removed provider assets as unavailable rather than a temporary outage",async()=>{
+ const report=await runMediaRightsVerificationBatch({
+  queue:{items:[eligible("openverse:deleted")]},
+  verify:async()=>({status:"QUARANTINED",reasonCodes:["OPENVERSE_METADATA_HTTP_404"],publicationEligible:false})
+ });
+ assert.equal(report.items[0].reviewLane,"excluded_or_deferred");
+ assert.equal(report.items[0].status,"deferred_rights_policy");
+ assert.equal(report.items[0].deferralReason,"provider_asset_unavailable");
+ assert.equal(report.summary.humanExceptionReview,0);
+});
