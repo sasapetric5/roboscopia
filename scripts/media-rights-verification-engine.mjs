@@ -108,7 +108,9 @@ function metadataUrl(candidate) {
     let source;
     try { source = new URL(candidate.sourceAssetUrl); } catch { return null; }
     if (source.protocol !== "https:" || source.hostname !== "commons.wikimedia.org" || !source.pathname.startsWith("/wiki/File:")) return null;
-    let title;\n    try { title = decodeURIComponent(source.pathname.slice("/wiki/".length)); }\n    catch { return null; }
+    let title;
+    try { title = decodeURIComponent(source.pathname.slice("/wiki/".length)); }
+    catch { return null; }
     const url = new URL(COMMONS_API);
     url.search = new URLSearchParams({
       action: "query", titles: title, prop: "imageinfo",

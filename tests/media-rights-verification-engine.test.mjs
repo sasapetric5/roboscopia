@@ -151,7 +151,13 @@ test("fails closed on unsafe source references, provider ids, redirects and netw
     candidate: openverseCandidate,
     fetchImpl: async () => { throw new Error("network detail must not leak"); }
   });
-  assert.equal(network.reasonCodes[0], "OPENVERSE_METADATA_REQUEST_FAILED");\n\n  const malformedCommonsUrl = await verifyMediaRightsCandidate({\n    candidate: { id: "wikimedia:123", provider: "wikimedia_commons", sourceAssetUrl: "https://commons.wikimedia.org/wiki/File:Robot%ZZ.jpg" },\n    fetchImpl: mock({})\n  });\n  assert.equal(malformedCommonsUrl.reasonCodes[0], "UNSUPPORTED_OR_UNSAFE_PROVIDER_REFERENCE");
+  assert.equal(network.reasonCodes[0], "OPENVERSE_METADATA_REQUEST_FAILED");
+
+  const malformedCommonsUrl = await verifyMediaRightsCandidate({
+    candidate: { id: "wikimedia:123", provider: "wikimedia_commons", sourceAssetUrl: "https://commons.wikimedia.org/wiki/File:Robot%ZZ.jpg" },
+    fetchImpl: mock({})
+  });
+  assert.equal(malformedCommonsUrl.reasonCodes[0], "UNSUPPORTED_OR_UNSAFE_PROVIDER_REFERENCE");
 });
 
 test("requires a valid verification timestamp and never fetches media binaries", async () => {
