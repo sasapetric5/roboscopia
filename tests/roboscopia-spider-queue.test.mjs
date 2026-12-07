@@ -144,7 +144,8 @@ test("redelivery after an ambiguous start never starts a second provider crawl",
   const handler = createRoboscopiaSpiderQueueHandler({
     providers: [{ id: "test-provider", enabled: true, dailyLimit: 2, adapter: { async startCrawl() { starts++; return { ok: true, jobId: "duplicate" }; } } }],
     authorizeSource: async () => ({ allowed: true, sourceId: "src-test" }),
-    now,
+    // The ledger was advanced to now()+1 above; recovery must use a later timestamp.
+    now: () => now() + 2,
   });
   await handler({ messages: [message] }, env);
   assert.equal(starts, 0);
