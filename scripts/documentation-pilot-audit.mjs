@@ -33,9 +33,9 @@ export function auditDocumentationPilot({ registry, database, evidencePackage })
     issue(issues, "PILOT_NOT_REGISTERED", "id", "Evidence package ID must resolve to the document registry.");
     return summarize(evidencePackage, issues);
   }
-  if (pilot.pilotOnly !== true) issue(issues, "NOT_PILOT_ONLY", "registry.pilotOnly", "This audit is only for explicitly pilot-only documents.");
-  if (!Array.isArray(pilot.modelIds) || pilot.modelIds.length !== 0) issue(issues, "PILOT_MODEL_LINK_FORBIDDEN", "registry.modelIds", "A pilot-only document must not be linked to catalog model IDs.");
-  if (!Array.isArray(pilot.catalogClaims) || pilot.catalogClaims.length !== 0) issue(issues, "PILOT_CATALOG_CLAIMS_FORBIDDEN", "registry.catalogClaims", "A pilot-only document must not claim support for catalog claims.");
+  if (pilot.pilotOnly !== false) issue(issues, "MODEL_NOT_CATALOG_LINKED", "registry.pilotOnly", "PAROL6 evidence must resolve to a catalog model record.");
+  if (!Array.isArray(pilot.modelIds) || pilot.modelIds.length !== 1 || !database.records.some((record) => record.id === pilot.modelIds[0])) issue(issues, "MODEL_LINK_INVALID", "registry.modelIds", "The evidence document must link to exactly one existing catalog model.");
+  if (!Array.isArray(pilot.catalogClaims) || pilot.catalogClaims.length !== (extraction.claims?.length ?? 0)) issue(issues, "CATALOG_CLAIM_LINK_INCOMPLETE", "registry.catalogClaims", "Every extracted claim must have a corresponding catalog claim link.");
   if (pilot.acquisition?.status !== "processed") issue(issues, "PILOT_NOT_PROCESSED", "registry.acquisition.status", "Pilot document must be recorded as processed.");
   if (pilot.acquisition?.processingPermission !== true || pilot.acquisition?.rightsReview !== "approved") {
     issue(issues, "PILOT_RIGHTS_NOT_APPROVED", "registry.acquisition", "Scoped processing rights must be explicitly approved.");

@@ -53,7 +53,7 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6-pilot",
+    modelId: "parol6",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,

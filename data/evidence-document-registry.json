@@ -604,8 +604,10 @@
     {
       "id": "source-robotics-parol6-manual-release1-2026-a",
       "manufacturer": "Source Robotics d.o.o.",
-      "modelIds": [],
-      "pilotOnly": true,
+      "modelIds": [
+        "parol6"
+      ],
+      "pilotOnly": false,
       "documentType": "pdf",
       "title": "PAROL6 Robot Manual",
       "documentNumber": "SR-1002",
@@ -641,7 +643,134 @@
       ],
       "rightsStatus": "open_license_scoped_cc_by_sa_4_0",
       "notes": "Pilot-only evidence document; PAROL6 is not yet a Roboscopia catalog model, so modelIds and catalogClaims are intentionally empty. Only the document's explicitly CC BY-SA 4.0 text/images are processed. Code examples are MIT; robot models and pictures made from them are attributed to robot_descriptions under CC BY 4.0. Original PDF is not copied into the public repository. Values remain manufacturer-declared extraction candidates, not independent tests or catalog approvals.",
-      "catalogClaims": [],
+      "catalogClaims": [
+        {
+          "specification": "Degrees of freedom",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Section 3 Technical data > Specifications"
+        },
+        {
+          "specification": "Reach",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Section 3 Technical data > Specifications"
+        },
+        {
+          "specification": "Payload",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Section 3 Technical data > Specifications; PDF p.215, Payload"
+        },
+        {
+          "specification": "Repeatability",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications; PDF p.72, Drives, ratios and resolution"
+        },
+        {
+          "specification": "Weight",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Material",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Motors",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Gearing",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Position reference",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Brakes",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Power supply",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Power consumption",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Controller",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "PC connection",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Inputs and outputs",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Buses",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Tool connections",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.53, Specifications"
+        },
+        {
+          "specification": "Mounting",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.54, Technical data > Mounting"
+        },
+        {
+          "specification": "Operating temperature",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.54, Technical data > Operating temperature"
+        },
+        {
+          "specification": "Joint ranges",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF p.54, Technical data > Joint ranges"
+        },
+        {
+          "specification": "Speed limits",
+          "modelId": "parol6",
+          "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json",
+          "locator": "PDF pp.54–55, Technical data > Speeds"
+        }
+      ],
       "canonicalSourceId": "src-0020",
       "relatedSourceIds": [],
       "acquisition": {

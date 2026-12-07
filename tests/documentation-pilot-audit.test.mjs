@@ -12,7 +12,7 @@ async function fixtures() {
   return { registry, database, evidencePackage };
 }
 
-test("PAROL6 real-document pilot is recognized separately from catalog evidence", async () => {
+test("PAROL6 evidence is linked to its catalog model but remains unverified", async () => {
   const report = auditDocumentationPilot(await fixtures());
   assert.equal(report.status, "PILOT_EVIDENCE_PRESENT_REVIEW_PENDING");
   assert.equal(report.counts.candidates, 21);
@@ -24,15 +24,13 @@ test("PAROL6 real-document pilot is recognized separately from catalog evidence"
   assert.equal(report.review.humanClaimApproval, "pending");
 });
 
-test("pilot audit rejects accidental catalog linking or fabricated approval", async () => {
+test("PAROL6 audit rejects incomplete claim links or fabricated approval", async () => {
   const input = await fixtures();
-  input.registry.sources.find(item => item.id === input.evidencePackage.id).catalogClaims = [{
-    specification: "Payload", catalogValue: "1 kg", catalogSourceId: "src-0020"
-  }];
+  input.registry.sources.find(item => item.id === input.evidencePackage.id).catalogClaims = [];
   input.evidencePackage.review.humanClaimApproval = "approved";
   const report = auditDocumentationPilot(input);
   assert.equal(report.status, "failed");
-  assert.ok(report.issues.some(item => item.code === "PILOT_CATALOG_CLAIMS_FORBIDDEN"));
+  assert.ok(report.issues.some(item => item.code === "CATALOG_CLAIM_LINK_INCOMPLETE"));
   assert.ok(report.issues.some(item => item.code === "HUMAN_APPROVAL_OVERCLAIM"));
 });
 
