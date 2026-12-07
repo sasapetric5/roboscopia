@@ -12,7 +12,7 @@ const LICENSES = [
 ];
 
 function normalized(value) {
-  return typeof value === "string" ? value.trim().toLowerCase().replace(/\\s+/g, " ") : "";
+  return typeof value === "string" ? value.trim().toLowerCase().replace(/\s+/g, " ") : "";
 }
 function https(value) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
@@ -39,7 +39,7 @@ export function assessOpenMediaLicense(candidate = {}) {
     classification: "not_eligible", category: license.category, licenseId: license.id,
     reasonCode: "LICENSE_VERSION_MISMATCH", automatedVerificationEligible: false, publicationEligible: false
   };
-  if (!https(candidate.licenseUrl) || !license.urls.includes(candidate.licenseUrl.replace(/\\/$/, "/"))) return {
+  if (!https(candidate.licenseUrl) || !license.urls.includes(candidate.licenseUrl)) return {
     classification: "not_eligible", category: license.category, licenseId: license.id,
     reasonCode: "CANONICAL_LICENSE_URL_NOT_CONFIRMED", automatedVerificationEligible: false, publicationEligible: false
   };

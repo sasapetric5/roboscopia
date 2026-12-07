@@ -94,9 +94,21 @@ test("routes compatible open-licence candidates to automated verification instea
   assert.equal(queue.items[0].publicationEligible, false);
 });
 
-test("keeps unknown or incompatible licence candidates out of automated approval", () => {
+test("defers unknown or incompatible licences instead of creating routine human work", () => {
   const queue = buildMediaReviewQueue({ modelId: "ur5e", candidates: [candidate] });
-  assert.equal(queue.items[0].reviewLane, "human_exception_review");
+  assert.equal(queue.items[0].reviewLane, "excluded_or_deferred");
   assert.equal(queue.automatedVerificationItems.length, 0);
+  assert.equal(queue.humanReviewItems.length, 0);
+  assert.equal(queue.excludedOrDeferredItems.length, 1);
   assert.equal(queue.items[0].publicationEligible, false);
+});
+
+test("routes only explicitly flagged ambiguous cases to human exception review", () => {
+  const queue = buildMediaReviewQueue({
+    modelId: "ur5e",
+    candidates: [{ ...candidate, requiresHumanExceptionReview: true }]
+  });
+  assert.equal(queue.items[0].reviewLane, "human_exception_review");
+  assert.equal(queue.humanReviewItems.length, 1);
+  assert.equal(queue.excludedOrDeferredItems.length, 0);
 });
