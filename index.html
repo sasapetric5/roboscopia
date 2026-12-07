@@ -24,7 +24,12 @@
     .navlinks{display:flex;align-items:center;gap:26px;color:var(--muted);font-size:13px}
     .navlinks a:hover{color:var(--text)}
     .lang{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--text);padding:8px 13px;font:inherit;font-size:12px;cursor:pointer}
-    .hero{padding:104px 0 86px;position:relative;overflow:hidden}
+    .hero{padding:104px 0 86px;position:relative;overflow:hidden;min-height:590px}
+    .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07111ff5 0%,#07111fe8 36%,#07111f45 72%,#07111f88 100%),url("assets/roboscopia/lab-laboratory-wide.webp") center 42%/cover no-repeat;opacity:.95;pointer-events:none}
+    .hero .wrap{position:relative;z-index:1}
+    .hero-copy{max-width:760px;position:relative;z-index:2}
+    .hero-visual{position:absolute;right:0;top:50%;transform:translateY(-50%);width:min(42%,470px);height:470px;pointer-events:none;z-index:1}
+    .hero-visual img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 24px 28px #000b);opacity:.92}
     .hero:after{content:"";position:absolute;width:520px;height:520px;border:1px solid #4da8ff1a;border-radius:50%;right:-150px;top:10px;box-shadow:0 0 0 55px #4da8ff08,0 0 0 110px #4da8ff05;pointer-events:none}
     .eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:.2em;font-size:11px;font-weight:750}
     h1{font-size:clamp(42px,7vw,78px);line-height:1.04;letter-spacing:-.055em;max-width:850px;margin:20px 0}
@@ -57,7 +62,7 @@
     .status-label{white-space:nowrap;color:#9ce8db;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
     footer{padding:30px 0 45px;color:#8195ad;font-size:12px;border-top:1px solid #ffffff12}
     footer .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-    @media(max-width:760px){.navlinks{display:none}.hero{padding:76px 0 66px}.section{padding:58px 0}.section-head{display:block}.pillars{grid-template-columns:1fr}.categories{grid-template-columns:repeat(2,1fr)}.principles{grid-template-columns:1fr}.status{display:block}.status-label{display:inline-block;margin-top:16px}}
+    @media(max-width:760px){.navlinks{display:none}.hero{padding:76px 0 66px;min-height:600px}.hero:before{background:linear-gradient(180deg,#07111ff0 0%,#07111fcf 52%,#07111f88 100%),url("assets/roboscopia/lab-laboratory-wide.webp") 62% center/cover no-repeat}.hero-visual{width:78%;height:340px;right:-8%;top:66%;opacity:.55}.hero-copy{max-width:100%}.section{padding:58px 0}.section-head{display:block}.pillars{grid-template-columns:1fr}.categories{grid-template-columns:repeat(2,1fr)}.principles{grid-template-columns:1fr}.status{display:block}.status-label{display:inline-block;margin-top:16px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
   </style>
 </head>
@@ -68,6 +73,7 @@
       <a class="brand" href="#" aria-label="ROBOSCOPIA home"><span class="mark" aria-hidden="true">◆</span><span>ROBOSCOPIA</span></a>
       <nav class="navlinks" aria-label="Main navigation">
         <a href="knowledge-base.html" data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</a>
+        <a href="knowledge-base.html#arena" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a>
         <a href="#platform" data-en="Platform" data-sr="Platforma">Platform</a>
         <a href="#domains" data-en="Technology" data-sr="Tehnologije">Technology</a>
         <a href="#principles" data-en="Principles" data-sr="Principi">Principles</a>
@@ -78,14 +84,17 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <div class="eyebrow" data-en="Global Robotics & CNC Intelligence Platform" data-sr="Globalna platforma za robotiku i CNC inteligenciju">Global Robotics & CNC Intelligence Platform</div>
-        <h1 data-en-html="Explore Robotics, CNC Machines and the Technologies Shaping Our World" data-sr-html="Istražite robotiku, CNC mašine i tehnologije koje oblikuju naš svet">Explore Robotics, CNC Machines and the Technologies Shaping Our World</h1>
-        <p class="lead" data-en="Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned." data-sr="Otkrijte industrijske robote, humanoidne robote, CNC sisteme i autonomne platforme kroz strukturisane specifikacije i poređenja sa povezanim izvorima. Vizuelni sadržaji i analiza uz pomoć veštačke inteligencije su planirani.">Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned.</p>
-        <div class="actions">
-          <a class="btn primary" href="knowledge-base.html" data-en="Explore Knowledge Base" data-sr="Istražite bazu znanja">Explore Knowledge Base</a>
-          <a class="btn secondary" href="#principles" data-en="Our approach" data-sr="Naš pristup">Our approach</a>
+        <div class="hero-copy">
+          <div class="eyebrow" data-en="Global Robotics & CNC Intelligence Platform" data-sr="Globalna platforma za robotiku i CNC inteligenciju">Global Robotics & CNC Intelligence Platform</div>
+          <h1 data-en-html="Explore Robotics, CNC Machines and the Technologies Shaping Our World" data-sr-html="Istražite robotiku, CNC mašine i tehnologije koje oblikuju naš svet">Explore Robotics, CNC Machines and the Technologies Shaping Our World</h1>
+          <p class="lead" data-en="Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Enter Robo Arena to compare robot models side by side." data-sr="Otkrijte industrijske robote, humanoidne robote, CNC sisteme i autonomne platforme kroz strukturisane specifikacije i poređenja sa povezanim izvorima. Uđite u Robo Arenu i uporedite modele robota jedan pored drugog.">Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Enter Robo Arena to compare robot models side by side.</p>
+          <div class="actions">
+            <a class="btn primary" href="knowledge-base.html#arena" data-en="Enter Robo Arena" data-sr="Uđite u Robo Arenu">Enter Robo Arena</a>
+            <a class="btn secondary" href="knowledge-base.html" data-en="Explore Knowledge Base" data-sr="Istražite bazu znanja">Explore Knowledge Base</a>
+            <a class="btn secondary" href="#principles" data-en="Our approach" data-sr="Naš pristup">Our approach</a>
+          </div>
+          <div class="micro" data-en="Independent project · Evidence-led information · International by design" data-sr="Nezavisan projekat · Informacije zasnovane na dokazima · Međunarodno usmerenje">Independent project · Evidence-led information · International by design</div>
         </div>
-        <div class="micro" data-en="Independent project · Evidence-led information · International by design" data-sr="Nezavisan projekat · Informacije zasnovane na dokazima · Međunarodno usmerenje">Independent project · Evidence-led information · International by design</div>
       </div>
     </section>
     <section class="section" id="platform">
@@ -96,7 +105,7 @@
         </div>
         <div class="pillars">
           <article class="card"><div class="number">01 / KNOWLEDGE</div><h3 data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</h3><p data-en="Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources." data-sr="Profili proizvođača i modela, generacije, konfiguracije, tehničke specifikacije i dokumentacija — povezani sa izvornim podacima.">Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources.</p></article>
-          <article class="card"><div class="number">02 / INTELLIGENCE</div><h3 data-en="Robotics Intelligence" data-sr="Robotics Intelligence">Robotics Intelligence</h3><p data-en="Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators." data-sr="Napredno pronalaženje, strukturisano poređenje i tehnička analiza uz transparentne dokaze i pokazatelje pouzdanosti.">Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators.</p></article>
+          <article class="card"><div class="number">02 / INTELLIGENCE</div><h3 data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</h3><p data-en="Compare robot models side by side using available specifications, source links and clear verification states. No invented values or commercial rankings." data-sr="Uporedite modele robota jedan pored drugog koristeći dostupne specifikacije, izvore i jasne statuse provere. Bez izmišljenih vrednosti i komercijalnog rangiranja.">Compare robot models side by side using available specifications, source links and clear verification states. No invented values or commercial rankings.</p></article>
           <article class="card"><div class="number">03 / MARKET</div><h3 data-en="Marketplace" data-sr="Marketplace">Marketplace</h3><p data-en="A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories." data-sr="Planirano tržište novih i polovnih robota, CNC mašina, komponenti, rezervnih delova i pribora.">A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories.</p></article>
         </div>
       </div>
