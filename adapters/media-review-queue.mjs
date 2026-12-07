@@ -52,8 +52,16 @@ export function buildMediaReviewQueue({ modelId, candidates, createdAt = new Dat
       licenseVersion: candidate.licenseVersion ?? null,
       licenseUrl: candidate.licenseUrl ? httpsUrl(candidate.licenseUrl, "candidate.licenseUrl") : null,
       attribution: candidate.attribution ?? null,
-      status: candidate.licenseAssessment?.automatedVerificationEligible ? "automated_verification_pending" : "review_required",
-      reviewLane: candidate.licenseAssessment?.automatedVerificationEligible ? "automated_verification" : "human_exception_review",
+      status: candidate.licenseAssessment?.automatedVerificationEligible
+        ? "automated_verification_pending"
+        : candidate.requiresHumanExceptionReview === true
+          ? "human_exception_review_required"
+          : "deferred_rights_policy",
+      reviewLane: candidate.licenseAssessment?.automatedVerificationEligible
+        ? "automated_verification"
+        : candidate.requiresHumanExceptionReview === true
+          ? "human_exception_review"
+          : "excluded_or_deferred",
       licenseAssessment: candidate.licenseAssessment ?? null,
       rightsEvidence: null,
       publicationEligible: false,

@@ -19,7 +19,7 @@ const candidate = {
 test("builds a model-scoped queue without granting publication rights", () => {
   const queue = buildMediaReviewQueue({ modelId: "ur5e", candidates: [candidate], createdAt: "2026-11-22T12:00:00.000Z" });
   assert.equal(queue.modelId, "ur5e");
-  assert.equal(queue.items[0].status, "review_required");
+  assert.equal(queue.items[0].status, "deferred_rights_policy");
   assert.equal(queue.items[0].publicationEligible, false);
   assert.equal(queue.items[0].rightsEvidence, null);
   assert.equal(queue.items[0].checks.originalAssetPageReviewed, false);
@@ -57,7 +57,7 @@ test("accepts a complete, matching human approval record but does not mutate the
   };
   assert.deepEqual(validateMediaReviewDecision(decision, queue), []);
   assert.equal(queue.items[0].publicationEligible, false);
-  assert.equal(queue.items[0].status, "review_required");
+  assert.equal(queue.items[0].status, "deferred_rights_policy");
 });
 
 test("does not accept an approval with a non-HTTPS evidence reference", () => {
