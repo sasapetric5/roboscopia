@@ -45,7 +45,7 @@ test("runs all ten gates and automatically publishes when all verified reports p
   assert.equal(result.gateReport.gates.media_rights.status, "passed");
   assert.equal(result.publication.decision, "AUTO_PUBLISH");
   assert.equal(result.publication.publicationSucceeded, true);
-  assert.equal(state.events.some(event => event.event === "review"), false);
+  assert.equal(state.events.some(event => event.event === "review_enqueued"), false);
 });
 
 test("keeps new claims out of publication until evidence is supported", async () => {
