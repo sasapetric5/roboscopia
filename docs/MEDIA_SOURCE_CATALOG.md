@@ -1,6 +1,7 @@
 # Roboscopia Media Source Catalogue
 
 **Research snapshot:** 2026-11-22  
+**Operational priority:** Category 1 and 2 open licences/public-domain sources first; this catalogue is not a closed source list.  
 **Scope:** lawful discovery and use of photographs and videos depicting robots, CNC machines, industrial equipment, components, tooling and accessories.  
 **Status:** research and evaluation only. No source is automatically approved for ingestion. This document does not grant rights or replace a per-asset rights review.
 
@@ -37,7 +38,7 @@ This distinction is relevant when interpreting stock-platform restrictions again
 4. **Unsplash** – retain as a candidate for individual contextual illustrations; avoid bulk collection and any stock-library-like presentation.
 5. **Pexels** – retain as a candidate for individual contextual photos/videos; API integration is blocked pending API-key availability and terms confirmation.
 
-### Tier 2 – direct permission / partnership
+### Fallback – direct permission / partnership (not routine priority)
 
 6. Universal Robots
 7. KUKA
@@ -45,7 +46,7 @@ This distinction is relevant when interpreting stock-platform restrictions again
 9. Siemens
 10. DMG MORI
 
-These manufacturers are valuable because their own media can accurately depict identifiable products and model variants. Do not infer commercial rights from a press page, download button, media kit or public URL. Obtain written permission or verify explicit per-asset third-party commercial rights.
+These manufacturers are valuable because their own media can accurately depict identifiable products and model variants. However, do not spend routine time requesting one-off permissions while suitable Category 1/2 alternatives exist. Revisit only when no adequate open alternative exists and the exact asset is important enough to justify the effort. Never infer commercial rights from a press page, download button, media kit or public URL.
 
 ### Tier 3 – conditional / not enabled by default
 
@@ -93,11 +94,11 @@ Do not integrate all providers at once. First implement a provider-neutral **Med
 1. source registry: provider name, official terms URL, API availability, API-key state, rate limits, commercial-use notes, last checked date;
 2. discovery adapters: query only relevant robotics/CNC categories and return source metadata, not a bulk copy of provider libraries;
 3. asset rights evaluator: classify licence type and required attribution, but never auto-approve based only on search-result metadata;
-4. human review queue for ambiguous rights, brand/design concerns and manufacturer permissions;
+4. exception review queue only for ambiguous rights, conflicting metadata, brand/design concerns, or failed automated checks; do not require manual approval for every routine Category 1/2 asset;
 5. approved media delivery: cache/transform only when the asset licence permits it;
 6. revocation and takedown workflow with an auditable history.
 
-Initial recommendation: evaluate Openverse and Wikimedia integration first, retain Unsplash/Pixabay/Pexels as conditional discovery sources, and establish direct manufacturer permission contacts in parallel. No API keys, paid services, deployment or bulk downloads are authorized by this research note.
+Initial recommendation: build provider-neutral discovery that can search the wider open-licence ecosystem, starting with Openverse and Wikimedia Commons and then adding suitable repositories as their terms and interfaces are verified. Retain Unsplash/Pixabay/Pexels only within their individual licence and platform restrictions. Direct manufacturer permission contacts are a fallback, not a parallel routine workstream. No API keys, paid services, deployment or bulk downloads are authorized by this research note.
 
 ## Official source references
 
