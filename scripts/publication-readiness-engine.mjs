@@ -53,6 +53,15 @@ function normalizeGate(name, gate) {
   const reasonCodes = Array.isArray(gate.reasonCodes)
     ? [...new Set(gate.reasonCodes.filter(code => typeof code === "string" && /^[A-Z0-9_]{2,80}$/.test(code)))].sort()
     : [];
+  if (gate.status === "not_applicable" && (name !== "media_rights" || !reasonCodes.includes("NO_MEDIA_ATTACHED"))) {
+    return {
+      name,
+      blocking: true,
+      status: "quarantine",
+      reasonCodes: ["NOT_APPLICABLE_SCOPE_INVALID"],
+      details: "Only media_rights may be not_applicable, and only when no media is attached."
+    };
+  }
   if (gate.status !== "passed" && reasonCodes.length === 0) reasonCodes.push("GATE_REQUIRES_ATTENTION");
   return {
     name,
