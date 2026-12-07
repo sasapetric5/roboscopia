@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createFileBackedPublicationRuntime } from "../scripts/autonomous-publication-runtime.mjs";
@@ -11,6 +11,7 @@ test("persists decisions and exceptions in separate verifiable private logs", as
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-runtime-"));
   try {
     const publicRoot = path.join(dir, "public");
+    await mkdir(publicRoot, { recursive: true });
     const runtime = createFileBackedPublicationRuntime({
       publicRoot,
       auditPath: path.join(dir, "private", "audit.jsonl"),
@@ -42,9 +43,12 @@ test("rechecks real audit and review directory paths before writing", async () =
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-runtime-boundary-"));
   try {
     const publicRoot = path.join(dir, "public");
+    const privateAlias = path.join(dir, "private-alias");
+    await mkdir(publicRoot, { recursive: true });
+    await symlink(publicRoot, privateAlias, "dir");
     const runtime = createFileBackedPublicationRuntime({
       publicRoot,
-      auditPath: path.join(dir, "public", "audit.jsonl"),
+      auditPath: path.join(privateAlias, "audit.jsonl"),
       reviewQueuePath: path.join(dir, "private", "review.jsonl"),
       publish: async () => ({ success: true }),
     });
