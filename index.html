@@ -9,6 +9,7 @@
   <meta property="og:description" content="Explore industrial robots, humanoids, CNC machines and autonomous platforms. Discover specifications, capabilities, applications and emerging technologies.">
   <meta property="og:type" content="website">
   <title>Robotics & CNC Machines | Robots, Humanoids & More – Roboscopia</title>
+  <link rel="canonical" href="https://roboscopia.com/">
   <style>
     :root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2d;--panel2:#10233a;--line:#203650;--text:#edf5ff;--muted:#9db0c7;--blue:#54a9ff;--cyan:#68e0e8;--max:1180px}
     *{box-sizing:border-box}
@@ -57,8 +58,38 @@
     .status-label{white-space:nowrap;color:#9ce8db;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
     footer{padding:30px 0 45px;color:#8195ad;font-size:12px;border-top:1px solid #ffffff12}
     footer .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+    /* Roboscopia high-tech visual layer */
+    .hero{isolation:isolate;min-height:650px;display:flex;align-items:center}
+    .hero .wrap{position:relative;width:min(var(--max),calc(100% - 40px));padding:12px 0}
+    .hero h1,.hero .lead,.hero .actions,.hero .micro,.hero .eyebrow{position:relative;z-index:2;max-width:66%}
+    .hero-stage{position:absolute;z-index:1;right:-26px;top:50%;width:min(48%,560px);aspect-ratio:1;transform:translateY(-48%);perspective:1000px;pointer-events:none}
+    .hero-stage:before{content:"";position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle,#2b9edb25 0,transparent 65%);filter:blur(12px)}
+    .stage-grid{position:absolute;inset:12%;border:1px solid #6bd8f02b;border-radius:50%;transform:rotateX(68deg) rotateZ(-18deg);box-shadow:0 0 0 18px #58c8f009,0 0 0 38px #58c8f006,0 0 48px #2aa9e51c}
+    .stage-orbit{position:absolute;inset:3% 17%;border:1px solid #65d8e344;border-radius:50%;transform:rotateY(68deg) rotateZ(28deg)}
+    .stage-orbit:after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:#7de8ed;box-shadow:0 0 18px #6de5ef;left:10%;top:22%}
+    .hero-bg{position:absolute;inset:0;background:radial-gradient(circle at 75% 35%,rgba(16,43,73,.35) 0%,rgba(7,17,31,.88) 65%,#07111f 100%),url(assets/roboscopia/lab-laboratory-wide.webp) center/cover no-repeat;opacity:.5;pointer-events:none;z-index:0}.hero-robot{position:absolute;inset:8%;width:84%;height:84%;object-fit:cover;border-radius:24px;border:1px solid #6bd8f044;box-shadow:0 0 35px #2aa9e525;filter:drop-shadow(0 22px 24px #0009);transform:rotateY(-17deg) rotateX(4deg);transform-style:preserve-3d;animation:robot-float 7s ease-in-out infinite}
+    .stage-label{position:absolute;right:3%;bottom:14%;padding:9px 12px;border:1px solid #66d5e43b;border-radius:8px;background:#071827c9;color:#9feaf0;font-size:9px;letter-spacing:.18em;text-transform:uppercase;box-shadow:0 10px 30px #0005}
+    .stage-label:before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:#6ce4df;box-shadow:0 0 10px #6ce4df}
+    @keyframes robot-float{0%,100%{transform:translateY(0) rotateY(-17deg) rotateX(4deg)}50%{transform:translateY(-11px) rotateY(-12deg) rotateX(2deg)}}
+    .card,.category,.principle,.status{transform-style:preserve-3d;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+    .card:hover{transform:translateY(-7px) perspective(900px) rotateX(2deg);border-color:#58c7e7;box-shadow:0 24px 55px #0006,0 0 22px #39bce51a}
+    .category:hover,.principle:hover{transform:translateY(-3px);border-color:#4c91b7;box-shadow:0 12px 28px #0004}
+    .btn{transition:transform .2s ease,box-shadow .2s ease,filter .2s ease}
+    .btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px #0005;filter:brightness(1.08)}
+    a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+    @media(max-width:760px){.hero{min-height:0;display:block;padding:56px 0 38px}.hero .wrap{padding:0}.hero h1,.hero .lead,.hero .actions,.hero .micro,.hero .eyebrow{max-width:100%}.hero-stage{position:relative;right:auto;top:auto;transform:none;width:min(100%,390px);margin:4px auto -28px}.stage-label{right:0;bottom:12%}}
+    @media(prefers-reduced-motion:reduce){.hero-robot{animation:none}.card,.category,.principle,.status,.btn{transition:none}}
     @media(max-width:760px){.navlinks{display:none}.hero{padding:76px 0 66px}.section{padding:58px 0}.section-head{display:block}.pillars{grid-template-columns:1fr}.categories{grid-template-columns:repeat(2,1fr)}.principles{grid-template-columns:1fr}.status{display:block}.status-label{display:inline-block;margin-top:16px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+    .visual-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:25px}
+    .visual-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .28s ease,border-color .28s ease}
+    .visual-card:hover{transform:translateY(-4px);border-color:#58c7e7}
+    .visual-card img{display:block;width:100%;height:220px;object-fit:cover}
+    .visual-card .cap{padding:14px 16px}
+    .visual-card h3{margin:0 0 4px;font-size:15px}
+    .visual-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+    @media(max-width:760px){.visual-grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -68,6 +99,7 @@
       <a class="brand" href="#" aria-label="ROBOSCOPIA home"><span class="mark" aria-hidden="true">◆</span><span>ROBOSCOPIA</span></a>
       <nav class="navlinks" aria-label="Main navigation">
         <a href="knowledge-base.html" data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</a>
+        <a href="knowledge-base.html#results" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a>
         <a href="#platform" data-en="Platform" data-sr="Platforma">Platform</a>
         <a href="#domains" data-en="Technology" data-sr="Tehnologije">Technology</a>
         <a href="#principles" data-en="Principles" data-sr="Principi">Principles</a>
@@ -76,16 +108,22 @@
     </div>
   </header>
   <main>
-    <section class="hero">
+    <section class="hero"><div class="hero-bg" aria-hidden="true"></div>
       <div class="wrap">
         <div class="eyebrow" data-en="Global Robotics & CNC Intelligence Platform" data-sr="Globalna platforma za robotiku i CNC inteligenciju">Global Robotics & CNC Intelligence Platform</div>
         <h1 data-en-html="Explore Robotics, CNC Machines and the Technologies Shaping Our World" data-sr-html="Istražite robotiku, CNC mašine i tehnologije koje oblikuju naš svet">Explore Robotics, CNC Machines and the Technologies Shaping Our World</h1>
         <p class="lead" data-en="Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned." data-sr="Otkrijte industrijske robote, humanoidne robote, CNC sisteme i autonomne platforme kroz strukturisane specifikacije i poređenja sa povezanim izvorima. Vizuelni sadržaji i analiza uz pomoć veštačke inteligencije su planirani.">Discover industrial robots, humanoid robots, CNC systems and autonomous platforms through structured specifications and source-linked comparisons. Visual resources and AI-assisted analysis are planned.</p>
         <div class="actions">
           <a class="btn primary" href="knowledge-base.html" data-en="Explore Knowledge Base" data-sr="Istražite bazu znanja">Explore Knowledge Base</a>
+          <a class="btn secondary" href="knowledge-base.html#results" data-en="Robo Arena" data-sr="Robo Arena">Robo Arena</a>
           <a class="btn secondary" href="#principles" data-en="Our approach" data-sr="Naš pristup">Our approach</a>
         </div>
         <div class="micro" data-en="Independent project · Evidence-led information · International by design" data-sr="Nezavisan projekat · Informacije zasnovane na dokazima · Međunarodno usmerenje">Independent project · Evidence-led information · International by design</div>
+        <div class="hero-stage" aria-hidden="true">
+          <div class="stage-grid"></div><div class="stage-orbit"></div>
+          <img class="hero-robot" src="assets/roboscopia/robot-portrait.webp" alt="Roboscopia Humanoid Robot" width="480" height="480" loading="eager">
+          <div class="stage-label">Robotics intelligence / 01</div>
+        </div>
       </div>
     </section>
     <section class="section" id="platform">
@@ -98,6 +136,30 @@
           <article class="card"><div class="number">01 / KNOWLEDGE</div><h3 data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</h3><p data-en="Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources." data-sr="Profili proizvođača i modela, generacije, konfiguracije, tehničke specifikacije i dokumentacija — povezani sa izvornim podacima.">Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources.</p></article>
           <article class="card"><div class="number">02 / INTELLIGENCE</div><h3 data-en="Robotics Intelligence" data-sr="Robotics Intelligence">Robotics Intelligence</h3><p data-en="Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators." data-sr="Napredno pronalaženje, strukturisano poređenje i tehnička analiza uz transparentne dokaze i pokazatelje pouzdanosti.">Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators.</p></article>
           <article class="card"><div class="number">03 / MARKET</div><h3 data-en="Marketplace" data-sr="Marketplace">Marketplace</h3><p data-en="A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories." data-sr="Planirano tržište novih i polovnih robota, CNC mašina, komponenti, rezervnih delova i pribora.">A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="visual-gallery">
+      <div class="wrap">
+        <div class="eyebrow" data-en="Photorealistic Robotics" data-sr="Fotorealistična robotika">Photorealistic Robotics</div>
+        <h2 data-en="Robotic systems & Robo Arena visuals." data-sr="Vizuelni prikaz robotskih sistema i Robo Arene.">Robotic systems &amp; Robo Arena visuals.</h2>
+        <div class="visual-grid">
+          <article class="visual-card">
+            <img src="assets/roboscopia/cobot-arm-closeup.webp" alt="Collaborative Robotic Arm Close-Up" width="1200" height="896" loading="lazy">
+            <div class="cap"><h3 data-en="Collaborative Robotic Arm" data-sr="Kolaborativna robotska ruka">Collaborative Robotic Arm</h3><p data-en="Precision servo actuators and anodized metallic links." data-sr="Precizni servo aktuatori i eloksirani metalni zglobovi.">Precision servo actuators and anodized metallic links.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/tech-abstract.webp" alt="Roboscopia Robotics Technology Abstract" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robotics Intelligence Core" data-sr="Jezgro robotske inteligencije">Robotics Intelligence Core</h3><p data-en="High-precision telemetry and mechanical architecture." data-sr="Visokoprecizna telemetrija i mehanička arhitektura.">High-precision telemetry and mechanical architecture.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/robo-arena-stage.webp" alt="Robo Arena Photorealistic Stage" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robo Arena — Photorealistic Stage" data-sr="Robo Arena — Fotorealistična scena">Robo Arena — Photorealistic Stage</h3><p data-en="Real-world hardware comparison lighting and test arena." data-sr="Fotorealistična arena za uporednu analizu hardvera.">Real-world hardware comparison lighting and test arena.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/robo-arena-realistic.webp" alt="Robo Arena Unitree G1 vs Figure 02 Matchup" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robo Arena — Humanoid Comparison" data-sr="Robo Arena — Poređenje humanoida">Robo Arena — Humanoid Comparison</h3><p data-en="Structured side-by-side comparison of humanoid platforms." data-sr="Strukturisano uporedno testiranje humanoidnih platformi.">Structured side-by-side comparison of humanoid platforms.</p></div>
+          </article>
         </div>
       </div>
     </section>

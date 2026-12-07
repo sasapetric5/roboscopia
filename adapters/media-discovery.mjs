@@ -51,6 +51,7 @@ function openverseCandidate(item) {
   return {
     id: "openverse:" + String(item.id ?? ""),
     provider: "openverse",
+    mediaType: "IMAGE",
     title: text(item.title) ?? "Untitled media",
     creator: text(item.creator),
     sourceName: text(item.source),
@@ -102,6 +103,7 @@ function commonsCandidate(page) {
   return {
     id: "wikimedia:" + String(page.pageid ?? title),
     provider: "wikimedia_commons",
+    mediaType: "IMAGE",
     title,
     creator: value("Artist"),
     sourceName: "Wikimedia Commons",

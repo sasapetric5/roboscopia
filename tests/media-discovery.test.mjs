@@ -43,6 +43,7 @@ test("Openverse searches commercial-use photographs and keeps candidates unappro
   assert.equal(requested.searchParams.get("page_size"), "7");
   assert.equal(result.candidates.length, 1);
   assert.equal(result.candidates[0].license, "by");
+  assert.equal(result.candidates[0].mediaType, "IMAGE");
   assert.equal(result.candidates[0].rightsStatus, "review_required");
   assert.equal(result.candidates[0].rightsEvidence, null);
   assert.equal(result.candidates[0].publicationEligible, false);
@@ -76,6 +77,7 @@ test("Wikimedia Commons requests file metadata and never auto-approves a licence
   assert.equal(requested.searchParams.get("gsrnamespace"), "6");
   assert.match(requested.searchParams.get("iiprop"), /extmetadata/);
   assert.equal(result.candidates[0].license, "CC BY-SA 4.0");
+  assert.equal(result.candidates[0].mediaType, "IMAGE");
   assert.equal(result.candidates[0].creator, "Artist name");
   assert.equal(result.candidates[0].rightsStatus, "review_required");
   assert.equal(result.candidates[0].publicationEligible, false);

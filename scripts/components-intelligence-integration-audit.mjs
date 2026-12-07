@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { resolveCanonicalModelReference } from "../adapters/canonical-model-reference.mjs";
 
 /**
  * Read-only integration contract audit for Components/Intelligence.
@@ -85,24 +86,39 @@ export function auditComponentsIntelligenceIntegration({
     }
     if (component._sample === true || component.sample === true)
       add("error", "SAMPLE_COMPONENT_IN_PRODUCTION", path, "Sample/demo components are test fixtures only.");
-    if (typeof component.id !== "string" || !component.id.trim())
-      add("error", "MISSING_COMPONENT_ID", path + ".id", "Component candidate requires a stable ID.");
-    else if (componentIds.has(component.id))
-      add("error", "DUPLICATE_COMPONENT_ID", path + ".id", `Duplicate component ID: ${component.id}.`);
-    else componentIds.add(component.id);
+    if (typeof component.componentId !== "string" || !component.componentId.trim())
+      add("error", "MISSING_COMPONENT_ID", path + ".componentId", "Component candidate requires an explicit stable componentId.");
+    else if (componentIds.has(component.componentId))
+      add("error", "DUPLICATE_COMPONENT_ID", path + ".componentId", `Duplicate component ID: ${component.componentId}.`);
+    else componentIds.add(component.componentId);
 
     const modelRef = component.modelRef;
-    if (!validObject(modelRef) || !["robot", "cnc"].includes(modelRef.domain) || typeof modelRef.modelId !== "string" || !modelRef.modelId.trim()) {
-      add("error", "INVALID_MODEL_REFERENCE", path + ".modelRef", "modelRef must be { domain: robot|cnc, modelId: non-empty string }.");
-    } else if (modelRef.domain === "robot") {
-      if (!modelIds.has(modelRef.modelId))
-        add("error", "UNKNOWN_ROBOT_MODEL_REFERENCE", path + ".modelRef.modelId", `Unknown canonical robot model ID: ${modelRef.modelId}.`);
+    const resolution = resolveCanonicalModelReference({ robotDatabase, cncDatabase, modelRef });
+    if (resolution.status !== "resolved") {
+      const code = resolution.code === "INVALID_MODEL_REFERENCE" ? "INVALID_MODEL_REFERENCE"
+        : resolution.code === "CANONICAL_DOMAIN_UNAVAILABLE" ? (modelRef?.domain === "cnc" ? "CNC_INTEGRATION_BLOCKED" : "ROBOT_INTEGRATION_BLOCKED")
+        : resolution.code === "DUPLICATE_CANONICAL_MODEL_ID" ? "DUPLICATE_CANONICAL_MODEL_REFERENCE"
+        : modelRef?.domain === "cnc" ? "UNKNOWN_CNC_MODEL_REFERENCE" : "UNKNOWN_ROBOT_MODEL_REFERENCE";
+      add("error", code, path + ".modelRef", resolution.message);
     } else {
-      cncReferenceCount++;
-      if (!validObject(cncDatabase) || !Array.isArray(cncDatabase.records)) {
-        add("error", "CNC_INTEGRATION_BLOCKED", path + ".modelRef", "Canonical CNC database/schema is not established; CNC model reference is blocked.");
-      } else if (!cncDatabase.records.some(record => record?.id === modelRef.modelId)) {
-        add("error", "UNKNOWN_CNC_MODEL_REFERENCE", path + ".modelRef.modelId", `Unknown canonical CNC model ID: ${modelRef.modelId}.`);
+      if (resolution.domain === "cnc") cncReferenceCount++;
+      const applicability = component.applicability;
+      if (!validObject(applicability) || !["model", "configuration"].includes(applicability.scope)) {
+        add("error", "INVALID_COMPONENT_APPLICABILITY", path + ".applicability", 'applicability must explicitly declare scope "model" or "configuration".');
+      } else if (applicability.scope === "model") {
+        if (applicability.configurationId !== undefined)
+          add("error", "MODEL_SCOPE_HAS_CONFIGURATION_ID", path + ".applicability.configurationId", "Model-wide applicability must not include a configurationId.");
+      } else {
+        if (typeof applicability.configurationId !== "string" || !applicability.configurationId.trim()) {
+          add("error", "MISSING_APPLICABLE_CONFIGURATION_ID", path + ".applicability.configurationId", "Configuration-scoped components require an explicit configurationId.");
+        } else {
+          const configurations = Array.isArray(resolution.model.configurations) ? resolution.model.configurations : [];
+          const matches = configurations.filter(configuration => configuration?.id === applicability.configurationId);
+          if (matches.length === 0)
+            add("error", "UNKNOWN_APPLICABLE_CONFIGURATION", path + ".applicability.configurationId", `Configuration "${applicability.configurationId}" is not defined for canonical model "${modelRef.modelId}".`);
+          else if (matches.length > 1)
+            add("error", "DUPLICATE_APPLICABLE_CONFIGURATION", path + ".applicability.configurationId", `Configuration "${applicability.configurationId}" is duplicated for canonical model "${modelRef.modelId}".`);
+        }
       }
     }
 

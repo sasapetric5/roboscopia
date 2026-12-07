@@ -110,7 +110,7 @@ const TABLE_FIELD_LABELS = [
 function extractLabelledTableRows(lines) {
   const rows = [];
   for (let index = 0; index < lines.length; index++) {
-    const cells = lines[index].trim().split(/\s{2,}/);
+    const cells = lines[index].trim().split(/\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
     if (cells.length < 2) continue;
     let label = cells[0].trim();
     const valueCells = cells.slice(1);
@@ -149,6 +149,86 @@ function extractLabelledTableRows(lines) {
     if (value) rows.push({ field, fieldLabel: label, value, line: index + 1, quote: normalizeSpace([label, ...valueLines].join(" | ")) });
   }
   return rows;
+}
+
+
+function extractParol6SpeedTableCandidates(lines, page, metadata) {
+  const candidates = [];
+  for (let index = 0; index < lines.length; index++) {
+    const cells = lines[index].trim().split(/\s{2,}/).map((cell) => normalizeSpace(cell)).filter(Boolean);
+    if (cells.length < 4) continue;
+    let label = cells[0];
+    if (/^Tool,$/i.test(label) && /^\s*angular\s*$/i.test(lines[index + 1] ?? "")) {
+      label = "Tool, angular";
+    }
+    const joint = label.match(/^Joint ([1-6])$/i);
+    const toolLinear = /^Tool, linear$/i.test(label);
+    const toolAngular = /^Tool, angular$/i.test(label);
+    if (!joint && !toolLinear && !toolAngular) continue;
+
+    const pythonCell = cells[1];
+    const commanderCell = cells[3];
+    const parseSpeed = (cell) => {
+      const match = cell.match(/(\d+(?:[.,]\d+)?)\s*(°\s*\/\s*s|mm\s*\/\s*s)/i);
+      if (!match) return null;
+      return { value: parseEngineeringNumber(match[1]), unit: normalizeSpace(match[2]).replace(/\s+/g, "") };
+    };
+    const api = parseSpeed(pythonCell);
+    const commander = parseSpeed(commanderCell);
+    if (!api || !commander) continue;
+
+    const specs = joint
+      ? [
+          [`joint_${joint[1]}_python_api_max_speed`, api, `Joint ${joint[1]}; Python API maximum speed`],
+          [`joint_${joint[1]}_commander_max_speed`, commander, `Joint ${joint[1]}; Commander maximum speed`],
+        ]
+      : toolLinear
+        ? [
+            ["tool_linear_api_speed", api, "Tool linear; Python API maximum speed"],
+            ["tool_linear_commander_speed", commander, "Tool linear; Commander maximum speed"],
+          ]
+        : [
+            ["tool_angular_api_speed", api, "Tool angular; Python API maximum speed"],
+            ["tool_angular_commander_speed", commander, "Tool angular; Commander maximum speed"],
+          ];
+    const headerContext = lines.slice(Math.max(0, index - 20), index).reverse().find((line) =>
+      /Python API:\s*maximum speed/i.test(line) && /Commander:\s*maximum speed/i.test(line)
+    );
+    const quote = normalizeSpace([headerContext, label, ...cells.slice(1)].filter(Boolean).join(" | "));
+    for (const [atomSpecification, parsed, qualifier] of specs) {
+      const material = [metadata.documentSha256, page, index + 1, atomSpecification, parsed.value, parsed.unit].join("|");
+      candidates.push({
+        candidateId: sha256(material).slice(0, 24),
+        candidateType: "technical_specification",
+        field: "speed_limits",
+        fieldLabel: "Speed limits",
+        atomSpecification,
+        extractedValue: parsed.value,
+        valueQualifier: false,
+        unit: parsed.unit,
+        qualifier,
+        exactMatch: quote,
+        evidenceQuote: quote.slice(0, 500),
+        evidenceLocator: { page, line: index + 1, section: "Speeds" },
+        documentSha256: metadata.documentSha256,
+        documentName: metadata.documentName ?? null,
+        sourceUrl: metadata.sourceUrl ?? null,
+        sourceId: metadata.sourceId ?? null,
+        relatedSourceIds: metadata.relatedSourceIds ?? [],
+        modelId: metadata.modelId ?? null,
+        modelName: metadata.modelName ?? null,
+        modelMentionStatus: metadata.modelMentionStatus ?? "not_checked",
+        configurationId: metadata.configurationId ?? null,
+        configurationMentionStatus: metadata.configurationMentionStatus ?? "not_checked",
+        documentRevision: metadata.documentRevision ?? null,
+        documentDate: metadata.documentDate ?? null,
+        extractionMethod: "parol6_speed_table_cell",
+        reviewStatus: "extracted_unverified",
+        factualVerification: "not_performed",
+      });
+    }
+  }
+  return candidates;
 }
 
 function containsExactModelName(documentText, modelName) {
@@ -273,6 +353,24 @@ export function extractEvidenceCandidates({
       });
     }
   }
+  for (const page of pages) {
+    const pageCandidates = extractParol6SpeedTableCandidates(page.text.split(/\r?\n/), page.page, {
+      documentSha256: documentSha256 ?? sha256(text),
+      documentName,
+      sourceUrl: source.value,
+      sourceId,
+      relatedSourceIds,
+      modelId,
+      modelName,
+      modelMentionStatus: modelMatch === null ? "not_checked" : modelMatch ? "mention_found" : "not_found",
+      configurationId,
+      configurationMentionStatus: configurationMatch === null ? "not_checked" : configurationMatch ? "mention_found" : "not_found",
+      documentRevision,
+      documentDate,
+    });
+    candidates.push(...pageCandidates);
+  }
+
   const tableRows = new Set(candidates
     .filter((candidate) => candidate.extractionMethod === "labelled_table_row")
     .map((candidate) => candidate.evidenceLocator.page + ":" + candidate.evidenceLocator.line + ":" + candidate.field));

@@ -1,0 +1,6 @@
+{
+  "name": "Roboscopia",
+  "description": "Advanced Robotics Catalog, Knowledge Base, Technical Evidence & Verification Platform",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
