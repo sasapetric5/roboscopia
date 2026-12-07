@@ -10,7 +10,9 @@ import { REQUIRED_PUBLICATION_GATES } from "../scripts/publication-readiness-eng
 test("persists decisions and exceptions in separate verifiable private logs", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-runtime-"));
   try {
+    const publicRoot = path.join(dir, "public");
     const runtime = createFileBackedPublicationRuntime({
+      publicRoot,
       auditPath: path.join(dir, "private", "audit.jsonl"),
       reviewQueuePath: path.join(dir, "private", "review.jsonl"),
       publish: async () => ({ success: true }),
@@ -30,6 +32,25 @@ test("persists decisions and exceptions in separate verifiable private logs", as
 });
 
 test("requires isolated audit and review paths and a real publisher", () => {
-  assert.throws(() => createFileBackedPublicationRuntime({ auditPath: "same", reviewQueuePath: "same", publish: async () => ({ success: true }) }), /separate/);
-  assert.throws(() => createFileBackedPublicationRuntime({ auditPath: "a", reviewQueuePath: "b" }), /publish callback/);
+  assert.throws(() => createFileBackedPublicationRuntime({ auditPath: "same", reviewQueuePath: "same", publicRoot: "public", publish: async () => ({ success: true }) }), /separate/);
+  assert.throws(() => createFileBackedPublicationRuntime({ auditPath: "public/audit.jsonl", reviewQueuePath: "private/review.jsonl", publicRoot: "public", publish: async () => ({ success: true }) }), /outside publicRoot/);
+  assert.throws(() => createFileBackedPublicationRuntime({ auditPath: "a", reviewQueuePath: "b", publicRoot: "public" }), /publish callback/);
+});
+
+
+test("rechecks real audit and review directory paths before writing", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-runtime-boundary-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    const runtime = createFileBackedPublicationRuntime({
+      publicRoot,
+      auditPath: path.join(dir, "public", "audit.jsonl"),
+      reviewQueuePath: path.join(dir, "private", "review.jsonl"),
+      publish: async () => ({ success: true }),
+    });
+    await assert.rejects(runtime.recordAudit({
+      schemaVersion: "1.0.0", candidateId: "robot-1", decisionId: "decision-1",
+      decision: "BLOCKED", event: "decision", generatedAt: "2026-12-07T18:00:00.000Z",
+    }), /must be outside publicRoot/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
