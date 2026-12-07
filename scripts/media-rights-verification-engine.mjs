@@ -4,8 +4,10 @@ const OPENVERSE_API = "https://api.openverse.org/v1/images/";
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const LICENSES = new Map([
   ["cc0-1.0", { id: "CC0-1.0", version: "1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/", commercial: true, derivatives: true }],
+  ["by", { id: "CC-BY-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by/4.0/", commercial: true, derivatives: true }],
   ["by-4.0", { id: "CC-BY-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by/4.0/", commercial: true, derivatives: true }],
   ["cc by 4.0", { id: "CC-BY-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by/4.0/", commercial: true, derivatives: true }],
+  ["by-sa", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
   ["by-sa-4.0", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
   ["cc by-sa 4.0", { id: "CC-BY-SA-4.0", version: "4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", commercial: true, derivatives: true, shareAlike: true }],
   ["cc0", { id: "CC0-1.0", version: "1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/", commercial: true, derivatives: true }],
