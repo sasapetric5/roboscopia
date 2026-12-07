@@ -1,0 +1,665 @@
+{
+  "schemaVersion": "1.0.0",
+  "policy": {
+    "sourceSelection": "manufacturer_primary_sources_only",
+    "networkAutomation": false,
+    "scraping": false,
+    "automaticPdfDownload": false,
+    "redistributeOriginalDocuments": false,
+    "storeOriginalDocumentsInPublicRepository": false,
+    "localProcessing": "only for documents lawfully obtained and supplied or downloaded by an authorized reviewer",
+    "rightsReviewRequired": true,
+    "catalogMutation": false,
+    "automaticApproval": false
+  },
+  "sources": [
+    {
+      "id": "spot-current-production-specs",
+      "manufacturer": "Boston Dynamics",
+      "modelIds": [
+        "spot"
+      ],
+      "documentType": "html",
+      "title": "Spot Specifications — current production hardware",
+      "revision": "Live Boston Dynamics support specification; current Spot 5.2 IFU listed separately",
+      "documentDate": "2025",
+      "sourcePageUrl": "https://support.bostondynamics.com/s/article/spot-specifications",
+      "downloadUrl": null,
+      "officialHost": "bostondynamics.com",
+      "deliveryHost": "d3cjkvgbik1jtv.cloudfront.net",
+      "expectedLocator": "Physical Properties table; Power table; related Spot Instructions for Use via Product Safety page",
+      "claims": [
+        "mass with battery",
+        "maximum speed",
+        "battery capacity",
+        "typical runtime"
+      ],
+      "rightsStatus": "restricted_automated_access_pending_written_permission",
+      "notes": "Use current production hardware specifications. The support page states older Spot models may differ. Do not treat the earlier 5.1 CloudFront URL as acquired or verified. The current Product Safety page lists Spot 5.2 Instructions for Use. Boston Dynamics Terms of Use reviewed 2026-11-22: automated page scraping/robot/spider access is prohibited; local processing, storage, quotation, public display and redistribution are not approved by this registry. Obtain written permission or verify that the specific material is expressly made available for download under the Terms before processing. Acquisition remains blocked.",
+      "catalogClaims": [
+        {
+          "specification": "Mass with battery",
+          "catalogValue": 33.8,
+          "unit": "kg",
+          "catalogSourceId": "src-0001"
+        },
+        {
+          "specification": "Maximum speed",
+          "catalogValue": 1.6,
+          "unit": "m/s",
+          "catalogSourceId": "src-0001"
+        },
+        {
+          "specification": "Maximum payload",
+          "catalogValue": 14,
+          "unit": "kg",
+          "catalogSourceId": "src-0001"
+        },
+        {
+          "specification": "Battery capacity",
+          "catalogValue": 564,
+          "unit": "Wh",
+          "catalogSourceId": "src-0001"
+        },
+        {
+          "specification": "Typical runtime",
+          "catalogValue": 90,
+          "unit": "min",
+          "catalogSourceId": "src-0001"
+        },
+        {
+          "specification": "Ingress protection",
+          "catalogValue": "IP54",
+          "unit": "",
+          "catalogSourceId": "src-0001"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0002",
+      "relatedSourceIds": [
+        "src-0001"
+      ]
+    },
+    {
+      "id": "unitree-go2-product-page",
+      "manufacturer": "Unitree Robotics",
+      "modelIds": [
+        "go2"
+      ],
+      "documentType": "html",
+      "title": "Unitree Go2 official product specification page",
+      "revision": "Live page; capture revision at acquisition",
+      "sourcePageUrl": "https://www.unitree.com/go2/",
+      "downloadUrl": null,
+      "officialHost": "unitree.com",
+      "expectedLocator": "Mechanical Specifications; Performance Parameters; configuration columns AIR / PRO / X / EDU; notes [8]",
+      "claims": [
+        "weight with battery",
+        "standing dimensions",
+        "battery endurance",
+        "maximum running speed",
+        "payload"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "Primary official source but not a PDF. Keep all variant columns; do not collapse to a universal value.",
+      "catalogClaims": [
+        {
+          "specification": "Weight with battery",
+          "catalogValue": 15,
+          "unit": "kg",
+          "catalogSourceId": "src-0003"
+        },
+        {
+          "specification": "Standing dimensions",
+          "catalogValue": "70 × 31 × 40",
+          "unit": "cm",
+          "catalogSourceId": "src-0003"
+        },
+        {
+          "specification": "Battery endurance",
+          "catalogValue": "2–4",
+          "unit": "h",
+          "catalogSourceId": "src-0003"
+        },
+        {
+          "specification": "Maximum running speed",
+          "catalogValue": 5,
+          "unit": "m/s",
+          "catalogSourceId": "src-0003"
+        },
+        {
+          "specification": "Payload",
+          "catalogValue": "≈7–8",
+          "unit": "kg",
+          "catalogSourceId": "src-0003"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0003"
+    },
+    {
+      "id": "unitree-h1-product-page",
+      "manufacturer": "Unitree Robotics",
+      "modelIds": [
+        "h1"
+      ],
+      "documentType": "html",
+      "title": "Unitree H1 / H1-2 official product specification page",
+      "revision": "Live page; capture revision at acquisition",
+      "sourcePageUrl": "https://www.unitree.com/h1/",
+      "downloadUrl": null,
+      "officialHost": "unitree.com",
+      "expectedLocator": "Unitree H1 section; Body Size Value; Mobility; Endurance; Maximum Joint Torque; H1 Parameter table",
+      "claims": [
+        "height",
+        "mass",
+        "moving speed",
+        "battery capacity",
+        "maximum joint torque"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "H1 and H1-2 are separate model variants on one page; evidence must be attributed only to H1.",
+      "catalogClaims": [
+        {
+          "specification": "Height",
+          "catalogValue": 180,
+          "unit": "cm",
+          "catalogSourceId": "src-0005"
+        },
+        {
+          "specification": "Mass",
+          "catalogValue": 47,
+          "unit": "kg",
+          "catalogSourceId": "src-0005"
+        },
+        {
+          "specification": "Moving speed",
+          "catalogValue": 3.3,
+          "unit": "m/s",
+          "catalogSourceId": "src-0005"
+        },
+        {
+          "specification": "Battery capacity",
+          "catalogValue": 864,
+          "unit": "Wh",
+          "catalogSourceId": "src-0005"
+        },
+        {
+          "specification": "Maximum joint torque",
+          "catalogValue": 360,
+          "unit": "N·m",
+          "catalogSourceId": "src-0005"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0005"
+    },
+    {
+      "id": "ur5e-user-manual-sw5-26",
+      "manufacturer": "Universal Robots",
+      "modelIds": [
+        "ur5e"
+      ],
+      "documentType": "pdf",
+      "title": "UR5e User Manual",
+      "revision": "PolyScope SW5_26",
+      "sourcePageUrl": "https://www.universal-robots.com/manuals/EN/HTML/SW5_26/Content/prod-usr-man/complianceUR5e/H_g5_sections/appendix_g5/tech_spec_sheet.htm",
+      "downloadUrl": "https://www.universal-robots.com/manuals/EN/PDF/SW5_26/user-manual-UR5e-PDF_online/710-965-00_UR5e_User_Manual_en_Global.pdf",
+      "officialHost": "universal-robots.com",
+      "deliveryHost": "universal-robots.com",
+      "expectedLocator": "Technical Specifications UR5e; General specification, Movement, Features and Physical tables",
+      "claims": [
+        "maximum payload",
+        "reach",
+        "degrees of freedom",
+        "pose repeatability",
+        "robot arm mass",
+        "ingress protection"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "Manufacturer's online technical-specification table is also available and may provide more direct locator evidence than a full manual.",
+      "catalogClaims": [
+        {
+          "specification": "Maximum payload",
+          "catalogValue": 5,
+          "unit": "kg",
+          "catalogSourceId": "src-0006"
+        },
+        {
+          "specification": "Reach",
+          "catalogValue": 850,
+          "unit": "mm",
+          "catalogSourceId": "src-0006"
+        },
+        {
+          "specification": "Degrees of freedom",
+          "catalogValue": 6,
+          "unit": "rotating joints",
+          "catalogSourceId": "src-0006"
+        },
+        {
+          "specification": "Pose repeatability",
+          "catalogValue": "±0.03",
+          "unit": "mm",
+          "catalogSourceId": "src-0006"
+        },
+        {
+          "specification": "Robot arm mass",
+          "catalogValue": 20.7,
+          "unit": "kg",
+          "catalogSourceId": "src-0013"
+        },
+        {
+          "specification": "Ingress protection",
+          "catalogValue": "IP54",
+          "unit": "",
+          "catalogSourceId": "src-0006"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0006",
+      "relatedSourceIds": [
+        "src-0013"
+      ]
+    },
+    {
+      "id": "ur20-user-manual-sw5-26",
+      "manufacturer": "Universal Robots",
+      "modelIds": [
+        "ur20"
+      ],
+      "documentType": "pdf",
+      "title": "UR20 User Manual",
+      "revision": "PolyScope SW5_26",
+      "sourcePageUrl": "https://www.universal-robots.com/manuals/EN/PDF/SW5_26/user-manual-UR20-PDF_online/718-818-00_UR20_User_Manual_en_Global.pdf",
+      "downloadUrl": "https://www.universal-robots.com/manuals/EN/PDF/SW5_26/user-manual-UR20-PDF_online/718-818-00_UR20_User_Manual_en_Global.pdf",
+      "officialHost": "universal-robots.com",
+      "deliveryHost": "universal-robots.com",
+      "expectedLocator": "§3.1 Technical Specifications UR20; General specification, Movement, Physical tables",
+      "claims": [
+        "standard payload",
+        "extended payload",
+        "reach",
+        "maximum TCP speed",
+        "robot mass",
+        "repeatability"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "Direct source is the manufacturer's UR20 User Manual PDF (src-0016). Keep the UR20-1750 product page (src-0008) and PolyScope SW10.9 online technical specification (src-0009) as distinct related sources. Existing claim-to-source assignments are retained unchanged and remain unverified; manual contents, exact applicability, and rights require human review.",
+      "catalogClaims": [
+        {
+          "specification": "Standard payload",
+          "catalogValue": 20,
+          "unit": "kg",
+          "catalogSourceId": "src-0008"
+        },
+        {
+          "specification": "Extended payload",
+          "catalogValue": 25,
+          "unit": "kg",
+          "catalogSourceId": "src-0009"
+        },
+        {
+          "specification": "Reach",
+          "catalogValue": 1750,
+          "unit": "mm",
+          "catalogSourceId": "src-0008"
+        },
+        {
+          "specification": "Maximum TCP speed",
+          "catalogValue": 5,
+          "unit": "m/s",
+          "catalogSourceId": "src-0008"
+        },
+        {
+          "specification": "Robot mass",
+          "catalogValue": 64,
+          "unit": "kg",
+          "catalogSourceId": "src-0008"
+        },
+        {
+          "specification": "Repeatability",
+          "catalogValue": "±0.01",
+          "unit": "mm",
+          "catalogSourceId": "src-0008"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0016",
+      "relatedSourceIds": [
+        "src-0008",
+        "src-0009"
+      ]
+    },
+    {
+      "id": "abb-gofa-crb15000-datasheet",
+      "manufacturer": "ABB Robotics",
+      "modelIds": [
+        "gofa5"
+      ],
+      "documentType": "pdf",
+      "title": "GoFa CRB 15000 Datasheet",
+      "revision": "9AKK107991A8564",
+      "sourcePageUrl": "https://library.e.abb.com/public/24de2251a42d4f9badda0232508ff242/9AKK107991A8564_en_F_GoFa%E2%84%A2%20CRB%2015000%20datasheet.pdf",
+      "downloadUrl": "https://library.e.abb.com/public/24de2251a42d4f9badda0232508ff242/9AKK107991A8564_en_F_GoFa%E2%84%A2%20CRB%2015000%20datasheet.pdf",
+      "officialHost": "abb.com",
+      "deliveryHost": "library.e.abb.com",
+      "expectedLocator": "Performance table (GoFa 5 column); Physical table; Movement / axes table",
+      "claims": [
+        "payload",
+        "reach to wrist",
+        "reach to flange",
+        "axes",
+        "pose repeatability"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "Direct source is the ABB-hosted GoFa CRB 15000 datasheet PDF (src-0017). Keep the GoFa product family page (src-0010), earlier/other datasheet records (src-0011 and src-0014), and historical 2023 collaborative robotics portfolio (src-0015) distinct. The relationship and revision identity between src-0011 and src-0014 remain unresolved pending PDF metadata/hash comparison. Existing claim-to-source assignments and values are retained unchanged and remain unverified; variant applicability and rights require human review.",
+      "catalogClaims": [
+        {
+          "specification": "Payload",
+          "catalogValue": 5,
+          "unit": "kg",
+          "catalogSourceId": "src-0010"
+        },
+        {
+          "specification": "Reach to wrist",
+          "catalogValue": 950,
+          "unit": "mm",
+          "catalogSourceId": "src-0010"
+        },
+        {
+          "specification": "Reach to flange",
+          "catalogValue": 1050,
+          "unit": "mm",
+          "catalogSourceId": "src-0010"
+        },
+        {
+          "specification": "Axes",
+          "catalogValue": 6,
+          "unit": "",
+          "catalogSourceId": "src-0014"
+        },
+        {
+          "specification": "Pose repeatability",
+          "catalogValue": "0.02",
+          "unit": "mm",
+          "catalogSourceId": "src-0015"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0017",
+      "relatedSourceIds": [
+        "src-0010",
+        "src-0011",
+        "src-0014",
+        "src-0015"
+      ]
+    },
+    {
+      "id": "kuka-kr6-r700-sixx-c-v4-1",
+      "manufacturer": "KUKA",
+      "modelIds": [
+        "kr6"
+      ],
+      "documentType": "pdf",
+      "title": "KR 6 R700 sixx C Technical Data",
+      "revision": "V4.1",
+      "documentDate": "2022-09-23",
+      "sourcePageUrl": "https://www.kuka.com/-/media/kuka-downloads/imported/8350ff3ca11642998dbdc81dcc2ed44c/0000215571_en.pdf",
+      "downloadUrl": "https://www.kuka.com/-/media/kuka-downloads/imported/8350ff3ca11642998dbdc81dcc2ed44c/0000215571_en.pdf",
+      "officialHost": "kuka.com",
+      "deliveryHost": "kuka.com",
+      "expectedLocator": "Technical data and payload diagram; rated payload explanatory note; document number 0000-215-571",
+      "claims": [
+        "maximum reach",
+        "rated payload",
+        "maximum payload",
+        "axes",
+        "pose repeatability",
+        "robot mass"
+      ],
+      "rightsStatus": "review_required",
+      "notes": "Exact C model, not C-CR or C-WP. Rated 3 kg; up to 6 kg subject to load-case verification.",
+      "catalogClaims": [
+        {
+          "specification": "Maximum reach",
+          "catalogValue": 706.7,
+          "unit": "mm",
+          "catalogSourceId": "src-0012"
+        },
+        {
+          "specification": "Rated payload",
+          "catalogValue": 3,
+          "unit": "kg",
+          "catalogSourceId": "src-0012"
+        },
+        {
+          "specification": "Maximum payload",
+          "catalogValue": 6,
+          "unit": "kg",
+          "catalogSourceId": "src-0012"
+        },
+        {
+          "specification": "Axes",
+          "catalogValue": 6,
+          "unit": "",
+          "catalogSourceId": "src-0012"
+        },
+        {
+          "specification": "Pose repeatability",
+          "catalogValue": "±0.03",
+          "unit": "mm",
+          "catalogSourceId": "src-0012"
+        },
+        {
+          "specification": "Robot mass",
+          "catalogValue": 50,
+          "unit": "kg",
+          "catalogSourceId": "src-0012"
+        }
+      ],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0012"
+    },
+    {
+      "id": "spot-sdk-payload-configuration",
+      "manufacturer": "Boston Dynamics",
+      "modelIds": [
+        "spot"
+      ],
+      "documentType": "html",
+      "title": "Spot SDK — Payload Configuration Requirements",
+      "revision": "Live Boston Dynamics developer documentation; revision/date not exposed in source review",
+      "documentDate": null,
+      "sourcePageUrl": "https://dev.bostondynamics.com/docs/payload/payload_configuration_requirements",
+      "downloadUrl": null,
+      "officialHost": "bostondynamics.com",
+      "deliveryHost": "dev.bostondynamics.com",
+      "expectedLocator": "Configuration Requirements → Payload weight",
+      "claims": [
+        "14 kg total combined payload capacity; payload center-of-mass and distribution conditions"
+      ],
+      "rightsStatus": "restricted_automated_access_pending_written_permission",
+      "notes": "Candidate source record only. It is not yet rights-reviewed, captured, or approved for processing. It is kept separate from the current-production Spot support specifications because it is a distinct official technical page and may have different model-generation applicability. No catalog claim is reassigned to this source. Boston Dynamics Terms of Use reviewed 2026-11-22: automated page scraping/robot/spider access is prohibited; local processing, storage, quotation, public display and redistribution are not approved by this registry. Obtain written permission or verify that the specific material is expressly made available for download under the Terms before processing. Acquisition remains blocked.",
+      "catalogClaims": [],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0018",
+      "relatedSourceIds": []
+    },
+    {
+      "id": "spot-ifu-5-2",
+      "manufacturer": "Boston Dynamics",
+      "modelIds": [
+        "spot"
+      ],
+      "documentType": "pdf",
+      "title": "Spot Instructions for Use — Version 5.2 (English file not yet identified)",
+      "revision": "Product Safety index lists Version 5.2; exact PDF revision/date and hardware applicability pending inspection",
+      "documentDate": null,
+      "sourcePageUrl": "https://support.bostondynamics.com/s/spot/product-safety",
+      "downloadUrl": null,
+      "officialHost": "support.bostondynamics.com",
+      "deliveryHost": null,
+      "expectedLocator": "Title/revision page; applicable Spot hardware part numbers and software version; technical specifications and safety limitations",
+      "claims": [
+        "Spot 5.2 Instructions for Use is listed as a manufacturer-provided downloadable manual"
+      ],
+      "rightsStatus": "restricted_automated_access_pending_written_permission",
+      "notes": "Candidate record based on the official Product Safety index listing Spot 5.2 Instructions for Use. The exact English PDF target has not been identified or downloaded. The listing is not itself approval for processing, storage, quotation, public display or redistribution. No technical claim is linked to this candidate. Keep acquisition blocked until a human reviewer identifies the exact file and confirms the Terms' download exception applies to the intended processing, or obtains written permission. No automated page access.",
+      "catalogClaims": [],
+      "acquisition": {
+        "status": "not_acquired",
+        "localFileName": null,
+        "sha256": null,
+        "byteSize": null,
+        "pageCount": null,
+        "rightsReview": "pending",
+        "processingPermission": false,
+        "redistributionPermission": "unknown",
+        "factualVerification": "not_performed"
+      },
+      "canonicalSourceId": "src-0019",
+      "relatedSourceIds": []
+    },
+    {
+      "id": "source-robotics-parol6-manual-release1-2026-a",
+      "manufacturer": "Source Robotics d.o.o.",
+      "modelIds": [],
+      "pilotOnly": true,
+      "documentType": "pdf",
+      "title": "PAROL6 Robot Manual",
+      "documentNumber": "SR-1002",
+      "revision": "2026.A",
+      "documentDate": "2026-11-03",
+      "applicability": "PAROL6 release 1; control board v2.0; Python API (parol6) v0.9.1; PAROL6 commander software main",
+      "sourcePageUrl": "https://docs.source-robotics.com/PAROL-docs/1/assets/PAROL6-manual.pdf",
+      "downloadUrl": "https://docs.source-robotics.com/PAROL-docs/1/assets/PAROL6-manual.pdf",
+      "officialHost": "docs.source-robotics.com",
+      "deliveryHost": "docs.source-robotics.com",
+      "expectedLocator": "PDF p.8 document identity and license; pp.53–55 Section 3 Technical data; p.72 resolution caveat; p.215 payload/tool qualifier; p.39 intended use",
+      "claims": [
+        "degrees of freedom",
+        "reach",
+        "payload",
+        "repeatability",
+        "weight",
+        "materials",
+        "motors",
+        "gearing",
+        "position reference",
+        "brakes",
+        "power supply",
+        "power consumption",
+        "control board",
+        "PC connection",
+        "I/O",
+        "buses",
+        "tool connections",
+        "mounting",
+        "joint ranges",
+        "software speed limits"
+      ],
+      "rightsStatus": "open_license_scoped_cc_by_sa_4_0",
+      "notes": "Pilot-only evidence document; PAROL6 is not yet a Roboscopia catalog model, so modelIds and catalogClaims are intentionally empty. Only the document's explicitly CC BY-SA 4.0 text/images are processed. Code examples are MIT; robot models and pictures made from them are attributed to robot_descriptions under CC BY 4.0. Original PDF is not copied into the public repository. Values remain manufacturer-declared extraction candidates, not independent tests or catalog approvals.",
+      "catalogClaims": [],
+      "canonicalSourceId": "src-0020",
+      "relatedSourceIds": [],
+      "acquisition": {
+        "status": "processed",
+        "localFileName": "483727036.pdf",
+        "sha256": "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f",
+        "byteSize": 13776175,
+        "pageCount": 402,
+        "rightsReview": "approved",
+        "processingPermission": true,
+        "redistributionPermission": "permitted_with_attribution_sharealike_for_text_images",
+        "factualVerification": "not_performed",
+        "sourceCaptureTimestamp": null,
+        "sourceCaptureMethod": "user_supplied_library_copy",
+        "libraryAddedAt": "2026-11-22T08:00:00+00:00",
+        "processedAt": "2026-11-22T08:57:00+01:00",
+        "evidencePackage": "data/evidence-packages/source-robotics-parol6-release1-2026-a.json"
+      }
+    }
+  ]
+}
