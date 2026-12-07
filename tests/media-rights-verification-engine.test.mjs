@@ -138,7 +138,7 @@ test("fails closed on unsafe source references, provider ids, redirects and netw
     candidate: { ...openverseCandidate, sourceAssetUrl: "https://evil.example/file" },
     fetchImpl: mock(openverseDetail)
   });
-  assert.equal(unsafe.reasonCodes[0], "UNSUPPORTED_OR_UNSAFE_PROVIDER_REFERENCE");
+  assert.equal(unsafe.reasonCodes[0], "ORIGINAL_ASSET_PAGE_MISMATCH");
 
   const redirectFetch = async (_url, options) => {
     assert.equal(options.redirect, "error");

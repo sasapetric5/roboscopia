@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runMediaRightsVerificationBatch } from "../scripts/media-rights-verification-batch.mjs";
+const eligible=id=>({id,provider:"openverse",title:"Robot",sourceAssetUrl:"https://example.org/asset/"+id,reviewLane:"automated_verification",status:"automated_verification_pending",publicationEligible:false,checks:{originalAssetPageReviewed:false}});
+test("processes only automated candidates and leaves source queue unchanged",async()=>{
+ const queue={modelId:"ur5e",items:[eligible("openverse:1"),{id:"deferred:1",reviewLane:"excluded_or_deferred",status:"deferred_rights_policy"},{id:"exception:1",reviewLane:"human_exception_review",status:"human_exception_review_required}]};
+ const before=structuredClone(queue),calls=[];
+ const report=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",verify:async({candidate})=>{calls.push(candidate.id);return {status:"METADATA_VERIFIED",reasonCodes:[],rightsStatus:"authority_and_third_party_rights_pending",metadataEvidence:{metadataSha256:"abc123"},attribution:{creator:"Photographer"},publicationEligible:false,catalogMutationAllowed:false};}});
+ assert.deepEqual(calls,["openverse:1"]);assert.deepEqual(queue,before);
+ assert.equal(report.items[0].status,"metadata_verified_scope_checks_pending");assert.equal(report.items[0].reviewLane,"excluded_or_deferred");
+ assert.equal(report.items[0].publicationEligible,false);assert.equal(report.items[1].status,"deferred_rights_policy");
+ assert.equal(report.items[2].status,"human_exception_review_required");assert.equal(report.summary.metadataVerified,1);
+ assert.equal(report.summary.publicationEligible,0);assert.equal(report.audit.records.length,3);
+});
+test("routes material rights conflicts to human exception review",async()=>{
+ const report=await runMediaRightsVerificationBatch({queue:{items:[eligible("openverse:2")]},verify:async()=>({status:"QUARANTINED",reasonCodes:["LICENSE_CHANGED_SINCE_DISCOVERY"],publicationEligible:false})});
+ assert.equal(report.items[0].reviewLane,"human_exception_review");assert.equal(report.items[0].status,"human_exception_review_required");assert.equal(report.summary.humanExceptionReview,1);
+});
+test("defers provider outages without creating routine human review",async()=>{
+ const report=await runMediaRightsVerificationBatch({queue:{items:[eligible("openverse:3")]},verify:async()=>({status:"QUARANTINED",reasonCodes:["OPENVERSE_METADATA_HTTP_503"],publicationEligible:false})});
+ assert.equal(report.items[0].reviewLane,"excluded_or_deferred");assert.equal(report.items[0].deferralReason,"provider_temporarily_unavailable");assert.equal(report.summary.humanExceptionReview,0);
+});
+test("limits each batch and validates queue identity and configuration",async()=>{
+ const queue={items:[eligible("openverse:4"),eligible("openverse:5")]};
+ const report=await runMediaRightsVerificationBatch({queue,maxItems:1,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],publicationEligible:false})});
+ assert.equal(report.processed,1);assert.equal(report.remainingAutomated,1);
+ await assert.rejects(runMediaRightsVerificationBatch({queue:{items:[eligible("x"),eligible("x")]}}),/duplicate/);
+ await assert.rejects(runMediaRightsVerificationBatch({queue,maxItems:0}),/maxItems/);
+});
