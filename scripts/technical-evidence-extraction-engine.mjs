@@ -109,6 +109,13 @@ const TABLE_FIELD_LABELS = [
 
 function extractLabelledTableRows(lines) {
   const rows = [];
+  // A three-column Joint row is a speed limit only when the page itself
+  // carries the Python API / Commander speed-table headers. Other three-
+  // column joint tables (for example steps-per-turn / step-size on p.72)
+  // must not be mislabeled as speed limits.
+  const isSpeedTable = lines.some((line) =>
+    /Python API:\s*maximum speed/i.test(line) && /Commander:\s*maximum speed/i.test(line)
+  );
   for (let index = 0; index < lines.length; index++) {
     const cells = lines[index].trim().split(/\s{2,}/);
     if (cells.length < 2) continue;
@@ -133,11 +140,14 @@ function extractLabelledTableRows(lines) {
     // Joint rows are ambiguous without their column shape: two cells are
     // joint-range rows; three or more cells are the multi-column speed table.
     if (/^joint [1-6]$/i.test(label)) {
-      field = cells.length >= 3 ? "joint_speed_limits" : "joint_ranges";
+      if (cells.length >= 3 && isSpeedTable) field = "joint_speed_limits";
+      else if (cells.length >= 3) continue;
+      else field = "joint_ranges";
     }
     if (!field) continue;
 
-    const valueLines = [normalizeSpace(valueCells.join(" "))];
+    // Preserve each speed-table column independently.
+    const valueLines = [valueCells.map(normalizeSpace).filter(Boolean).join(" | ")];
     let nextIndex = index + 1 + (consumedLabelLine ? 1 : 0);
     for (; nextIndex < lines.length; nextIndex++) {
       const continuation = lines[nextIndex];

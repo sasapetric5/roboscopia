@@ -364,3 +364,30 @@ test("maps the descriptive Controller table label to the control evidence field"
   assert.equal(report.policy.automaticApproval, false);
   assert.equal(report.policy.catalogMutated, false);
 });
+
+test("uses real PAROL6 speed-table headers and preserves columns without misclassifying the drive-resolution table", () => {
+  // Minimal excerpts from Source Robotics PAROL6 Robot Manual SR-1002,
+  // revision 2026.A, PDF pp.54-55 and p.72 (CC BY-SA 4.0; attribution in
+  // data/evidence-packages/source-robotics-parol6-release1-2026-a.json).
+  const speedPage = [
+    "Speeds",
+    "Joint              Python API: maximum speed          Python API: acceleration       Commander: maximum speed",
+    "Joint 1            132 °/s (15000 steps/s)            395 °/s²                       57 °/s (6500 steps/s)",
+    "Joint 2            70 °/s (25000 steps/s)             211 °/s²                       51 °/s (18000 steps/s)",
+  ].join("\n");
+  const speedReport = extractEvidenceCandidates({ text: speedPage, documentSha256: sha });
+  const speedRows = speedReport.candidates.filter((item) => item.field === "joint_speed_limits");
+  assert.equal(speedRows.length, 2);
+  assert.ok(speedRows.some((item) => item.extractedValue.includes("132 °/s (15000 steps/s) | 395 °/s² | 57 °/s (6500 steps/s)")));
+  assert.ok(speedRows.every((item) => item.reviewStatus === "extracted_unverified"));
+
+  const resolutionPage = [
+    "Joint                        Steps per joint turn                          Step size",
+    "Joint 3                      115 810                                       0.00311° (0.000054 rad)",
+    "Joint 4                      25 600                                        0.01406° (0.000245 rad)",
+  ].join("\n");
+  const resolutionReport = extractEvidenceCandidates({ text: resolutionPage, documentSha256: sha });
+  assert.equal(resolutionReport.candidates.filter((item) => item.field === "joint_speed_limits").length, 0);
+  assert.equal(resolutionReport.policy.automaticApproval, false);
+  assert.equal(resolutionReport.policy.catalogMutated, false);
+});
