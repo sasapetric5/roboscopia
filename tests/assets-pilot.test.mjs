@@ -9,7 +9,9 @@ test('Roboscopia assets exist and are optimized WebP', () => {
     'lab-laboratory-wide.webp',
     'mockup-home-v1.webp',
     'mockup-home-v2.webp',
-    'robot-portrait.webp'
+    'robot-portrait.webp',
+    'robo-arena-realistic.webp',
+    'humanoid-duel-photoreal.webp'
   ];
 
   assert.ok(fs.existsSync(assetDir), 'Asset directory assets/roboscopia must exist');
