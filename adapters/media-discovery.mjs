@@ -63,7 +63,7 @@ function openverseCandidate(item) {
     licenseUrl: text(item.license_url),
     attribution: text(item.attribution),
     licenseAssessment: assessOpenMediaLicense({ license: text(item.license), licenseVersion: text(item.license_version), licenseUrl: text(item.license_url), creator: text(item.creator), sourceAssetUrl: text(item.foreign_landing_url) }),
-    rightsStatus: "automated_verification_pending",
+    rightsStatus: "review_required",
     rightsEvidence: null,
     publicationEligible: false
   };
@@ -116,7 +116,7 @@ function commonsCandidate(page) {
     attribution: value("Attribution"),
     usageTerms: value("UsageTerms"),
     licenseAssessment: assessOpenMediaLicense({ license: value("LicenseShortName"), licenseVersion: value("LicenseVersion"), licenseUrl: value("LicenseUrl"), creator: value("Artist"), sourceAssetUrl: text(page.canonicalurl) }),
-    rightsStatus: "automated_verification_pending",
+    rightsStatus: "review_required",
     rightsEvidence: null,
     publicationEligible: false
   };
