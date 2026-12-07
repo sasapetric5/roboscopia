@@ -68,6 +68,20 @@ test("media rights may be not applicable when no media is attached", () => {
   assert.equal(result.counts.notApplicable, 1);
 });
 
+test("not_applicable cannot bypass factual verification", () => {
+  const gates = { ...passingGates, facts: { status: "not_applicable", reasonCodes: ["NO_FACTS"] } };
+  const result = evaluatePublicationReadiness({ pageId: "spot", gates, now: "2026-11-23T08:00:00.000Z" });
+  assert.equal(result.decision, "quarantine");
+  assert.ok(result.reasonCodes.includes("FACTS_NOT_APPLICABLE_SCOPE_INVALID"));
+});
+
+test("media not_applicable requires explicit no-media evidence", () => {
+  const gates = { ...passingGates, media_rights: { status: "not_applicable", reasonCodes: ["RIGHTS_UNKNOWN"] } };
+  const result = evaluatePublicationReadiness({ pageId: "text-only-profile", gates, now: "2026-11-23T08:00:00.000Z" });
+  assert.equal(result.decision, "quarantine");
+  assert.ok(result.reasonCodes.includes("MEDIA_RIGHTS_NOT_APPLICABLE_SCOPE_INVALID"));
+});
+
 test("unresolved facts or provenance still block publication", () => {
   const gates = {
     ...passingGates,
