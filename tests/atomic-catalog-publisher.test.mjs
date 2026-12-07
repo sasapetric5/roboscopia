@@ -74,7 +74,7 @@ test("rejects conflicting duplicate IDs and active publication lock", async () =
 });
 
 test("requires canonical catalog validator and complete record shape", async () => {
-  assert.throws(() => createAtomicCatalogPublisher({ catalogPath: "catalog.json", lockPath: "private.lock", publicRoot: "public" }), /validateCatalog/);
+  assert.throws(() => createAtomicCatalogPublisher({ catalogPath: "public/catalog.json", lockPath: "private.lock", publicRoot: "public" }), /validateCatalog/);
   const f = await fixture();
   try {
     await assert.rejects(f.publisher({ record: { ...record(), model: "" }, readiness: readiness(), expectedCatalogSha256: f.expectedCatalogSha256 }), /RECORD_INVALID/);
