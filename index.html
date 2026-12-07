@@ -82,6 +82,14 @@
     @media(prefers-reduced-motion:reduce){.hero-robot{animation:none}.card,.category,.principle,.status,.btn{transition:none}}
     @media(max-width:760px){.navlinks{display:none}.hero{padding:76px 0 66px}.section{padding:58px 0}.section-head{display:block}.pillars{grid-template-columns:1fr}.categories{grid-template-columns:repeat(2,1fr)}.principles{grid-template-columns:1fr}.status{display:block}.status-label{display:inline-block;margin-top:16px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+    .visual-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:25px}
+    .visual-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .28s ease,border-color .28s ease}
+    .visual-card:hover{transform:translateY(-4px);border-color:#58c7e7}
+    .visual-card img{display:block;width:100%;height:220px;object-fit:cover}
+    .visual-card .cap{padding:14px 16px}
+    .visual-card h3{margin:0 0 4px;font-size:15px}
+    .visual-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
+    @media(max-width:760px){.visual-grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -128,6 +136,30 @@
           <article class="card"><div class="number">01 / KNOWLEDGE</div><h3 data-en="Knowledge Base" data-sr="Baza znanja">Knowledge Base</h3><p data-en="Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources." data-sr="Profili proizvođača i modela, generacije, konfiguracije, tehničke specifikacije i dokumentacija — povezani sa izvornim podacima.">Manufacturer and model profiles, generations, configurations, technical specifications and documentation — connected to their sources.</p></article>
           <article class="card"><div class="number">02 / INTELLIGENCE</div><h3 data-en="Robotics Intelligence" data-sr="Robotics Intelligence">Robotics Intelligence</h3><p data-en="Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators." data-sr="Napredno pronalaženje, strukturisano poređenje i tehnička analiza uz transparentne dokaze i pokazatelje pouzdanosti.">Powerful discovery, structured comparison and technical analysis with transparent evidence and confidence indicators.</p></article>
           <article class="card"><div class="number">03 / MARKET</div><h3 data-en="Marketplace" data-sr="Marketplace">Marketplace</h3><p data-en="A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories." data-sr="Planirano tržište novih i polovnih robota, CNC mašina, komponenti, rezervnih delova i pribora.">A planned marketplace for new and used robots, CNC machines, components, spare parts and accessories.</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="visual-gallery">
+      <div class="wrap">
+        <div class="eyebrow" data-en="Photorealistic Robotics" data-sr="Fotorealistična robotika">Photorealistic Robotics</div>
+        <h2 data-en="Robotic systems & Robo Arena visuals." data-sr="Vizuelni prikaz robotskih sistema i Robo Arene.">Robotic systems &amp; Robo Arena visuals.</h2>
+        <div class="visual-grid">
+          <article class="visual-card">
+            <img src="assets/roboscopia/cobot-arm-closeup.webp" alt="Collaborative Robotic Arm Close-Up" width="1200" height="896" loading="lazy">
+            <div class="cap"><h3 data-en="Collaborative Robotic Arm" data-sr="Kolaborativna robotska ruka">Collaborative Robotic Arm</h3><p data-en="Precision servo actuators and anodized metallic links." data-sr="Precizni servo aktuatori i eloksirani metalni zglobovi.">Precision servo actuators and anodized metallic links.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/tech-abstract.webp" alt="Roboscopia Robotics Technology Abstract" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robotics Intelligence Core" data-sr="Jezgro robotske inteligencije">Robotics Intelligence Core</h3><p data-en="High-precision telemetry and mechanical architecture." data-sr="Visokoprecizna telemetrija i mehanička arhitektura.">High-precision telemetry and mechanical architecture.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/robo-arena-stage.webp" alt="Robo Arena Photorealistic Stage" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robo Arena — Photorealistic Stage" data-sr="Robo Arena — Fotorealistična scena">Robo Arena — Photorealistic Stage</h3><p data-en="Real-world hardware comparison lighting and test arena." data-sr="Fotorealistična arena za uporednu analizu hardvera.">Real-world hardware comparison lighting and test arena.</p></div>
+          </article>
+          <article class="visual-card">
+            <img src="assets/roboscopia/robo-arena-realistic.webp" alt="Robo Arena Unitree G1 vs Figure 02 Matchup" width="1376" height="768" loading="lazy">
+            <div class="cap"><h3 data-en="Robo Arena — Humanoid Comparison" data-sr="Robo Arena — Poređenje humanoida">Robo Arena — Humanoid Comparison</h3><p data-en="Structured side-by-side comparison of humanoid platforms." data-sr="Strukturisano uporedno testiranje humanoidnih platformi.">Structured side-by-side comparison of humanoid platforms.</p></div>
+          </article>
         </div>
       </div>
     </section>
