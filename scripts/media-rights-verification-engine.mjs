@@ -92,7 +92,7 @@ async function requestJson(fetchImpl, url, provider) {
       redirect: "error"
     });
   } catch {
-    throw new Error(provider + "_METADATA_REQUEST_FAILED");
+    throw new Error(provider.toUpperCase() + "_METADATA_REQUEST_FAILED");
   }
   if (!response?.ok) throw new Error(provider + "_METADATA_HTTP_" + (response?.status ?? "UNKNOWN"));
   try { return await response.json(); }
@@ -108,7 +108,7 @@ function metadataUrl(candidate) {
     let source;
     try { source = new URL(candidate.sourceAssetUrl); } catch { return null; }
     if (source.protocol !== "https:" || source.hostname !== "commons.wikimedia.org" || !source.pathname.startsWith("/wiki/File:")) return null;
-    const title = decodeURIComponent(source.pathname.slice("/wiki/".length));
+    let title;\n    try { title = decodeURIComponent(source.pathname.slice("/wiki/".length)); }\n    catch { return null; }
     const url = new URL(COMMONS_API);
     url.search = new URLSearchParams({
       action: "query", titles: title, prop: "imageinfo",

@@ -39,7 +39,7 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
     items.push({
       ...original,
       status: metadataVerified ? "metadata_verified_scope_checks_pending" : exception ? "human_exception_review_required" : "deferred_rights_policy",
-      reviewLane: exception ? "human_exception_review" : "excluded_or_deferred",
+      reviewLane: exception ? "human_exception_review" : metadataVerified ? "automated_scope_checks_pending" : "excluded_or_deferred",
       rightsVerification: result,
       rightsEvidence: metadataVerified ? result.metadataEvidence : null,
       attributionRecord: metadataVerified ? result.attribution : null,

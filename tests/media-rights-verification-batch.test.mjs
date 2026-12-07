@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { runMediaRightsVerificationBatch } from "../scripts/media-rights-verification-batch.mjs";
 const eligible=id=>({id,provider:"openverse",title:"Robot",sourceAssetUrl:"https://example.org/asset/"+id,reviewLane:"automated_verification",status:"automated_verification_pending",publicationEligible:false,checks:{originalAssetPageReviewed:false}});
 test("processes only automated candidates and leaves source queue unchanged",async()=>{
- const queue={modelId:"ur5e",items:[eligible("openverse:1"),{id:"deferred:1",reviewLane:"excluded_or_deferred",status:"deferred_rights_policy"},{id:"exception:1",reviewLane:"human_exception_review",status:"human_exception_review_required}]};
+ const queue={modelId:"ur5e",items:[eligible("openverse:1"),{id:"deferred:1",reviewLane:"excluded_or_deferred",status:"deferred_rights_policy"},{id:"exception:1",reviewLane:"human_exception_review",status:"human_exception_review_required"}]};
  const before=structuredClone(queue),calls=[];
  const report=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",verify:async({candidate})=>{calls.push(candidate.id);return {status:"METADATA_VERIFIED",reasonCodes:[],rightsStatus:"authority_and_third_party_rights_pending",metadataEvidence:{metadataSha256:"abc123"},attribution:{creator:"Photographer"},publicationEligible:false,catalogMutationAllowed:false};}});
  assert.deepEqual(calls,["openverse:1"]);assert.deepEqual(queue,before);
- assert.equal(report.items[0].status,"metadata_verified_scope_checks_pending");assert.equal(report.items[0].reviewLane,"excluded_or_deferred");
+ assert.equal(report.items[0].status,"metadata_verified_scope_checks_pending");assert.equal(report.items[0].reviewLane,"automated_scope_checks_pending");
  assert.equal(report.items[0].publicationEligible,false);assert.equal(report.items[1].status,"deferred_rights_policy");
  assert.equal(report.items[2].status,"human_exception_review_required");assert.equal(report.summary.metadataVerified,1);
  assert.equal(report.summary.publicationEligible,0);assert.equal(report.audit.records.length,3);
