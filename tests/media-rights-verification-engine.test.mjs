@@ -194,3 +194,16 @@ test("verifies the exact Wikimedia Commons CC0 1.0 label without requiring attri
   assert.equal(result.attribution.attributionText, null);
   assert.equal(result.publicationEligible, false);
 });
+
+
+test("includes title, creator, media locator, licence and attribution in metadata evidence", async () => {
+  const result = await verifyMediaRightsCandidate({ candidate: openverseCandidate, fetchImpl: mock(openverseDetail) });
+  assert.equal(result.status, "METADATA_VERIFIED");
+  assert.equal(result.metadataEvidence.title, openverseDetail.title);
+  assert.equal(result.metadataEvidence.creator, openverseDetail.creator);
+  assert.equal(result.metadataEvidence.mediaUrl, openverseDetail.url);
+  assert.equal(result.metadataEvidence.licenseId, "CC-BY-4.0");
+  assert.equal(result.metadataEvidence.licenseVersion, "4.0");
+  assert.equal(result.metadataEvidence.attributionText, openverseDetail.attribution);
+  assert.equal(result.publicationEligible, false);
+});

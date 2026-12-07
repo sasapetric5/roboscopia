@@ -63,7 +63,9 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
         provider: original.provider ?? null,
         reviewLane,
         reasonCodes: codes,
-        metadataEvidenceSha256: result?.metadataEvidence?.metadataSha256 ?? null
+        metadataEvidenceSha256: result?.metadataEvidence?.metadataSha256 ?? null,
+        metadataEvidence: metadataVerified ? result.metadataEvidence : null,
+        attributionRecord: metadataVerified ? result.attribution : null
       });
       persistedAudit.push({ candidateId: original.id, ...persisted });
     }

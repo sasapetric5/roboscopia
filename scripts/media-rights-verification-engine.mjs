@@ -183,10 +183,14 @@ export async function verifyMediaRightsCandidate({
   const metadataEvidence = {
     provider: fresh.provider,
     providerAssetId: fresh.id,
+    title: fresh.title,
+    creator: fresh.creator,
     sourceAssetUrl: fresh.sourceAssetUrl,
+    mediaUrl: fresh.mediaUrl,
     licenseId: license.id,
     licenseVersion: license.version,
     licenseUrl: license.url,
+    attributionText: fresh.attribution || null,
     providerMetadataUpdatedAt: fresh.metadataUpdatedAt || null,
     checkedAt: now,
     metadataSha256: sha256(JSON.stringify(fresh))

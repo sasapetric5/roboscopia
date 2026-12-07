@@ -37,11 +37,15 @@ test("persists stable media rights audit events when an audit sink is supplied",
   const filePath=path.join(root,"private","media.jsonl");
   const recordAudit=createPublicationAuditStore({filePath});
   const queue={items:[eligible("openverse:audited")]};
-  const report=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64)},attribution:{creator:"Creator"},publicationEligible:false})});
+  const report=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64),title:"Robot",creator:"Creator",licenseId:"CC-BY-4.0",licenseVersion:"4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",attributionText:"Photo by Creator"},attribution:{title:"Robot",creator:"Creator",licenseId:"CC-BY-4.0",licenseVersion:"4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",attributionText:"Photo by Creator"},publicationEligible:false})});
   assert.equal(report.auditPersistence.configured,true);
   assert.equal(report.auditPersistence.persisted,1);
+  const savedText=await (await import("node:fs/promises")).readFile(filePath,"utf8");
+  const saved=JSON.parse(savedText.trim());
+  assert.equal(saved.attributionRecord.creator,"Creator");
+  assert.equal(saved.metadataEvidence.metadataSha256,"a".repeat(64));
   assert.equal((await verifyPublicationAuditLog(filePath)).entries,1);
-  const again=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64)},attribution:{creator:"Creator"},publicationEligible:false})});
+  const again=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64),title:"Robot",creator:"Creator",licenseId:"CC-BY-4.0",licenseVersion:"4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",attributionText:"Photo by Creator"},attribution:{title:"Robot",creator:"Creator",licenseId:"CC-BY-4.0",licenseVersion:"4.0",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",attributionText:"Photo by Creator"},publicationEligible:false})});
   assert.equal(again.auditPersistence.records[0].idempotent,true);
   assert.equal((await verifyPublicationAuditLog(filePath)).entries,1);
  } finally { await import("node:fs/promises").then(m=>m.rm(root,{recursive:true,force:true})); }
