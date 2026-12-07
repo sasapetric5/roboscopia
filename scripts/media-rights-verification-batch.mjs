@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { verifyMediaRightsCandidate } from "./media-rights-verification-engine.mjs";
 const HUMAN_EXCEPTION_CODES = new Set(["PROVIDER_ASSET_ID_MISMATCH","ORIGINAL_ASSET_PAGE_MISMATCH","TITLE_METADATA_CHANGED","CREATOR_METADATA_CHANGED","LICENSE_METADATA_NOT_CANONICAL","LICENSE_CHANGED_SINCE_DISCOVERY","LICENSE_VERSION_CHANGED","THIRD_PARTY_OR_RESTRICTION_FLAG_PRESENT","ATTRIBUTION_METADATA_MISSING"]);
 function summarize(items) {
@@ -11,9 +12,10 @@ function summarize(items) {
   };
 }
 /** Sequential metadata verification only; returns a new report and never mutates queue/catalog or fetches media binaries. */
-export async function runMediaRightsVerificationBatch({ queue, verify = verifyMediaRightsCandidate, fetchImpl = globalThis.fetch, now = new Date().toISOString(), maxItems = 100 } = {}) {
+export async function runMediaRightsVerificationBatch({ queue, verify = verifyMediaRightsCandidate, fetchImpl = globalThis.fetch, now = new Date().toISOString(), maxItems = 100, recordAudit = null } = {}) {
   if (!queue || !Array.isArray(queue.items)) throw new TypeError("queue.items must be an array");
   if (typeof verify !== "function") throw new TypeError("verify must be a function");
+  if (recordAudit !== null && typeof recordAudit !== "function") throw new TypeError("recordAudit must be a function when provided");
   if (!Number.isInteger(maxItems) || maxItems < 1 || maxItems > 500) throw new RangeError("maxItems must be an integer between 1 and 500");
   if (!Number.isFinite(Date.parse(now))) throw new TypeError("now must be a valid timestamp");
   const seen = new Set();
@@ -24,6 +26,7 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
   }
   let processed = 0;
   const items = [];
+  const persistedAudit = [];
   for (const original of queue.items) {
     if (original.reviewLane !== "automated_verification" || processed >= maxItems) { items.push({ ...original }); continue; }
     processed++;
@@ -36,17 +39,34 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
     const exception = result?.status === "QUARANTINED" && codes.some(code => HUMAN_EXCEPTION_CODES.has(code));
     const metadataVerified = result?.status === "METADATA_VERIFIED";
     const transientFailure = result?.status === "QUARANTINED" && codes.some(code => code.includes("_REQUEST_FAILED") || code.includes("_HTTP_") || code.includes("_INVALID_JSON"));
-    items.push({
-      ...original,
-      status: metadataVerified ? "metadata_verified_scope_checks_pending" : exception ? "human_exception_review_required" : "deferred_rights_policy",
-      reviewLane: exception ? "human_exception_review" : metadataVerified ? "automated_scope_checks_pending" : "excluded_or_deferred",
-      rightsVerification: result,
+    const reviewLane = exception ? "human_exception_review" : metadataVerified ? "automated_scope_checks_pending" : "excluded_or_deferred";
+    const status = metadataVerified ? "metadata_verified_scope_checks_pending" : exception ? "human_exception_review_required" : "deferred_rights_policy";
+    const outputItem = {
+      ...original, status, reviewLane, rightsVerification: result,
       rightsEvidence: metadataVerified ? result.metadataEvidence : null,
       attributionRecord: metadataVerified ? result.attribution : null,
-      publicationEligible: false,
-      checks: { ...(original.checks ?? {}) },
+      publicationEligible: false, checks: { ...(original.checks ?? {}) },
       ...(transientFailure ? { deferralReason: "provider_temporarily_unavailable" } : {})
-    });
+    };
+    items.push(outputItem);
+    if (recordAudit) {
+      const stableId = createHash("sha256").update(original.id).digest("hex");
+      const event = metadataVerified ? "media_rights_verified" : exception ? "media_rights_exception" : "media_rights_deferred";
+      const persisted = await recordAudit({
+        schemaVersion: "1.0.0",
+        candidateId: "media-" + stableId.slice(0, 32),
+        decisionId: "media-rights-" + stableId.slice(0, 32),
+        decision: status,
+        event,
+        generatedAt: now,
+        mediaCandidateId: original.id,
+        provider: original.provider ?? null,
+        reviewLane,
+        reasonCodes: codes,
+        metadataEvidenceSha256: result?.metadataEvidence?.metadataSha256 ?? null
+      });
+      persistedAudit.push({ candidateId: original.id, ...persisted });
+    }
   }
   return {
     schemaVersion:"1.0.0", verificationVersion:"1.0.0",
@@ -58,6 +78,7 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
       records:items.map(item=>({candidateId:item.id,status:item.rightsVerification?.status ?? "NOT_PROCESSED",reviewLane:item.reviewLane,reasonCodes:item.rightsVerification?.reasonCodes ?? [],metadataEvidenceSha256:item.rightsVerification?.metadataEvidence?.metadataSha256 ?? null})),
       publicationEligible:false,catalogMutationAllowed:false
     },
+    auditPersistence: { configured: Boolean(recordAudit), persisted: persistedAudit.length, records: persistedAudit },
     publicationEligible:false,catalogMutationAllowed:false
   };
 }

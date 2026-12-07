@@ -58,3 +58,15 @@ test("returns a clean genesis state for a not-yet-created audit log", async () =
     assert.deepEqual(result, { valid: true, entries: 0, headHash: "0".repeat(64) });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("accepts media rights audit events in the same append-only hash chain", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-audit-"));
+  try {
+    const filePath = path.join(dir, "media.jsonl");
+    const record = createPublicationAuditStore({ filePath });
+    const mediaEvent = { ...event("media_rights_verified"), candidateId:"media-abc", decisionId:"media-rights-abc", mediaCandidateId:"openverse:123", decision:"metadata_verified_scope_checks_pending" };
+    const saved = await record(mediaEvent);
+    assert.equal(saved.appended, true);
+    assert.equal((await verifyPublicationAuditLog(filePath)).entries, 1);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

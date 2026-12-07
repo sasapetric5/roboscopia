@@ -27,3 +27,22 @@ test("limits each batch and validates queue identity and configuration",async()=
  await assert.rejects(runMediaRightsVerificationBatch({queue:{items:[eligible("x"),eligible("x")]}}),/duplicate/);
  await assert.rejects(runMediaRightsVerificationBatch({queue,maxItems:0}),/maxItems/);
 });
+
+test("persists stable media rights audit events when an audit sink is supplied",async()=>{
+ const dir=await import("node:fs/promises").then(m=>m.mkdtemp);
+ const os=await import("node:os"),path=await import("node:path");
+ const {createPublicationAuditStore,verifyPublicationAuditLog}=await import("../scripts/publication-audit-store.mjs");
+ const root=await dir(path.join(os.tmpdir(),"roboscopia-media-audit-"));
+ try {
+  const filePath=path.join(root,"private","media.jsonl");
+  const recordAudit=createPublicationAuditStore({filePath});
+  const queue={items:[eligible("openverse:audited")]};
+  const report=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64)},attribution:{creator:"Creator"},publicationEligible:false})});
+  assert.equal(report.auditPersistence.configured,true);
+  assert.equal(report.auditPersistence.persisted,1);
+  assert.equal((await verifyPublicationAuditLog(filePath)).entries,1);
+  const again=await runMediaRightsVerificationBatch({queue,now:"2026-12-07T12:00:00.000Z",recordAudit,verify:async()=>({status:"METADATA_VERIFIED",reasonCodes:[],metadataEvidence:{metadataSha256:"a".repeat(64)},attribution:{creator:"Creator"},publicationEligible:false})});
+  assert.equal(again.auditPersistence.records[0].idempotent,true);
+  assert.equal((await verifyPublicationAuditLog(filePath)).entries,1);
+ } finally { await import("node:fs/promises").then(m=>m.rm(root,{recursive:true,force:true})); }
+});
