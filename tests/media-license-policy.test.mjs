@@ -26,7 +26,7 @@ test("classifies CC0 as category 1", () => {
 test("classifies CC BY-SA as category 2 and leaves ShareAlike verification explicit", () => {
   const result = assessOpenMediaLicense({ ...base, license: "CC BY-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/" });
   assert.equal(result.category, 2);
-  assert.equal(result.requiredChecks.includes("original_asset_page_and_exact_license_verified"), true);
+  assert.equal(result.requiredChecks.includes("original_asset_page_and_exact_license_verified"), true);\n  assert.equal(result.requiredChecks.includes("share_alike_downstream_license_compatibility_confirmed"), true);
 });
 
 test("excludes non-commercial, no-derivatives and unknown licences from default commercial workflow", () => {
