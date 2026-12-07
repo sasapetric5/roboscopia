@@ -43,11 +43,13 @@ function parol6Text() {
     "Joint 3            99 °/s (32000 steps/s)             298 °/s²                       62 °/s (20000 steps/s)",
   ]);
   pages[54] = pageText([
-    "Joint 4            141 °/s (10000 steps/s)            422 °/s²                       309 °/s (22000 steps/s)",
-    "Joint 5            141 °/s (10000 steps/s)            422 °/s²                       309 °/s (22000 steps/s)",
-    "Joint 6            152 °/s (27000 steps/s)            456 °/s²                       124 °/s (22000 steps/s)",
-    "Tool, linear      API 200 mm/s      Commander 60 mm/s",
-    "Tool, angular     API 100 °/s       Commander 25 °/s",
+    "Joint              Python API: maximum speed          Python API: acceleration        Commander: maximum speed",
+    "Joint 4            141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
+    "Joint 5            141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
+    "Joint 6            152 °/s (27000 steps/s)            456 °/s²                        124 °/s (22000 steps/s)",
+    "Tool, linear       200 mm/s                           550 mm/s²                       60 mm/s",
+    "Tool,              100 °/s                            275 °/s²                        25 °/s",
+    "  angular",
   ]);
   pages[214] = pageText([
     "Payload      1 kg near base; 0.5 kg at full reach; tool included",
@@ -77,9 +79,18 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
   });
+  const toolSpeedCandidates = extractionReport.candidates.filter((candidate) => candidate.field === "tool_speed_limits");
+  assert.equal(toolSpeedCandidates.length, 2);
+  assert.ok(toolSpeedCandidates.some((candidate) => /Tool, linear/.test(candidate.exactMatch)));
+  assert.ok(toolSpeedCandidates.some((candidate) => /Tool, angular/.test(candidate.exactMatch)));
+  assert.ok(toolSpeedCandidates.find((candidate) => /Tool, angular/.test(candidate.exactMatch)).exactMatch.includes("100 °/s"));
+
   const result = runParol6EvidencePipeline({
     evidencePackage, canonicalSource, db, extractionReport, now: NOW,
   });
+  const controllerComparison = result.matchingReport.matches.find((item) => item.catalog?.specification === "Controller");
+  assert.equal(controllerComparison?.field, "control");
+  assert.match(controllerComparison?.evidence?.exactMatch ?? "", /^Control \|/);
 
   assert.equal(result.rightsDecision.status, "APPROVED");
   assert.equal(result.extraction.pages, 402);
