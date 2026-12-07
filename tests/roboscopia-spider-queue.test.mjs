@@ -137,15 +137,15 @@ test("redelivery after an ambiguous start never starts a second provider crawl",
   });
   await stub.fetch("https://ledger.internal/job/transition", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jobId, status: "starting", now: now() + 1 }),
+    body: JSON.stringify({ jobId, status: "starting", now: now() }),
   });
   const message = queueMessage({ schemaVersion: 1, kind: "start", jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, queuedAt: now() });
   let starts = 0;
   const handler = createRoboscopiaSpiderQueueHandler({
     providers: [{ id: "test-provider", enabled: true, dailyLimit: 2, adapter: { async startCrawl() { starts++; return { ok: true, jobId: "duplicate" }; } } }],
     authorizeSource: async () => ({ allowed: true, sourceId: "src-test" }),
-    // The ledger was advanced to now()+1 above; recovery must use a later timestamp.
-    now: () => now() + 2,
+    // Equal timestamps are valid; the test does not need to advance the clock.
+    now,
   });
   await handler({ messages: [message] }, env);
   assert.equal(starts, 0);
