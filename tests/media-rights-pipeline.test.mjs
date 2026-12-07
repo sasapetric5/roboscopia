@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { runMediaRightsPipeline } from "../adapters/media-rights-pipeline.mjs";
@@ -55,6 +55,16 @@ test("runs discovery through metadata verification and private audit without fet
     assert.equal(report.verification.processed, 1);
     assert.equal(report.verification.items[0].rightsVerification.status, "METADATA_VERIFIED");
     assert.equal(report.verification.auditPersistence.integrity.valid, true);
+    const auditText = await readFile(path.join(dir, "private", "media.jsonl"), "utf8");
+    const auditEvent = JSON.parse(auditText.trim());
+    assert.equal(auditEvent.metadataEvidence.title, "Industrial robot");
+    assert.equal(auditEvent.metadataEvidence.creator, "A. Photographer");
+    assert.equal(auditEvent.metadataEvidence.licenseId, "CC-BY-4.0");
+    assert.equal(auditEvent.metadataEvidence.licenseVersion, "4.0");
+    assert.equal(auditEvent.metadataEvidence.licenseUrl, "https://creativecommons.org/licenses/by/4.0/");
+    assert.equal(auditEvent.metadataEvidence.attributionText, "A. Photographer / CC BY 4.0");
+    assert.equal(auditEvent.attributionRecord.creator, "A. Photographer");
+    assert.match(auditEvent.metadataEvidence.metadataSha256, /^[a-f0-9]{64}$/);
     assert.equal(report.publicationEligible, false);
     assert.equal(report.catalogMutationAllowed, false);
     assert.equal(report.mediaBinaryDownloaded, false);
