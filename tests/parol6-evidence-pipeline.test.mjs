@@ -90,7 +90,7 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   });
   const controllerComparison = result.matchingReport.matches.find((item) => item.catalog?.specification === "Controller");
   assert.equal(controllerComparison?.field, "control");
-  assert.match(controllerComparison?.evidence?.exactMatch ?? "", /^Control \|/);
+  assert.match(controllerComparison?.evidence?.exactMatch ?? "", /^Controller \|/);
 
   assert.equal(result.rightsDecision.status, "APPROVED");
   assert.equal(result.extraction.pages, 402);
