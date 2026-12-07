@@ -93,6 +93,28 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.policy.catalogMutationAllowed, false);
 });
 
+test("rejects caller-supplied rights that differ from the canonical Source Registry", async () => {
+  const { evidencePackage, db, canonicalSource } = await fixtures();
+  const extractionReport = extractEvidenceCandidates({
+    text: parol6Text(),
+    documentContentType: "application/pdf",
+    documentSha256: sha256,
+    documentName: evidencePackage.document.localFileName,
+    sourceUrl: evidencePackage.document.sourceUrl,
+    sourceId: evidencePackage.document.sourceId,
+    modelId: "parol6-pilot",
+    modelName: "PAROL6",
+    documentRevision: evidencePackage.document.revision,
+    documentDate: evidencePackage.document.publishedDate,
+  });
+  const forgedSource = structuredClone(canonicalSource);
+  forgedSource.rights.automatedAccessPermitted = true;
+  forgedSource.rights.processingPermitted = false;
+  assert.throws(() => runParol6EvidencePipeline({
+    evidencePackage, canonicalSource: forgedSource, db, extractionReport, now: NOW,
+  }), /differs from the canonical Source Registry record/);
+});
+
 test("fails closed if the extraction report belongs to a different PDF", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
   const extractionReport = extractEvidenceCandidates({

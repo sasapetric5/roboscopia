@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
@@ -68,8 +69,22 @@ export function runParol6EvidencePipeline({
     throw new TypeError("PAROL6 pipeline requires the package, canonical source, database, and extraction report.");
   }
 
+  // Resolve rights only from the canonical database supplied to this run.
+  // A caller-provided object must never be able to elevate permissions.
+  if (!Array.isArray(db.sources)) {
+    throw new TypeError("PAROL6 pipeline requires the canonical Source Registry in db.sources.");
+  }
+  const canonicalMatches = db.sources.filter((item) => item?.id === evidencePackage.document.sourceId);
+  if (canonicalMatches.length !== 1) {
+    throw new Error("PAROL6 pipeline requires exactly one canonical Source Registry record for the package source.");
+  }
+  if (!isDeepStrictEqual(canonicalSource, canonicalMatches[0])) {
+    throw new Error("PAROL6 caller-supplied source differs from the canonical Source Registry record.");
+  }
+  const resolvedCanonicalSource = canonicalMatches[0];
+
   const rightsDecision = evaluateEvidencePackageRights({
-    evidencePackage, canonicalSource, operation: "PROCESS", now,
+    evidencePackage, canonicalSource: resolvedCanonicalSource, operation: "PROCESS", now,
   });
   if (rightsDecision.status !== "APPROVED") {
     throw new Error("PAROL6 processing blocked by Rights Decision Engine: " + rightsDecision.reasonCodes.join(", "));
