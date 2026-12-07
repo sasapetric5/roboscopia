@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 
 test('Roboscopia assets exist and are optimized WebP', () => {
-  const assetDir = path.resolve(process.cwd(), 'public/assets/roboscopia');
+  const assetDir = path.resolve(process.cwd(), 'assets/roboscopia');
   const expectedFiles = [
     'lab-laboratory-wide.webp',
     'mockup-home-v1.webp',
@@ -12,7 +12,7 @@ test('Roboscopia assets exist and are optimized WebP', () => {
     'robot-portrait.webp'
   ];
 
-  assert.ok(fs.existsSync(assetDir), 'Asset directory public/assets/roboscopia must exist');
+  assert.ok(fs.existsSync(assetDir), 'Asset directory assets/roboscopia must exist');
 
   for (const file of expectedFiles) {
     const filePath = path.join(assetDir, file);
