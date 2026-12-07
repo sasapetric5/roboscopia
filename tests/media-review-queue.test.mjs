@@ -73,3 +73,30 @@ test("does not accept an approval with a non-HTTPS evidence reference", () => {
   };
   assert.ok(validateMediaReviewDecision(decision, queue).some((error) => error.includes("HTTPS")));
 });
+
+test("routes compatible open-licence candidates to automated verification instead of routine human review", () => {
+  const candidateWithAssessment = {
+    ...candidate,
+    licenseAssessment: {
+      classification: "open_license_candidate",
+      category: 2,
+      licenseId: "CC-BY-4.0",
+      automatedVerificationEligible: true,
+      publicationEligible: false,
+      requiredChecks: ["original_asset_page_and_exact_license_verified"]
+    }
+  };
+  const queue = buildMediaReviewQueue({ modelId: "ur5e", candidates: [candidateWithAssessment] });
+  assert.equal(queue.items[0].reviewLane, "automated_verification");
+  assert.equal(queue.items[0].status, "automated_verification_pending");
+  assert.equal(queue.automatedVerificationItems.length, 1);
+  assert.equal(queue.humanReviewItems.length, 0);
+  assert.equal(queue.items[0].publicationEligible, false);
+});
+
+test("keeps unknown or incompatible licence candidates out of automated approval", () => {
+  const queue = buildMediaReviewQueue({ modelId: "ur5e", candidates: [candidate] });
+  assert.equal(queue.items[0].reviewLane, "human_exception_review");
+  assert.equal(queue.automatedVerificationItems.length, 0);
+  assert.equal(queue.items[0].publicationEligible, false);
+});

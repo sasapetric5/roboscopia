@@ -35,7 +35,7 @@ export function assessOpenMediaLicense(candidate = {}) {
     publicationEligible: false
   };
   const expectedVersion = license.id.endsWith("4.0") ? "4.0" : "1.0";
-  if (version && version !== expectedVersion) return {
+  if (version !== expectedVersion) return {
     classification: "not_eligible", category: license.category, licenseId: license.id,
     reasonCode: "LICENSE_VERSION_MISMATCH", automatedVerificationEligible: false, publicationEligible: false
   };

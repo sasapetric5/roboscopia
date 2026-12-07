@@ -44,3 +44,7 @@ test("requires original asset page and never infers rights from provider domain"
   assert.equal(assessOpenMediaLicense({ ...base, sourceAssetUrl: "http://commons.wikimedia.org/file" }).reasonCode, "ORIGINAL_ASSET_PAGE_MISSING");
   assert.equal(assessOpenMediaLicense({ ...base, license: "copyrighted" }).reasonCode, "LICENSE_NOT_IN_AUTOMATION_ALLOWLIST");
 });
+
+test("requires an explicit licence version", () => {
+  assert.equal(assessOpenMediaLicense({ ...base, licenseVersion: "" }).reasonCode, "LICENSE_VERSION_MISMATCH");
+});
