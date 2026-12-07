@@ -40,7 +40,7 @@ export async function runMediaRightsVerificationBatch({ queue, verify = verifyMe
     const metadataVerified = result?.status === "METADATA_VERIFIED";
     const permanentUnavailable = result?.status === "QUARANTINED" && codes.some(code => /_HTTP_(404|410)$/.test(code));
     const transientFailure = result?.status === "QUARANTINED" && !permanentUnavailable && codes.some(code =>
-      code.includes("_REQUEST_FAILED") || code.includes("_INVALID_JSON") || /_HTTP_(408|425|429|5\\d\\d)$/.test(code)
+      code.includes("_REQUEST_FAILED") || code.includes("_INVALID_JSON") || /_HTTP_(408|425|429|5\d\d)$/.test(code)
     );
     const reviewLane = exception ? "human_exception_review" : metadataVerified ? "automated_scope_checks_pending" : "excluded_or_deferred";
     const status = metadataVerified ? "metadata_verified_scope_checks_pending" : exception ? "human_exception_review_required" : "deferred_rights_policy";
