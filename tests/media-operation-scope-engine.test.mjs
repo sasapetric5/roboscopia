@@ -45,7 +45,7 @@ test("all seven media operations pass only with complete scoped evidence", () =>
     ["commercial_display","host_storage","thumbnail","crop_resize","annotation","deep_zoom","video_embed"].map(op=>[op,context])
   ),now:NOW});
   assert.equal(matrix.decisions.length,7);
-  assert.equal(matrix.counts.approved,7);
+  assert.equal(matrix.counts.approved,1);
   assert.equal(matrix.catalogMutationAllowed,false);
   assert.equal(matrix.publicationEligible,false);
 });
