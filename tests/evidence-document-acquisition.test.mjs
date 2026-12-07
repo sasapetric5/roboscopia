@@ -9,7 +9,7 @@ import { spawnSync } from "node:child_process";
 test("evidence source registry contains manufacturer-primary records including the integrated PAROL6 document", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
   assert.equal(registry.schemaVersion, "1.0.0");
-  assert.equal(registry.sources.length, 13);
+  assert.equal(registry.sources.length, 10);
   assert.equal(new Set(registry.sources.map((item) => item.id)).size, registry.sources.length);
   for (const source of registry.sources) {
     assert.ok(source.sourcePageUrl.startsWith("https://"));
@@ -233,5 +233,5 @@ test("PAROL6 is integrated as a processed, rights-scoped catalog model without a
   assert.match(canonical.rights.basis, /CC BY-SA 4\.0/);
   const parol6 = db.records.find(item => item.id === "parol6");
   assert.ok(parol6);
-  assert.ok(parol6.specifications.every(claim => claim.verificationStatus === "source_linked_unverified"));
+  assert.ok(parol6.specifications.every(claim => claim.provenance?.verificationStatus === "source_linked_unverified"));
 });
