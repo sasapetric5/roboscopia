@@ -91,6 +91,10 @@ export function evaluateMediaOperationScope({
   }
 
   if (operation === "video_embed" &&
+      !(document.mediaType === "video" || /^video\//i.test(document.mimeType ?? ""))) {
+    return fail("VIDEO_ASSET_TYPE_REQUIRED", "Video embedding is permitted only for an asset explicitly identified as video.", operation);
+  }
+  if (operation === "video_embed" &&
       (context.embedProviderAuthorization !== true || context.platformTermsReviewed !== true)) {
     return fail("VIDEO_EMBED_PROVIDER_TERMS_NOT_CLEARED", "Embedding requires provider authorization and reviewed platform terms; a public URL alone is insufficient.", operation);
   }

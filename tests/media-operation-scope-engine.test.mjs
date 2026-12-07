@@ -17,7 +17,7 @@ function record(extra = {}) {
     basis: "Documented asset-level review", reviewedAt: "2026-12-01T00:00:00.000Z"
   });
   return {
-    id: "doc-media-1", sourceId: source.id, assetId: "asset-1",
+    id: "doc-media-1", sourceId: source.id, assetId: "asset-1", mediaType: "image",
     url: "https://media.example/robot.jpg", sha256: DOC_HASH,
     rightsEvidence: {
       documentId: "doc-media-1", assetId: "asset-1", documentUrl: "https://media.example/robot.jpg",
@@ -46,16 +46,24 @@ test("all seven media operations pass only with complete scoped evidence", () =>
   ),now:NOW});
   assert.equal(matrix.decisions.length,7);
   assert.equal(matrix.counts.approved,1);
-  assert.equal(matrix.counts.restricted,6);
-  assert.equal(matrix.counts.quarantined,0);
+  assert.equal(matrix.counts.restricted,5);
+  assert.equal(matrix.counts.quarantined,1);
   assert.equal(matrix.catalogMutationAllowed,false);
   assert.equal(matrix.publicationEligible,false);
 });
 test("commercial display requires explicit commercial context", () => {
   assert.equal(evaluate("commercial_display",{commercialUse:false}).reasonCodes[0],"COMMERCIAL_CONTEXT_NOT_CONFIRMED");
 });
-test("video embedding requires provider authorization and reviewed terms", () => {
-  assert.equal(evaluate("video_embed",{embedProviderAuthorization:false}).reasonCodes[0],"VIDEO_EMBED_PROVIDER_TERMS_NOT_CLEARED");
+test("video embedding rejects image assets even when provider terms are cleared", () => {
+  const result = evaluate("video_embed");
+  assert.equal(result.reasonCodes[0],"VIDEO_ASSET_TYPE_REQUIRED");
+});
+test("video embedding requires provider authorization and reviewed terms for video assets", () => {
+  const document = record({mediaType:"video",mimeType:"video/mp4"});
+  const denied = evaluateMediaOperationScope({source,document,operation:"video_embed",context:{...context,embedProviderAuthorization:false},now:NOW});
+  assert.equal(denied.reasonCodes[0],"VIDEO_EMBED_PROVIDER_TERMS_NOT_CLEARED");
+  const allowed = evaluateMediaOperationScope({source,document,operation:"video_embed",context,now:NOW});
+  assert.equal(allowed.status,"RESTRICTED");
 });
 test("missing operation permission fails closed", () => {
   const doc=record(); delete doc.rightsEvidence.mediaOperationScope.deep_zoom;
