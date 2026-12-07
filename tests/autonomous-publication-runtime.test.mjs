@@ -55,6 +55,6 @@ test("rechecks real audit and review directory paths before writing", async () =
     await assert.rejects(runtime.recordAudit({
       schemaVersion: "1.0.0", candidateId: "robot-1", decisionId: "decision-1",
       decision: "BLOCKED", event: "decision", generatedAt: "2026-12-07T18:00:00.000Z",
-    }), /must be outside publicRoot/);
+    }), /PUBLICATION_PRIVATE_PATH_VIOLATION/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
