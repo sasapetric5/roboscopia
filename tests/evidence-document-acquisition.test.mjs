@@ -6,16 +6,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
-test("evidence source registry contains ten manufacturer-primary records including one processed pilot document", async () => {
+test("evidence source registry contains manufacturer-primary records including the integrated PAROL6 document", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
   assert.equal(registry.schemaVersion, "1.0.0");
-  assert.equal(registry.sources.length, 10);
-  assert.equal(new Set(registry.sources.map((item) => item.id)).size, 10);
+  assert.equal(registry.sources.length, 13);
+  assert.equal(new Set(registry.sources.map((item) => item.id)).size, registry.sources.length);
   for (const source of registry.sources) {
     assert.ok(source.sourcePageUrl.startsWith("https://"));
     assert.ok(["pdf", "html"].includes(source.documentType));
     assert.ok(source.modelIds.length > 0 || source.pilotOnly === true);
-    if (source.pilotOnly === true) {
+    if (source.acquisition.status === "processed") {
       assert.equal(source.rightsStatus, "open_license_scoped_cc_by_sa_4_0");
       assert.equal(source.acquisition.status, "processed");
       assert.equal(source.acquisition.rightsReview, "approved");
@@ -60,7 +60,7 @@ test("acquisition CLI documents manual rights gate and has no download mode", ()
   assert.doesNotMatch(result.stdout, /--download\b/i);
 });
 
-test("registered source records link all 39 claims to real catalog model IDs", async () => {
+test("registered source records link all catalog claims to real catalog model IDs", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   const ids = new Set(db.records.map((record) => record.id));
@@ -70,7 +70,7 @@ test("registered source records link all 39 claims to real catalog model IDs", a
     assert.ok(Array.isArray(source.catalogClaims));
     linked += source.catalogClaims.length;
   }
-  assert.equal(linked, 39);
+  assert.equal(linked, 60);
 
   const sourceById = new Map(db.sources.map((source) => [source.id, source]));
   for (const source of registry.sources) {
@@ -211,14 +211,15 @@ test("authorized local HTML evidence is processed with provenance and without ca
   }
 });
 
-test("PAROL6 is registered as a processed, rights-scoped pilot without catalog mutation", async () => {
+test("PAROL6 is integrated as a processed, rights-scoped catalog model without auto-approval", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   const pilot = registry.sources.find(item => item.id === "source-robotics-parol6-manual-release1-2026-a");
   assert.ok(pilot);
-  assert.equal(pilot.pilotOnly, true);
-  assert.deepEqual(pilot.modelIds, []);
-  assert.deepEqual(pilot.catalogClaims, []);
+  assert.equal(pilot.pilotOnly, false);
+  assert.deepEqual(pilot.modelIds, ["parol6"]);
+  assert.equal(pilot.catalogClaims.length, 21);
+  assert.ok(pilot.catalogClaims.every(claim => Object.hasOwn(claim, "catalogValue")));
   assert.equal(pilot.canonicalSourceId, "src-0020");
   assert.equal(pilot.acquisition.status, "processed");
   assert.equal(pilot.acquisition.sha256, "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f");
@@ -230,5 +231,7 @@ test("PAROL6 is registered as a processed, rights-scoped pilot without catalog m
   assert.equal(canonical.reviewStatus, "verified");
   assert.equal(canonical.rights.processingPermitted, true);
   assert.match(canonical.rights.basis, /CC BY-SA 4\.0/);
-  assert.equal(db.records.some(item => item.id === "parol6"), false);
+  const parol6 = db.records.find(item => item.id === "parol6");
+  assert.ok(parol6);
+  assert.ok(parol6.specifications.every(claim => claim.verificationStatus === "source_linked_unverified"));
 });

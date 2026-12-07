@@ -8,7 +8,8 @@ test("default robot catalog is read through the adapter and compared by the Supe
   const runtime = await createRobotCatalogRuntime();
   const models = runtime.listModels();
 
-  assert.equal(models.length, 7);
+  assert.equal(models.length, 8);
+  assert.ok(models.some(model => model.id === 'parol6'));
   assert.ok(models.some(model => model.id === "spot"));
   assert.ok(models.some(model => model.id === "go2"));
 
