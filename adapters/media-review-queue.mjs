@@ -83,7 +83,8 @@ export function buildMediaReviewQueue({ modelId, candidates, createdAt = new Dat
     publicationEligible: false,
     items,
     automatedVerificationItems: items.filter(item => item.reviewLane === "automated_verification"),
-    humanReviewItems: items.filter(item => item.reviewLane === "human_exception_review"),\n    excludedOrDeferredItems: items.filter(item => item.reviewLane === "excluded_or_deferred")
+    humanReviewItems: items.filter(item => item.reviewLane === "human_exception_review"),
+    excludedOrDeferredItems: items.filter(item => item.reviewLane === "excluded_or_deferred")
   };
 }
 
