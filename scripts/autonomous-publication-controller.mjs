@@ -26,7 +26,9 @@ export async function processPublicationCandidate({
 
   if (decision !== "AUTO_PUBLISH") {
     await enqueueHumanReview({
-      candidateId, decision, reasonCodes: readiness.reasonCodes,
+      candidateId, decisionId: readiness.decisionId, generatedAt: now,
+      event: "review_enqueued", decision,
+      reasonCodes: readiness.reasonCodes,
       gates: readiness.gates, priority: decision === "BLOCKED" ? "critical" : "normal",
     });
     return { ...audit, queueCreated: true, publicationActionPerformed: false };
