@@ -17,14 +17,15 @@ const record = () => ({ id: "robot-new", manufacturer: "Example Robotics", model
   category: "industrial", specifications: [], media: [] });
 async function fixture() {
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-publisher-"));
-  const catalogPath = path.join(dir, "public", "robots.json");
+  const publicRoot = path.join(dir, "public");
+  const catalogPath = path.join(publicRoot, "robots.json");
   const lockPath = path.join(dir, "private", "catalog.lock");
   await mkdir(path.dirname(catalogPath), { recursive: true });
   await writeFile(catalogPath, JSON.stringify({ schemaVersion: "1.0.0", records: [] }, null, 2) + "\n");
-  const publisher = createAtomicCatalogPublisher({ catalogPath, lockPath,
+  const publisher = createAtomicCatalogPublisher({ catalogPath, lockPath, publicRoot,
     validateCatalog: async value => value.schemaVersion === "1.0.0" &&
       Array.isArray(value.records) && new Set(value.records.map(item => item.id)).size === value.records.length });
-  return { dir, catalogPath, lockPath, publisher, expectedCatalogSha256: hash(await readFile(catalogPath)) };
+  return { dir, publicRoot, catalogPath, lockPath, publisher, expectedCatalogSha256: hash(await readFile(catalogPath)) };
 }
 
 test("publishes atomically only after all ten gates pass and verifies readback", async () => {
@@ -73,9 +74,27 @@ test("rejects conflicting duplicate IDs and active publication lock", async () =
 });
 
 test("requires canonical catalog validator and complete record shape", async () => {
-  assert.throws(() => createAtomicCatalogPublisher({ catalogPath: "catalog.json", lockPath: "private.lock" }), /validateCatalog/);
+  assert.throws(() => createAtomicCatalogPublisher({ catalogPath: "catalog.json", lockPath: "private.lock", publicRoot: "public" }), /validateCatalog/);
   const f = await fixture();
   try {
     await assert.rejects(f.publisher({ record: { ...record(), model: "" }, readiness: readiness(), expectedCatalogSha256: f.expectedCatalogSha256 }), /RECORD_INVALID/);
   } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
+
+
+test("enforces public catalog and private lock path boundaries", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-path-policy-"));
+  const publicRoot = path.join(dir, "public");
+  try {
+    assert.throws(() => createAtomicCatalogPublisher({
+      catalogPath: path.join(dir, "private", "robots.json"),
+      lockPath: path.join(dir, "private", "lock"), publicRoot,
+      validateCatalog: () => true,
+    }), /inside publicRoot/);
+    assert.throws(() => createAtomicCatalogPublisher({
+      catalogPath: path.join(publicRoot, "robots.json"),
+      lockPath: path.join(publicRoot, ".lock"), publicRoot,
+      validateCatalog: () => true,
+    }), /outside publicRoot/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

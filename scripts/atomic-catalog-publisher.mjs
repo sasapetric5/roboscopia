@@ -1,11 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { mkdir, open, readFile, realpath, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { REQUIRED_PUBLICATION_GATES } from "./publication-readiness-engine.mjs";
 
 const ID = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const canonical = value => JSON.stringify(value);
+const isWithin = (root, target) => {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith(".." + path.sep) && relative !== ".." && !path.isAbsolute(relative));
+};
 
 function assertReadiness(readiness) {
   if (!readiness || readiness.decision !== "publish" || readiness.publishEligible !== true ||
@@ -31,15 +35,20 @@ function assertRecord(record, pageId) {
  * Atomic, idempotent JSON catalog publisher.
  * Requires all ten readiness gates to pass and a private lock path outside the public site.
  */
-export function createAtomicCatalogPublisher({ catalogPath, lockPath, validateCatalog } = {}) {
+export function createAtomicCatalogPublisher({ catalogPath, lockPath, publicRoot, validateCatalog } = {}) {
   if (typeof catalogPath !== "string" || !catalogPath.trim() ||
       typeof lockPath !== "string" || !lockPath.trim() ||
+      typeof publicRoot !== "string" || !publicRoot.trim() ||
       path.resolve(catalogPath) === path.resolve(lockPath)) {
-    throw new TypeError("catalogPath and a separate private lockPath are required");
+    throw new TypeError("catalogPath, publicRoot and a separate private lockPath are required");
   }
   if (typeof validateCatalog !== "function") throw new TypeError("validateCatalog callback is required");
   const target = path.resolve(catalogPath);
   const lock = path.resolve(lockPath);
+  const publicDirectory = path.resolve(publicRoot);
+  if (!isWithin(publicDirectory, target) || target === publicDirectory || isWithin(publicDirectory, lock)) {
+    throw new TypeError("catalogPath must be inside publicRoot and lockPath must be outside publicRoot");
+  }
 
   return async function publish({ record, readiness, expectedCatalogSha256 } = {}) {
     assertReadiness(readiness);
@@ -49,6 +58,12 @@ export function createAtomicCatalogPublisher({ catalogPath, lockPath, validateCa
     }
     await mkdir(path.dirname(target), { recursive: true });
     await mkdir(path.dirname(lock), { recursive: true });
+    const [realPublicRoot, realCatalogDirectory, realLockDirectory] = await Promise.all([
+      realpath(publicDirectory), realpath(path.dirname(target)), realpath(path.dirname(lock)),
+    ]);
+    if (!isWithin(realPublicRoot, realCatalogDirectory) || isWithin(realPublicRoot, realLockDirectory)) {
+      throw new Error("PUBLICATION_PATH_BOUNDARY_VIOLATION: catalog must remain public and lock storage private");
+    }
     let lockHandle;
     try {
       lockHandle = await open(lock, "wx", 0o600);
