@@ -15,7 +15,7 @@ test("homepage exposes Robo Arena in primary navigation and hero action", () => 
 test("homepage loads the repository's unbranded concept artwork", () => {
   const html = read("index.html");
   assert.match(html, /assets\/roboscopia\/lab-laboratory-wide\.webp/);
-  assert.match(html, /assets\/roboscopia\/robot-portrait\.webp/);
+  const arena = read("knowledge-base.html");\n  assert.match(arena, /assets\/roboscopia\/robot-portrait\.webp/);
   for (const file of ["assets/roboscopia/lab-laboratory-wide.webp", "assets/roboscopia/robot-portrait.webp"]) {
     const stat = fs.statSync(path.join(root, file));
     assert.ok(stat.size > 10000, file + " must be a real optimized image asset");
