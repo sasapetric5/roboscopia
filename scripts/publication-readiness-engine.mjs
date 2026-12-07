@@ -13,20 +13,38 @@ export const REQUIRED_PUBLICATION_GATES = Object.freeze([
   "freshness"
 ]);
 
-const GATE_STATUSES = new Set(["passed", "needs_verification", "failed", "quarantine"]);
+// These gates protect the identity, factual integrity, lawful use and safety of
+// the material that is actually displayed. Optional quality work must not block
+// an otherwise sound partial profile.
+export const HARD_PUBLICATION_GATES = Object.freeze([
+  "content",
+  "facts",
+  "provenance",
+  "media_rights",
+  "security",
+  "duplicates"
+]);
+
+export const ADVISORY_PUBLICATION_GATES = Object.freeze(
+  REQUIRED_PUBLICATION_GATES.filter(name => !HARD_PUBLICATION_GATES.includes(name))
+);
+
+const GATE_STATUSES = new Set(["passed", "not_applicable", "needs_verification", "failed", "quarantine"]);
 
 function normalizeGate(name, gate) {
   if (!gate || typeof gate !== "object" || Array.isArray(gate)) {
     return {
       name,
+      blocking: HARD_PUBLICATION_GATES.includes(name),
       status: "needs_verification",
       reasonCodes: ["GATE_REPORT_MISSING"],
-      details: "A required gate report was not supplied."
+      details: "A gate report was not supplied."
     };
   }
   if (!GATE_STATUSES.has(gate.status)) {
     return {
       name,
+      blocking: true,
       status: "quarantine",
       reasonCodes: ["GATE_STATUS_INVALID"],
       details: "Gate status is missing or not recognized; fail closed."
@@ -35,9 +53,19 @@ function normalizeGate(name, gate) {
   const reasonCodes = Array.isArray(gate.reasonCodes)
     ? [...new Set(gate.reasonCodes.filter(code => typeof code === "string" && /^[A-Z0-9_]{2,80}$/.test(code)))].sort()
     : [];
+  if (gate.status === "not_applicable" && (name !== "media_rights" || !reasonCodes.includes("NO_MEDIA_ATTACHED"))) {
+    return {
+      name,
+      blocking: true,
+      status: "quarantine",
+      reasonCodes: ["NOT_APPLICABLE_SCOPE_INVALID"],
+      details: "Only media_rights may be not_applicable, and only when no media is attached."
+    };
+  }
   if (gate.status !== "passed" && reasonCodes.length === 0) reasonCodes.push("GATE_REQUIRES_ATTENTION");
   return {
     name,
+    blocking: HARD_PUBLICATION_GATES.includes(name),
     status: gate.status,
     reasonCodes,
     details: typeof gate.details === "string" ? gate.details.slice(0, 500) : ""
@@ -46,11 +74,12 @@ function normalizeGate(name, gate) {
 
 /**
  * Page-level deterministic publication decision.
- * All required gates are conjunctive: no score or successful gate can override a failed gate.
- * Missing evidence requires verification; malformed gate state is quarantined.
- * This function is pure and never publishes, edits content or changes source/media rights.
+ * Hard gates protect displayed content; advisory gates create a visible
+ * improvement backlog without withholding a safe, evidence-backed partial page.
+ * A not_applicable result must explain why the gate does not apply (for example,
+ * no media asset is attached to the page). This function never publishes or mutates data.
  */
-export function evaluatePublicationReadiness({ pageId, gates, now = new Date().toISOString(), policyVersion = "1.0.0" }) {
+export function evaluatePublicationReadiness({ pageId, gates, now = new Date().toISOString(), policyVersion = "1.1.0" }) {
   if (typeof pageId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,119}$/i.test(pageId)) {
     throw new TypeError("pageId must be a stable non-empty identifier");
   }
@@ -61,9 +90,12 @@ export function evaluatePublicationReadiness({ pageId, gates, now = new Date().t
   if (typeof policyVersion !== "string" || !policyVersion.trim()) throw new TypeError("policyVersion must be a non-empty string");
 
   const normalized = REQUIRED_PUBLICATION_GATES.map(name => normalizeGate(name, gates[name]));
-  const hardFailures = normalized.filter(gate => gate.status === "failed" || gate.status === "quarantine");
-  const pending = normalized.filter(gate => gate.status === "needs_verification");
-  const decision = hardFailures.length ? "quarantine" : pending.length ? "needs_verification" : "publish";
+  const hardGates = normalized.filter(gate => gate.blocking);
+  const hardFailures = hardGates.filter(gate => gate.status === "failed" || gate.status === "quarantine");
+  const hardPending = hardGates.filter(gate => gate.status === "needs_verification");
+  const advisory = normalized.filter(gate => !gate.blocking);
+  const advisoryFindings = advisory.filter(gate => gate.status !== "passed" && gate.status !== "not_applicable");
+  const decision = hardFailures.length ? "quarantine" : hardPending.length ? "needs_verification" : "publish";
   const reasonCodes = [...new Set(normalized.flatMap(gate => gate.reasonCodes.map(code => gate.name.toUpperCase() + "_" + code)))].sort();
   const material = JSON.stringify({ pageId, policyVersion, decision, gates: normalized, reasonCodes });
   return {
@@ -76,11 +108,22 @@ export function evaluatePublicationReadiness({ pageId, gates, now = new Date().t
     gates: normalized,
     counts: {
       required: normalized.length,
+      hardRequired: hardGates.length,
       passed: normalized.filter(gate => gate.status === "passed").length,
-      needsVerification: pending.length,
+      notApplicable: normalized.filter(gate => gate.status === "not_applicable").length,
+      needsVerification: normalized.filter(gate => gate.status === "needs_verification").length,
+      hardNeedsVerification: hardPending.length,
+      advisoryFindings: advisoryFindings.length,
       failed: normalized.filter(gate => gate.status === "failed").length,
+      hardFailures: hardFailures.length,
       quarantined: normalized.filter(gate => gate.status === "quarantine").length
     },
+    publicationWarnings: advisoryFindings.map(gate => ({
+      gate: gate.name,
+      status: gate.status,
+      reasonCodes: gate.reasonCodes,
+      details: gate.details
+    })),
     reasonCodes,
     catalogMutationAllowed: false,
     publicationActionPerformed: false

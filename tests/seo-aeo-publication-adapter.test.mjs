@@ -28,10 +28,33 @@ test("normalizes Crawlie issues into page-scoped publication gates", () => {
   assert.equal(result.catalogMutationAllowed, false);
 });
 
-test("the existing publication engine remains the final conjunctive gate", () => {
+test("non-200 pages fail the hard content gate, not advisory SEO", () => {
+  const failedPage = normalizeCrawlieReport({
+    config: { url: "https://roboscopia.com/" },
+    pages: [{ url: "https://roboscopia.com/robot-profile.html?id=spot", status: 404, indexable: false }],
+    issues: []
+  }).pages[0];
+  assert.equal(failedPage.gates.content.status, "failed");
+  assert.ok(failedPage.gates.content.reasonCodes.includes("CRAWL_PAGE_HTTP_STATUS_NOT_200"));
+});
+
+test("duplicate metadata is advisory while duplicate model identity remains blocking", () => {
+  const normalized = normalizeCrawlieReport({
+    config: { url: "https://roboscopia.com/" },
+    pages: [{ url: "https://roboscopia.com/robot-profile.html?id=spot", status: 200, indexable: true }],
+    issues: [
+      { rule: "duplicate-title", category: "titles-meta", severity: "error", url: "https://roboscopia.com/robot-profile.html?id=spot" },
+      { rule: "duplicate-model-id", category: "identity", severity: "error", url: "https://roboscopia.com/robot-profile.html?id=spot" }
+    ]
+  }).pages[0];
+  assert.equal(normalized.gates.seo.status, "failed");
+  assert.equal(normalized.gates.duplicates.status, "failed");
+});
+
+test("crawl findings cannot bypass missing hard evidence gates", () => {
   const result = normalizeCrawlieReport(report);
   const decision = evaluateCrawliePageReadiness(result.pages[0]);
-  assert.equal(decision.decision, "quarantine");
+  assert.equal(decision.decision, "needs_verification");
   assert.equal(decision.publishEligible, false);
   assert.equal(decision.publicationActionPerformed, false);
 });
