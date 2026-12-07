@@ -14,6 +14,9 @@ export async function runMediaRightsPipeline({
 } = {}) {
   if (typeof query !== "string" || !query.trim()) throw new TypeError("query is required");
   if (typeof modelId !== "string" || !modelId.trim()) throw new TypeError("modelId is required");
+  if (typeof auditPath !== "string" || !auditPath.trim() || typeof publicRoot !== "string" || !publicRoot.trim()) {
+    throw new TypeError("auditPath and publicRoot are required");
+  }
   const discovery = await searchMediaSources({ query, pageSize, fetchImpl });
   const queue = buildMediaReviewQueue({
     modelId,
