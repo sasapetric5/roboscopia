@@ -51,10 +51,10 @@ test("duplicate metadata is advisory while duplicate model identity remains bloc
   assert.equal(normalized.gates.duplicates.status, "failed");
 });
 
-test("the existing publication engine remains the final conjunctive gate", () => {
+test("crawl findings cannot bypass missing hard evidence gates", () => {
   const result = normalizeCrawlieReport(report);
   const decision = evaluateCrawliePageReadiness(result.pages[0]);
-  assert.equal(decision.decision, "quarantine");
+  assert.equal(decision.decision, "needs_verification");
   assert.equal(decision.publishEligible, false);
   assert.equal(decision.publicationActionPerformed, false);
 });
