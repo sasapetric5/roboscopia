@@ -41,7 +41,7 @@ A hard gate with `needs_verification` holds the page for verification. A hard ga
 
 These gates create a visible improvement backlog but do not by themselves withhold a page that passes every hard gate:
 
-- `seo`: title, description, structured data, language metadata and other discoverability improvements.
+- `seo`: title, description, duplicate metadata, structured data, language metadata and other discoverability improvements.
 - `internal_links`: missing, weak or broken internal navigation links.
 - `external_sources`: optional outbound references and editorial link quality. This does not replace the hard provenance requirement for displayed claims.
 - `freshness`: recommended re-checks and source recency. A stale or safety-critical claim must be removed or held through the facts gate; freshness warnings cannot be used to keep an unsafe claim visible.
@@ -61,6 +61,8 @@ Permissions remain operation-specific (for example DISPLAY, EMBED, DOWNLOAD, PRO
 - Preserve conflicting source values as separate evidence; do not average, choose silently or auto-approve.
 - Escalate ambiguous model variants, units, rated-vs-maximum payloads and other applicability qualifiers.
 - A conflict in a claim that is not displayed does not automatically block unrelated verified claims, unless it creates uncertainty about model identity or another hard-gate condition.
+- Duplicate page titles/descriptions are advisory SEO findings; duplicate or conflicting model identity is a hard-gate issue.
+- A non-200 page response fails the hard content gate; it is not downgraded to an SEO warning.
 - Keep immutable decision history and retain the rule version used for each decision.
 
 ## Migration and compatibility notes
