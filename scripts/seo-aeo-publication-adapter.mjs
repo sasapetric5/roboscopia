@@ -48,8 +48,8 @@ function classifyIssue(issue) {
   const key = issue.rule + " " + issue.category;
   if (/broken-link|internal-link|orphan|dead-end|link-anchor|link-graph/.test(key)) return "internal_links";
   if (/external-link|external-source|outbound-link/.test(key)) return "external_sources";
-  if (/duplicate|canonical-conflict|duplicate-title|duplicate-description/.test(key)) return "duplicates";
-  if (/title|meta|heading|h1|h2|canonical|robots|sitemap|schema|structured|geo|answer|semantic|image|video|alt|accessibility|a11y|redirect|status|response|index|hreflang|open-graph|twitter/.test(key)) return "seo";
+  if (/model-duplicate|duplicate-model|record-duplicate|entity-duplicate|canonical-conflict|duplicate-id|same-model/.test(key)) return "duplicates";
+  if (/duplicate-title|duplicate-description|title-duplicate|description-duplicate|title|meta|heading|h1|h2|canonical|robots|sitemap|schema|structured|geo|answer|semantic|image|video|alt|accessibility|a11y|redirect|status|response|index|hreflang|open-graph|twitter/.test(key)) return "seo";
   return "unknown";
 }
 
@@ -97,7 +97,7 @@ export function normalizeCrawlieReport(report) {
       content: { status: "needs_verification", reasonCodes: ["CONTENT_QUALITY_REVIEW_REQUIRED"] }
     };
     if (page.status !== 200) {
-      gates.seo = { status: "failed", reasonCodes: ["CRAWL_PAGE_HTTP_STATUS_NOT_200"] };
+      gates.content = { status: "failed", reasonCodes: ["CRAWL_PAGE_HTTP_STATUS_NOT_200"] };
     }
     return { pageId: page.url, url: page.url, gates, findings };
   });
