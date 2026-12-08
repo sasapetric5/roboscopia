@@ -17,7 +17,6 @@ export async function processPublicationCandidate({
   const readiness = evaluatePublicationReadiness({ pageId: candidateId, gates, now });
   const decision = readiness.decision === "publish" ? "AUTO_PUBLISH"
     : readiness.decision === "needs_verification" ? "QUARANTINED" : "BLOCKED";
-  const failedGates = readiness.gates.filter(gate => gate.status === "failed" || gate.status === "quarantine");
   // Legal eligibility is independent from factual/quality blockers. A passed
   // rights gate permits owner exception review; it never waives other gates.
   const publicationRightsPassed =

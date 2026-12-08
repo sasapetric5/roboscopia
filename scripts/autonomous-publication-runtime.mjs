@@ -62,7 +62,7 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
       if (!integrity.valid) throw new Error("QUARANTINE_AUDIT_INTEGRITY_FAILURE");
       const content = await readFile(review, "utf8").catch(error =>
         error.code === "ENOENT" ? "" : Promise.reject(error));
-      const entries = content.split("\\n").filter(Boolean).map(line => JSON.parse(line));
+      const entries = content.split("\n").filter(Boolean).map(line => JSON.parse(line));
       const resolved = new Set(entries.filter(item => item.event === "owner_quarantine_decision").map(item => item.decisionId));
       return entries.filter(item => item.event === "candidate_quarantined").map(item => ({
         ...item,
@@ -77,7 +77,7 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
       if (!integrity.valid) throw new Error("QUARANTINE_AUDIT_INTEGRITY_FAILURE");
       const content = await readFile(review, "utf8").catch(error =>
         error.code === "ENOENT" ? "" : Promise.reject(error));
-      const entries = content.split("\\n").filter(Boolean).map(line => JSON.parse(line));
+      const entries = content.split("\n").filter(Boolean).map(line => JSON.parse(line));
       const original = entries.find(item => item.event === "candidate_quarantined" &&
         item.candidateId === candidateId && item.decisionId === decisionId);
       if (!original) throw new Error("QUARANTINE_ITEM_NOT_FOUND");
