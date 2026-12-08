@@ -109,3 +109,22 @@ These eight rows are not evidence for the 21 registered claims and should be exc
 The local runner now passes `documentId` from the Evidence Package and `manufacturerId` from the canonical PAROL6 catalog record into `extractEvidenceCandidates()`. It fails closed if the canonical model identity is missing. This resolves the previous model-identity warnings without weakening the matching engine.
 
 **Final status:** local runner execution and its identity/coverage validation succeeded. The pilot remains review-required and read-only. No catalog record was approved or changed.
+
+## Final locator-scope refinement — successful workflow #7
+
+A further quality refinement was added to the existing local runner: it now derives the allowed PDF page set directly from the registered Evidence Package claim locators and excludes extraction candidates outside that set before matching. Candidates without a numeric page locator cause a fail-closed error.
+
+Successful execution: [PAROL6 Local PDF Evidence Pilot #7](https://github.com/sasapetric5/roboscopia/actions/runs/48155679271), commit `f3803daed52d4d7d9c8546c31615c238dc235088`.
+
+Final results:
+- Raw candidates detected: 41.
+- Retained candidates within registered locator scope: 33.
+- Out-of-scope candidates excluded: 8.
+- Registered package claims covered: 21/21.
+- Uncovered claims: 0.
+- Retained candidate pages: 53, 54 and 55 (all are within the Evidence Package's declared page set 53, 54, 55, 72 and 215).
+- Matching results: 33 `non_scalar_review`; all 33 remain open.
+- Model identity unverified: 0.
+- Catalog mutation, automatic approval and automatic publication: all false.
+
+The eight exclusions are retained in `extractionDiagnostics.excludedOutOfScopeCandidates` in the report artifact for auditability. They are not silently discarded. This refinement reduces unrelated table noise while preserving complete claim coverage.
