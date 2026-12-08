@@ -173,6 +173,7 @@ export function extractEvidenceCandidates({
   documentContentType = "text/plain",
   documentSha256,
   documentName,
+  documentId = null,
   sourceUrl = null,
   sourceId = null,
   relatedSourceIds = [],
@@ -226,6 +227,7 @@ export function extractEvidenceCandidates({
           evidenceLocator: { page: page.page, line: lineIndex + 1, section: findSection(lines, lineIndex) },
           documentSha256: documentSha256 ?? sha256(text),
           documentName: documentName ?? null,
+          documentId: documentId ?? null,
           sourceUrl: source.value,
           sourceId: sourceId ?? null,
           relatedSourceIds: Array.isArray(relatedSourceIds) ? relatedSourceIds : [],
@@ -297,6 +299,7 @@ export function extractEvidenceCandidates({
     extractionVersion: "1.2.0",
     document: {
       name: documentName ?? null,
+      documentId: documentId ?? null,
       contentType: documentContentType,
       sha256: documentSha256 ?? sha256(text),
       sourceUrl: source.value,
