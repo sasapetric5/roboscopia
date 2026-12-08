@@ -4,13 +4,29 @@ compatibility_date = "2026-12-05"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 
+[[routes]]
+pattern = "roboscopia.com/owner/*"
+zone_name = "roboscopia.com"
+
+[[routes]]
+pattern = "roboscopia.com/_internal/quarantine"
+zone_name = "roboscopia.com"
+
 [[durable_objects.bindings]]
 name = "ROBO_SPIDER_LEDGER"
 class_name = "RoboscopiaSpiderLedgerDO"
 
+[[durable_objects.bindings]]
+name = "ROBO_QUARANTINE_STORE"
+class_name = "RoboscopiaQuarantineStoreDO"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RoboscopiaSpiderLedgerDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RoboscopiaQuarantineStoreDO"]
 
 [[queues.producers]]
 binding = "ROBO_SPIDER_QUEUE"

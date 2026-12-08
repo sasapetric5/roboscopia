@@ -1,20 +1,18 @@
-// Roboscopia-only Worker entry point. This is an activation-safe scaffold:
-// the normal queue is deliberately held for retry until provider adapters and the
-// Source Registry/robots authorizer are explicitly wired through the runtime factory.
+// Roboscopia Worker: isolated owner quarantine panel plus the existing spider scaffold.
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
+import { RoboscopiaQuarantineStoreDO } from "./quarantine-store-do.mjs";
+import { verifyCloudflareAccessJwt, verifyQuarantineIngestSignature } from "./quarantine-auth.mjs";
+import { buildOwnerQuarantineList, ownerQuarantineControls, validateOwnerDecision } from "./quarantine-policy.mjs";
+import { quarantinePanelHtml } from "./quarantine-panel.mjs";
 import {
   createRoboscopiaDeadLetterHandler,
   createRoboscopiaSpiderQueueHandler,
   getRoboscopiaRetryDelaySeconds,
 } from "../adapters/roboscopia-spider-queue.mjs";
 
-export { RoboscopiaSpiderLedgerDO };
+export { RoboscopiaSpiderLedgerDO, RoboscopiaQuarantineStoreDO };
 
-export function createRoboscopiaWorkerQueueHandlers({
-  providers,
-  authorizeSource,
-  now = () => Date.now(),
-} = {}) {
+export function createRoboscopiaWorkerQueueHandlers({ providers, authorizeSource, now = () => Date.now() } = {}) {
   return {
     queue: createRoboscopiaSpiderQueueHandler({ providers, authorizeSource, now }),
     deadLetter: createRoboscopiaDeadLetterHandler({ now }),
@@ -22,33 +20,209 @@ export function createRoboscopiaWorkerQueueHandlers({
 }
 
 const deadLetterHandler = createRoboscopiaDeadLetterHandler();
+const json = (body, status = 200) => Response.json(body, {
+  status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+});
+const fail = (code, status = 400) => json({ ok: false, code }, status);
+const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const validId = value => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value);
+const GATE_STATES = new Set(["passed", "needs_verification", "failed", "quarantine"]);
+
+async function ownerIdentity(request, env) {
+  return verifyCloudflareAccessJwt(request.headers.get("cf-access-jwt-assertion"), {
+    issuer: env.ACCESS_ISSUER,
+    audience: env.ACCESS_AUD,
+    ownerEmail: env.OWNER_EMAIL,
+  });
+}
+function quarantineStore(env) {
+  if (!env.ROBO_QUARANTINE_STORE) throw new Error("QUARANTINE_STORE_NOT_BOUND");
+  const id = env.ROBO_QUARANTINE_STORE.idFromName("roboscopia-owner-quarantine");
+  return env.ROBO_QUARANTINE_STORE.get(id);
+}
+async function readEvents(store) {
+  const response = await store.fetch("https://quarantine.internal/events/list", { method: "POST" });
+  const result = await response.json();
+  if (!response.ok || result.ok !== true || !Array.isArray(result.events)) throw new Error(result.code || "QUARANTINE_STORE_UNAVAILABLE");
+  return result.events;
+}
+async function appendEvent(store, eventId, payload) {
+  const response = await store.fetch("https://quarantine.internal/events/append", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventId, payload }),
+  });
+  const result = await response.json();
+  if (!response.ok || result.ok !== true) throw new Error(result.code || "QUARANTINE_APPEND_FAILED");
+  return result;
+}
+function safeGates(gates) {
+  if (!Array.isArray(gates) || gates.length > 32) return null;
+  const output = [];
+  for (const gate of gates) {
+    if (!plain(gate) || typeof gate.name !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(gate.name) ||
+        !GATE_STATES.has(gate.status)) return null;
+    output.push({
+      name: gate.name,
+      status: gate.status,
+      reasonCodes: Array.isArray(gate.reasonCodes)
+        ? gate.reasonCodes.filter(code => typeof code === "string" && /^[A-Z0-9_]{2,80}$/.test(code)).slice(0, 30)
+        : [],
+      details: typeof gate.details === "string" ? gate.details.slice(0, 500) : "",
+    });
+  }
+  return output;
+}
+async function handleQuarantineIngest(request, env) {
+  if (request.method !== "POST") return fail("METHOD_NOT_ALLOWED", 405);
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > 65_536) return fail("REQUEST_TOO_LARGE", 413);
+  const validSignature = await verifyQuarantineIngestSignature(raw, {
+    timestamp: request.headers.get("x-roboscopia-timestamp"),
+    signature: request.headers.get("x-roboscopia-signature"),
+    secret: env.QUARANTINE_INGEST_SECRET,
+  });
+  if (!validSignature) return fail("INGEST_AUTHORIZATION_FAILED", 401);
+  let input;
+  try { input = JSON.parse(raw); } catch { return fail("INVALID_JSON"); }
+  if (!plain(input) || Object.keys(input).some(key => key !== "item") || !plain(input.item)) return fail("INVALID_INGEST");
+  const item = input.item;
+  const gates = safeGates(item.gates);
+  if (!validId(item.candidateId) || !validId(item.decisionId) ||
+      typeof item.releaseEligible !== "boolean" ||
+      !["reviewable", "restricted", "blocked"].includes(item.quarantineClass) ||
+      !gates || !Array.isArray(item.reasonCodes) || item.reasonCodes.length > 50 ||
+      item.reasonCodes.some(code => typeof code !== "string" || !/^[A-Z0-9_]{2,80}$/.test(code))) {
+    return fail("INVALID_QUARANTINE_ITEM");
+  }
+  const payload = {
+    schemaVersion: "1.0.0",
+    event: "candidate_quarantined",
+    candidateId: item.candidateId,
+    decisionId: item.decisionId,
+    quarantineClass: item.quarantineClass,
+    releaseEligible: item.releaseEligible,
+    reasonCodes: [...new Set(item.reasonCodes)],
+    gates,
+    priority: typeof item.priority === "string" ? item.priority.slice(0, 40) : "normal",
+    generatedAt: typeof item.generatedAt === "string" && Number.isFinite(Date.parse(item.generatedAt))
+      ? item.generatedAt : new Date().toISOString(),
+  };
+  try {
+    const result = await appendEvent(quarantineStore(env), "candidate:" + item.decisionId, payload);
+    return json({ ok: true, duplicate: result.duplicate === true });
+  } catch (error) {
+    return fail(error.message || "QUARANTINE_STORE_UNAVAILABLE", error.message === "EVENT_ID_CONFLICT" ? 409 : 503);
+  }
+}
+
+async function handleOwnerPanel(request, env) {
+  let identity;
+  try { identity = await ownerIdentity(request, env); }
+  catch (error) { return fail(error.message || "OWNER_AUTHORIZATION_REQUIRED", 401); }
+
+  const path = new URL(request.url).pathname;
+  if (path === "/owner/quarantine" && request.method === "GET") {
+    return new Response(quarantinePanelHtml, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      },
+    });
+  }
+
+  if (path !== "/owner/api/quarantine") return fail("NOT_FOUND", 404);
+  let store;
+  try { store = quarantineStore(env); }
+  catch { return fail("QUARANTINE_STORE_NOT_CONFIGURED", 503); }
+
+  if (request.method === "GET") {
+    try {
+      const events = await readEvents(store);
+      const items = buildOwnerQuarantineList(events);
+      return json({ ok: true, owner: identity.email, items, policy: {
+        routineClaimByClaimHumanReview: false,
+        ownerReviewOnlyForRightsClearedQuarantineExceptions: true,
+        requiredRightsGates: ["publication_rights", "media_rights"],
+        ownerMayBypassPublicationGates: false,
+        publicationApprovalByOwner: false,
+      }});
+    } catch (error) { return fail(error.message || "QUARANTINE_STORE_UNAVAILABLE", 503); }
+  }
+
+  if (request.method !== "POST") return fail("METHOD_NOT_ALLOWED", 405);
+  let input;
+  try {
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > 8_192) return fail("REQUEST_TOO_LARGE", 413);
+    input = JSON.parse(raw);
+  } catch { return fail("INVALID_JSON"); }
+  const invalid = validateOwnerDecision(input);
+  if (invalid) return fail(invalid);
+  try {
+    const events = await readEvents(store);
+    const item = events.find(event => event.event === "candidate_quarantined" &&
+      event.candidateId === input.candidateId && event.decisionId === input.decisionId);
+    if (!item || !ownerQuarantineControls(item).available) return fail("OWNER_REVIEW_NOT_AVAILABLE", 403);
+    if (events.some(event => event.event === "owner_quarantine_decision" && event.decisionId === input.decisionId)) {
+      return fail("QUARANTINE_ALREADY_RESOLVED", 409);
+    }
+    const event = {
+      schemaVersion: "1.0.0",
+      event: "owner_quarantine_decision",
+      candidateId: item.candidateId,
+      decisionId: item.decisionId,
+      action: input.action,
+      owner: identity.email,
+      note: input.note.trim(),
+      generatedAt: new Date().toISOString(),
+      legalGate: "publication_rights",
+      legalGateStatus: "passed",
+      mediaRightsGate: "media_rights",
+      mediaRightsGateStatus: "passed",
+      gatesToBypass: [],
+      publicationApproval: false,
+      catalogMutation: false,
+    };
+    const appended = await appendEvent(store, "owner:" + item.decisionId, event);
+    return json({
+      ok: true,
+      accepted: true,
+      action: input.action,
+      auditRecorded: true,
+      duplicate: appended.duplicate === true,
+      recheckRequestRecorded: input.action === "request_automated_recheck",
+      recheckExecution: "not_connected",
+      publicationApproval: false,
+      catalogMutation: false,
+    });
+  } catch (error) { return fail(error.message || "QUARANTINE_DECISION_FAILED", 503); }
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
-      return Response.json({
-        service: "roboscopia-spider-worker",
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({
+        service: "roboscopia-worker",
         status: "scaffolded",
-        queueBindingPresent: Boolean(env.ROBO_SPIDER_QUEUE),
-        ledgerBindingPresent: Boolean(env.ROBO_SPIDER_LEDGER),
+        spiderLedgerBindingPresent: Boolean(env.ROBO_SPIDER_LEDGER),
+        quarantineStoreBindingPresent: Boolean(env.ROBO_QUARANTINE_STORE),
         crawlExecutionEnabled: false,
-        reason: "Provider adapters and Source Registry/robots authorization are not configured.",
         catalogMutation: false,
-      }, { headers: { "Cache-Control": "no-store" } });
+      });
     }
-    return Response.json({ ok: false, code: "NOT_FOUND" }, { status: 404 });
+    if (url.pathname === "/_internal/quarantine") return handleQuarantineIngest(request, env);
+    if (url.pathname.startsWith("/owner/")) return handleOwnerPanel(request, env);
+    return fail("NOT_FOUND", 404);
   },
-
   async queue(batch, env) {
-    if (batch.queue === "roboscopia-spider-dead-letter") {
-      return deadLetterHandler(batch, env);
-    }
-    // Fail closed until a deployment explicitly composes verified providers and
-    // the canonical source/robots authorizer via createRoboscopiaWorkerQueueHandlers.
+    if (batch.queue === "roboscopia-spider-dead-letter") return deadLetterHandler(batch, env);
     for (const message of batch.messages || []) {
-      const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0
-        ? message.attempts : 1;
+      const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0 ? message.attempts : 1;
       message.retry({ delaySeconds: getRoboscopiaRetryDelaySeconds(attempts) });
     }
   },
