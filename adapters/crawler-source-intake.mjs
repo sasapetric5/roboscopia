@@ -72,17 +72,26 @@ export function prepareCrawlerEvidenceIntake({
     const url = canonicalHttps(record?.url);
     if (!url || record?.status && record.status !== "completed" ||
         typeof record.markdown !== "string" || !record.markdown.trim()) return null;
-    const duplicateOf = seenUrls.get(url);
+    // Deduplicate only equivalent page captures with the same robots authorization
+    // evidence. A denied/expired/missing authorization attempt must not suppress a
+    // separate capture attempt for the same URL with different permission evidence.
+    const duplicateKey = JSON.stringify([
+      url,
+      record.robotsAllowed === true,
+      record.robotsCheckedAt ?? null,
+      record.robotsExpiresAt ?? null,
+    ]);
+    const duplicateOf = seenUrls.get(duplicateKey);
     if (duplicateOf) {
       duplicates.push({
         candidateId,
         duplicateOfCandidateId: duplicateOf,
         url,
-        reason: "EXACT_CANONICAL_URL_DUPLICATE",
+        reason: "EXACT_CANONICAL_URL_AND_ROBOTS_EVIDENCE_DUPLICATE",
       });
       return null;
     }
-    seenUrls.set(url, candidateId);
+    seenUrls.set(duplicateKey, candidateId);
     const matches = sources.filter(source =>
       [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === url));
     const source = matches.length === 1 ? matches[0] : null;
