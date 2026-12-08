@@ -78,7 +78,7 @@ test("rejects incomplete candidate or untrusted matching report", () => {
 
 test("accepts a media operation-scope approval only for the exact asset, document and hash", () => {
   const scoped = [{
-    assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+    operation: "commercial_display", status: "APPROVED",
     asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
   }];
   const result = buildAutonomousPublicationGates({
@@ -91,7 +91,7 @@ test("accepts a media operation-scope approval only for the exact asset, documen
 
 test("keeps restricted, mismatched and ambiguous media operation decisions blocked", () => {
   const base = {
-    assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+    operation: "commercial_display", status: "APPROVED",
     asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
   };
   for (const decision of [
@@ -110,4 +110,20 @@ test("keeps restricted, mismatched and ambiguous media operation decisions block
     mediaOperationDecisions: [base, base], qualityGates,
   });
   assert.equal(ambiguous.gates.media_rights.status, "failed");
+});
+
+test("does not let a scoped approval override a conflicting direct rights decision", () => {
+  const scoped = [{
+    operation: "commercial_display", status: "APPROVED",
+    asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
+  }];
+  const conflicting = [{
+    assetId: "asset-1", operation: "PUBLIC_DISPLAY",
+    decision: { status: "QUARANTINED", operation: "PUBLIC_DISPLAY" },
+  }];
+  const result = buildAutonomousPublicationGates({
+    candidate, sourceVerificationReport, matchingReport,
+    rightsDecisions: conflicting, mediaOperationDecisions: scoped, qualityGates,
+  });
+  assert.equal(result.gates.media_rights.status, "failed");
 });

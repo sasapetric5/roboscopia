@@ -36,13 +36,12 @@ function supportedClaim(claim, sourceClaims, sources, matches) {
   return candidates.length === 1;
 }
 
-function exactScopeApproval(asset, decisions) {
+function exactScopeApproval(asset, decisions, directDecisionCount) {
   const matches = decisions.filter(item =>
     item && item.operation === "commercial_display" &&
-    item.assetId === asset.id &&
     item.asset?.assetId === asset.id
   );
-  if (matches.length !== 1) return false;
+  if (directDecisionCount !== 0 || matches.length !== 1) return false;
   const decision = matches[0];
   return decision.status === "APPROVED" &&
     decision.asset.documentId === asset.documentId &&
@@ -107,7 +106,9 @@ export function buildAutonomousPublicationGates({
       direct[0].evidence?.documentId === asset.documentId &&
       HASH.test(asset.sha256 ?? "") &&
       direct[0].evidence?.evidenceSha256?.toLowerCase() === asset.sha256.toLowerCase();
-    return directApproved || exactScopeApproval(asset, mediaOperationDecisions);
+    return direct.length === 1
+      ? directApproved
+      : direct.length === 0 && exactScopeApproval(asset, mediaOperationDecisions, direct.length);
   });
   const mediaPass = assetsCleared.length === candidate.mediaAssets.length;
 

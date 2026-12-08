@@ -84,7 +84,7 @@ test("passes exact media operation-scope decisions into the publication gate", a
   const result = await runAutonomousPublication({
     candidate, sourceVerificationReport, matchingReport, qualityGates,
     mediaOperationDecisions: [{
-      assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+      operation: "commercial_display", status: "APPROVED",
       asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
     }],
     ...state,
