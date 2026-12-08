@@ -34,6 +34,24 @@ const REASON_BY_STATUS = {
   candidate_review: "Candidate requires manual review.",
 };
  
+function reviewReason(match) {
+  if (match.status === "document_identity_unverified") {
+    const identity = match.identity ?? {};
+    const issues = [];
+    if (identity.documentIdMismatch) issues.push("document ID differs from the catalog claim");
+    if (identity.documentRevisionMismatch) issues.push("document revision differs from the catalog claim");
+    if (identity.documentHashMismatch) issues.push("document SHA-256 differs from the catalog claim");
+    const hash = match.evidence?.documentSha256;
+    if (identity.expectedDocumentIdentity && (!hash || !/^[a-f0-9]{64}$/i.test(hash))) {
+      issues.push("evidence has no valid SHA-256 hash");
+    }
+    return issues.length
+      ? `Document identity check failed: ${issues.join("; ")}.`
+      : REASON_BY_STATUS.document_identity_unverified;
+  }
+  return REASON_BY_STATUS[match.status] ?? "Evidence requires human review.";
+}
+
 function validateReport(report) {
   if (!report || typeof report !== "object" || !Array.isArray(report.matches)) {
     throw new TypeError("A valid Evidence Matching report with a matches array is required.");
@@ -79,7 +97,7 @@ export function buildEvidenceMatchingReviewQueue(matchingReport) {
       candidateId: match.candidateId ?? null,
       field: match.field ?? null,
       matchStatus: match.status,
-      reason: REASON_BY_STATUS[match.status] ?? "Evidence requires human review.",
+      reason: reviewReason(match),
       identityDiagnostics: match.identity ?? null,
       document: match.evidence ? {
         documentId: match.evidence.documentId ?? null,
