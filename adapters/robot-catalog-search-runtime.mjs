@@ -107,11 +107,10 @@ export function createRobotCatalogSearchRuntime({ database } = {}) {
         }
         if (!score) continue;
         if (doc.exactText.includes(normalizedQuery)) score += 12;
-        results.push({ id: doc.id, score: Number(score.toFixed(6)), matches });
+        results.push({ id: doc.id, index: doc.index, score: Number(score.toFixed(6)), matches });
       }
-      return results.sort((a, b) => b.score - a.score ||
-        documents.find(d => d.id === a.id).index - documents.find(d => d.id === b.id).index)
-        .slice(0, limit);
+      return results.sort((a, b) => b.score - a.score || a.index - b.index)
+        .slice(0, limit).map(({ id, score, matches }) => ({ id, score, matches }));
     },
     policy: Object.freeze({
       readOnly: true, externalNetwork: false, catalogMutation: false,
