@@ -59,6 +59,25 @@ test("surfaces document identity and an actionable reason for revision mismatche
   assert.equal(item.catalogMutationAllowed, false);
 });
 
+test("explains exact document ID, revision and hash failures", () => {
+  const cases = [
+    [{ documentIdMismatch: true }, /document ID differs/],
+    [{ documentRevisionMismatch: true }, /document revision differs/],
+    [{ documentHashMismatch: true }, /document SHA-256 differs/],
+    [{ expectedDocumentIdentity: true }, /no valid SHA-256 hash/],
+  ];
+  for (const [identity, expected] of cases) {
+    const report = baseReport();
+    report.matches[0].status = "document_identity_unverified";
+    report.matches[0].identity = identity;
+    if (identity.expectedDocumentIdentity) report.matches[0].evidence.documentSha256 = null;
+    const item = buildEvidenceMatchingReviewQueue(report).items[0];
+    assert.match(item.reason, expected);
+    assert.equal(item.status, "open");
+    assert.equal(item.catalogMutationAllowed, false);
+  }
+});
+
 test("only an explicit valid human decision closes a matching review item", () => {
   const report = baseReport();
   report.matches[0].humanReview = {
