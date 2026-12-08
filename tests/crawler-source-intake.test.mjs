@@ -137,7 +137,7 @@ test("exact canonical URL duplicates are recorded once without merging distinct 
     candidateId: "job-dedupe-1:1",
     duplicateOfCandidateId: "job-dedupe-1:0",
     url: "https://docs.example.com/manual",
-    reason: "EXACT_CANONICAL_URL_DUPLICATE",
+    reason: "EXACT_CANONICAL_URL_AND_ROBOTS_EVIDENCE_DUPLICATE",
   }]);
   assert.deepEqual(report.candidates.map(item => item.candidateId), ["job-dedupe-1:0", "job-dedupe-1:2"]);
   assert.equal(report.policy.catalogMutationAllowed, false);
