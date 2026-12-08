@@ -12,7 +12,7 @@ const baseReport = () => ({
       field: "payload", status: "non_scalar_review", reviewRequired: true,
       catalogMutationAllowed: false,
       catalog: { modelId: "parol6", specification: "Payload", value: "1 kg near base; 0.5 kg full workspace" },
-      evidence: { evidenceQuote: "Payload | 1 kg near base; 0.5 kg across full workspace", evidenceLocator: { page: 53, line: 14 } },
+      evidence: { documentId: "doc-parol6-b", documentRevision: "Rev B", documentSha256: "b".repeat(64), documentDate: "2026-10-01", evidenceQuote: "Payload | 1 kg near base; 0.5 kg across full workspace", evidenceLocator: { page: 53, line: 14 } },
       humanReview: null,
     },
     {
@@ -35,6 +35,28 @@ test("creates open review items for every comparison, including missing evidence
   assert.equal(queue.items[1].priority, "high");
   assert.equal(queue.policy.automaticApproval, false);
   assert.equal(queue.policy.catalogMutated, false);
+});
+
+test("surfaces document identity and an actionable reason for revision mismatches", () => {
+  const report = baseReport();
+  report.matches[0].status = "document_identity_unverified";
+  report.matches[0].identity = {
+    expectedDocumentIdentity: true,
+    documentIdMismatch: false,
+    documentRevisionMismatch: true,
+    documentHashMismatch: false,
+    documentIdentityUnverified: true,
+  };
+  const queue = buildEvidenceMatchingReviewQueue(report);
+  const item = queue.items[0];
+  assert.equal(item.priority, "high");
+  assert.match(item.reason, /Document ID, revision or SHA-256/);
+  assert.equal(item.document.documentId, "doc-parol6-b");
+  assert.equal(item.document.revision, "Rev B");
+  assert.equal(item.document.sha256, "b".repeat(64));
+  assert.equal(item.identityDiagnostics.documentRevisionMismatch, true);
+  assert.equal(item.status, "open");
+  assert.equal(item.catalogMutationAllowed, false);
 });
 
 test("only an explicit valid human decision closes a matching review item", () => {
