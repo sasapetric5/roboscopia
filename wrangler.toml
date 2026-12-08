@@ -4,6 +4,11 @@ compatibility_date = "2026-12-05"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 
+[vars]
+ACCESS_ISSUER = "https://bitter-morning-6638.cloudflareaccess.com"
+ACCESS_AUD = "896fa5e43f5203df3808dd5ba11f02e2295694a463cec56d7bc2a71239067e26"
+OWNER_EMAILS = "skoksap5@gmail.com"
+
 [[routes]]
 pattern = "quarantine.roboscopia.com"
 custom_domain = true
