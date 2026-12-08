@@ -101,6 +101,7 @@ jobs:
           node scripts/source-verification-engine.mjs --json > artifacts/phase1/source-verification-report.json
           node scripts/evidence-package-matching-adapter.mjs --source-report artifacts/phase1/source-verification-report.json
           node scripts/evidence-matching-review-engine.mjs --json --source-report artifacts/phase1/parol6-source-verification-report.json --evidence artifacts/phase1/parol6-evidence-candidates.json > artifacts/phase1/evidence-matching-report.json
+          node scripts/parol6-matching-review-queue.mjs --matching-report artifacts/phase1/evidence-matching-report.json --output artifacts/phase1/parol6-matching-review-queue.json
           node scripts/run-automated-verification.mjs --json > artifacts/phase1/automated-verification-report.json
       - name: Calculate explicit Phase 1 readiness status
         run: |
@@ -113,16 +114,20 @@ jobs:
           queue=read("review-queue.json")
           source=read("source-verification-report.json")
           matching=read("evidence-matching-report.json")
+          matching_queue=read("parol6-matching-review-queue.json")
+          parol6_candidates=read("parol6-evidence-candidates.json")
           verification=read("automated-verification-report.json")
           packages=json.loads(Path("data/automated-evidence-packages.json").read_text(encoding="utf-8"))
-          package_count=len(packages.get("packages", []))
+          automated_package_count=len(packages.get("packages", []))
+          pilot_package_count=1 if parol6_candidates.get("document",{}).get("documentId") and matching_queue.get("counts",{}).get("total",0)>0 else 0
+          package_count=automated_package_count+pilot_package_count
           counts=matching.get("counts", {})
           if package_count == 0 or counts.get("candidates", 0) == 0:
               status="BLOCKED_NO_EVIDENCE"
-              reason="No evidence packages or no extracted evidence candidates are available; successful tool execution is not evidence coverage."
-          elif queue.get("counts", {}).get("open", 0) or verification.get("counts", {}).get("quarantined", 0):
+              reason="No validated automated or pilot evidence package with extracted candidates is available."
+          elif queue.get("counts", {}).get("open", 0) or matching_queue.get("counts", {}).get("open", 0) or verification.get("counts", {}).get("quarantined", 0):
               status="REVIEW_REQUIRED"
-              reason="Evidence exists, but open review items or quarantined claims remain."
+              reason="Evidence packages and candidates exist; human review or quarantined claims remain, so publication is blocked."
           else:
               status="HUMAN_VALIDATION_REQUIRED"
               reason="Automated checks completed; human source, rights and claim review is still required before readiness can be approved."
@@ -137,6 +142,9 @@ jobs:
               "auditErrors":audit.get("counts",{}).get("error"),
               "auditWarnings":audit.get("counts",{}).get("warning"),
               "reviewQueueOpen":queue.get("counts",{}).get("open"),
+              "matchingReviewQueueOpen":matching_queue.get("counts",{}).get("open"),
+              "automatedEvidencePackages":automated_package_count,
+              "pilotEvidencePackages":pilot_package_count,
               "sources":source.get("counts",{}).get("sources"),
               "claims":source.get("counts",{}).get("claims"),
               "evidencePackages":package_count,
@@ -148,7 +156,7 @@ jobs:
               "openReviewByPriority":{priority:sum(1 for item in queue.get("items",[]) if item.get("status")=="open" and item.get("priority")==priority) for priority in sorted({item.get("priority","unknown") for item in queue.get("items",[]) if item.get("status")=="open"})}
             },
             "reports":[
-              "source-registry-audit.json","data-quality-audit.json","review-queue.json","source-verification-report.json",
+              "source-registry-audit.json","data-quality-audit.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
               "parol6-source-verification-report.json","parol6-evidence-candidates.json","evidence-matching-report.json",
               "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json"
             ]
