@@ -197,6 +197,7 @@ export function prepareCrawlerEvidenceIntake({
           documentContentType: "text/markdown",
           documentSha256,
           documentName: typeof record.title === "string" ? record.title : "crawler-page",
+          documentId: document?.id ?? null,
           sourceUrl: url,
           sourceId: source.id,
           relatedSourceIds: [],
