@@ -14,7 +14,7 @@ export async function verifyCloudflareAccessJwt(token, {
   if (typeof issuer !== "string" || !issuer.startsWith("https://") ||
       typeof audience !== "string" || !audience.trim() ||
       !Array.isArray(ownerEmails) || ownerEmails.length < 1 || ownerEmails.length > 10 ||
-      ownerEmails.some(email => typeof email !== "string" || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
+      ownerEmails.some(email => typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     throw new Error("ACCESS_CONFIGURATION_MISSING");
   }
   const parts = token.split(".");
