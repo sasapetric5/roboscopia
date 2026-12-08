@@ -141,6 +141,9 @@ function buildScenario({ id = "parol6-lab-cell" } = {}) {
       type: "primary",
       url: "https://media.example/parol6-lab-cell.webp",
       sourceId: "src-0021",
+      assetId: "asset-parol6-1",
+      documentId: "doc-parol6-img",
+      sha256: assetSha,
       rightsStatus: "cleared",
     }],
   };
@@ -218,7 +221,7 @@ async function createIntegrationFixture() {
     lockPath,
     auditPath,
     reviewQueuePath,
-    runtime,
+    runtime: { ...runtime, catalogPath },
     initialSha256: sha256(canonicalSeed),
     initialCount: JSON.parse(canonicalSeed).records.length,
     readAuditEntries: () => readJsonl(auditPath),
@@ -484,6 +487,36 @@ test("repeated identical publication request is idempotent across catalog and au
   }
 });
 
+test("quarantines a pre-cleared media item not bound to the approved candidate asset", async () => {
+  const f = await createIntegrationFixture();
+  try {
+    const beforeBytes = await readFile(f.catalogPath, "utf8");
+    const s = buildScenario();
+    s.record.media[0].assetId = "unrelated-asset";
+    s.record.media[0].documentId = "unrelated-document";
+    s.record.media[0].sha256 = "d".repeat(64);
+    const { publication } = await runAutonomousPublication({ ...s, qualityGates, ...f.runtime, now: fixedNow });
+    assert.equal(publication.decision, "QUARANTINED");
+    assert.equal(publication.publicationAttempted, false);
+    assert.equal(publication.publicationSucceeded, false);
+    assert.match(publication.publicationError, /exact, approved asset/);
+    assert.equal(await readFile(f.catalogPath, "utf8"), beforeBytes);
+  } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
+
+test("refuses atomic publication when readiness-time catalog snapshot is missing", async () => {
+  const f = await createIntegrationFixture();
+  try {
+    const s = buildScenario();
+    const publisher = createAtomicCatalogPublisherAdapter({ catalogPath: f.catalogPath, lockPath: f.lockPath, publicRoot: f.publicRoot, validateCatalog: validateCanonicalCatalog });
+    const readiness = { decision: "publish", publishEligible: true, pageId: s.candidate.id, decisionId: "a".repeat(32),
+      gates: ["content", "facts", "provenance", "media_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"].map(name => ({ name, status: "passed" })) };
+    const result = await publisher({ readiness, record: s.record, candidate: s.candidate, sourceVerificationReport: s.sourceVerificationReport, mediaOperationDecisions: s.mediaOperationDecisions });
+    assert.equal(result.success, false);
+    assert.equal(result.publicationAttempted, false);
+    assert.deepEqual(result.reasonCodes, ["CATALOG_READINESS_SNAPSHOT_MISSING"]);
+  } finally { await rm(f.dir, { recursive: true, force: true }); }
+});
 test("conflicting existing record ID never overwrites existing catalog entry", async () => {
   const f = await createIntegrationFixture();
   try {
