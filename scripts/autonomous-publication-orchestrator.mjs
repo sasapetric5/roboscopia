@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { buildAutonomousPublicationGates } from "./autonomous-publication-gate-adapter.mjs";
 import { processPublicationCandidate } from "./autonomous-publication-controller.mjs";
 import { createAtomicCatalogPublisherAdapter } from "./autonomous-catalog-publication-adapter.mjs";
@@ -24,6 +26,10 @@ export async function runAutonomousPublication({
   enqueueQuarantine,
   now,
 } = {}) {
+  const readinessCatalogSha256 = expectedCatalogSha256 ??
+    (typeof catalogPath === "string" && catalogPath.trim()
+      ? createHash("sha256").update(await readFile(catalogPath)).digest("hex")
+      : undefined);
   const gateReport = buildAutonomousPublicationGates({
     candidate,
     sourceVerificationReport,
@@ -39,7 +45,6 @@ export async function runAutonomousPublication({
       lockPath,
       publicRoot,
       validateCatalog,
-      expectedCatalogSha256,
     });
   const publication = await processPublicationCandidate({
     candidateId: candidate.id,
@@ -49,7 +54,7 @@ export async function runAutonomousPublication({
     sourceVerificationReport,
     rightsDecisions,
     mediaOperationDecisions,
-    expectedCatalogSha256,
+    expectedCatalogSha256: readinessCatalogSha256,
     publish: effectivePublish,
     recordAudit,
     enqueueQuarantine,
