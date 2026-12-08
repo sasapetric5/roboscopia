@@ -79,3 +79,21 @@ test("rejects duplicate matching identities in the scoped queue", () => {
   const duplicate = { ...match(2), matchId: first.matchId };
   assert.throws(() => buildParol6MatchingReviewQueue({ matches: [first, duplicate] }), /Duplicate matching result ID/);
 });
+
+test("marks a decision as reviewed without treating it as publication approval", () => {
+  const item = match(40);
+  item.humanReview = {
+    outcome: "supported",
+    evidenceLocator: "PDF p.53, payload row",
+    note: "Reviewed by a human.",
+    reviewer: "reviewer",
+    reviewedAt: "2026-12-08T15:00:00.000Z",
+  };
+  const queue = buildParol6MatchingReviewQueue({ matches: [item] });
+  assert.equal(queue.items[0].status, "reviewed");
+  assert.equal(queue.counts.reviewed, 1);
+  assert.equal(queue.counts.open, 0);
+  assert.equal(queue.items[0].humanReview.outcome, "supported");
+  assert.equal(queue.policy.catalogMutation, false);
+  assert.equal(queue.policy.automaticApproval, false);
+});
