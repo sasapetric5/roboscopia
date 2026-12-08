@@ -48,7 +48,9 @@ test("creates non-canonical proposals with provenance, quote and text-line locat
   const proposal = result.proposals.find(item => item.claimCandidate.field === "payload");
   assert.ok(proposal);
   assert.equal(proposal.source.sourceId, source.id);
+  assert.equal(proposal.document.documentId, "doc-test");
   assert.equal(proposal.document.sha256, intakeReport.candidates[0].document.sha256);
+  assert.equal(proposal.subject.manufacturerId, null);
   assert.equal(proposal.document.captureRepresentation, "crawler_markdown");
   assert.equal(proposal.source.rightsDecisionEvidenceSha256, "b".repeat(64));
   assert.equal(proposal.intakeCandidateId, intakeReport.candidates[0].candidateId);
