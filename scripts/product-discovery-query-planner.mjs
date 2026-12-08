@@ -60,20 +60,43 @@ export function planProductDiscoveryQueries({
   const requested = categories ?? TARGETS.map(target => target.id);
   const selected = requested.map(id => TARGETS.find(target => target.id === id)).filter(Boolean);
   const unknownCategories = [...new Set(requested.filter(id => !TARGETS.some(target => target.id === id)))];
+  const sourceIntents = locale === "sr"
+    ? [
+        { id: "official_manufacturer", suffix: "zvanična stranica proizvođača", priority: 1, sourceTypes: ["manufacturer_product_page"] },
+        { id: "technical_datasheet", suffix: "tehnički list specifikacija PDF proizvođač", priority: 2, sourceTypes: ["manufacturer_datasheet", "manufacturer_specification"] },
+        { id: "official_manual_catalog", suffix: "zvanično uputstvo katalog tehnička dokumentacija proizvođača", priority: 3, sourceTypes: ["manufacturer_manual", "manufacturer_catalog"] }
+      ]
+    : [
+        { id: "official_manufacturer", suffix: "official manufacturer product page", priority: 1, sourceTypes: ["manufacturer_product_page"] },
+        { id: "technical_datasheet", suffix: "manufacturer technical datasheet specifications PDF", priority: 2, sourceTypes: ["manufacturer_datasheet", "manufacturer_specification"] },
+        { id: "official_manual_catalog", suffix: "official manufacturer manual product catalog technical documentation", priority: 3, sourceTypes: ["manufacturer_manual", "manufacturer_catalog"] }
+      ];
   const queries = selected.map(target => {
     const terms = locale === "sr" ? [target.sr, ...target.terms.slice(0, 1)] :
       locale === "both" ? [target.terms[0], target.sr, ...target.terms.slice(1)] : target.terms;
     const uniqueTerms = [...new Set(terms)].slice(0, maxQueriesPerCategory);
     const hintParts = [hints.manufacturer, hints.model, hints.partNumber].filter(Boolean);
+    const queryPlans = uniqueTerms.map((term, index) => {
+      const intent = sourceIntents[index % sourceIntents.length];
+      const query = [...hintParts, term, intent.suffix].join(" ");
+      return {
+        query,
+        sourceIntent: intent.id,
+        sourcePriority: intent.priority,
+        preferredSourceTypes: [...intent.sourceTypes]
+      };
+    });
     return {
       categoryId: target.id,
       domain: target.domain,
-      queries: uniqueTerms.map(term => [...hintParts, term].join(" ")),
+      queries: queryPlans.map(item => item.query),
+      queryPlans,
+      sourcePriority: ["official_manufacturer", "technical_datasheet", "official_manual_catalog"],
       hintsApplied: Object.fromEntries(Object.entries(hints).filter(([, value]) => value !== null).map(([key]) => [key, true]))
     };
   });
   return {
-    plannerVersion: "1.0.0",
+    plannerVersion: "1.1.0",
     status: unknownCategories.length ? "review_required" : "planned",
     queries,
     unknownCategories,

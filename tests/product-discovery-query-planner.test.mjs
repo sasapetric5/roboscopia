@@ -64,3 +64,32 @@ test("discovery targets have unique IDs", () => {
   const targets = getProductDiscoveryTargets();
   assert.equal(new Set(targets.map(item => item.id)).size, targets.length);
 });
+
+test("prioritizes official manufacturer pages and technical documentation", () => {
+  const result = planProductDiscoveryQueries({
+    categories: ["robotics.humanoid"],
+    maxQueriesPerCategory: 3
+  });
+  const category = result.queries[0];
+  assert.deepEqual(category.sourcePriority, [
+    "official_manufacturer", "technical_datasheet", "official_manual_catalog"
+  ]);
+  assert.deepEqual(category.queryPlans.map(item => item.sourceIntent), [
+    "official_manufacturer", "technical_datasheet", "official_manual_catalog"
+  ]);
+  assert.ok(category.queries[0].includes("official manufacturer product page"));
+  assert.ok(category.queries[1].includes("technical datasheet"));
+  assert.ok(category.queries[2].includes("official manufacturer manual"));
+  assert.equal(result.plannerVersion, "1.1.0");
+});
+
+test("Serbian discovery plans use Serbian official-source intent terms", () => {
+  const result = planProductDiscoveryQueries({
+    categories: ["cnc.milling"],
+    locale: "sr",
+    maxQueriesPerCategory: 3
+  });
+  assert.ok(result.queries[0].queries[0].includes("zvanična stranica proizvođača"));
+  assert.ok(result.queries[0].queries[1].includes("tehnički list"));
+  assert.ok(result.queries[0].queries[2].includes("zvanično uputstvo"));
+});

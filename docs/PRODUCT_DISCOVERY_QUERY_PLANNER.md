@@ -27,3 +27,14 @@ const plan = planProductDiscoveryQueries({
 ```
 
 This example creates a plan only; it does not contact a search provider.
+
+
+## Source-prioritized query strategy
+
+Planner version 1.1.0 adds ordered query plans while preserving the existing `queries` string array for callers that already consume it. Each category prioritizes:
+
+1. Official manufacturer product pages.
+2. Manufacturer technical datasheets and specifications.
+3. Official manufacturer manuals, catalogues and technical documentation.
+
+Each generated query also carries a source-intent identifier, priority and preferred source types. Serbian plans use Serbian source-intent terms; English and bilingual plans use English source-intent terms. This is a discovery preference, not a trust decision: a result is not verified merely because its title or URL appears official. Publisher identity, exact document, provenance, evidence quality and operation-specific rights still require independent checks. The planner remains offline and has no crawler, network, rights, publication or catalogue side effects.
