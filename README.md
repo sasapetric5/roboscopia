@@ -202,7 +202,7 @@ Implementation and limitations: [docs/EVIDENCE_MATCHING_REVIEW_ENGINE.md](docs/E
 
 - `data/robots.json` is the single source of truth for the current catalog and technical dossiers.
 - Schema version `2.1.0` includes normalized manufacturer, product-family and model identity references, controlled categories, and configuration placeholders.
-- The catalog loads model records from the JSON file and supports category and manufacturer filtering, search, sorting and comparison of up to three models.
+- The catalog loads model records from the JSON file and supports category/manufacturer filters, Serbian/English relevance-ranked lexical search, sorting and comparison of up to three models.
 - Technical dossiers load the same model records from the JSON file.
 - Configuration placeholders are not verified technical profiles. Unitree Go2 AIR / PRO / X / EDU are identity/research entries only; their specifications have not been asserted.
 - The data model and integrity rules are documented in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
