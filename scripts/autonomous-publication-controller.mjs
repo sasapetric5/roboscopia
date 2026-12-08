@@ -2,7 +2,9 @@ import { evaluatePublicationReadiness } from "./publication-readiness-engine.mjs
 
 /** Autonomous, fail-closed publication orchestration for one candidate. */
 export async function processPublicationCandidate({
-  candidateId, gates, publish, recordAudit, enqueueQuarantine,
+  candidateId, gates, record, candidate, sourceVerificationReport,
+  rightsDecisions, mediaOperationDecisions, expectedCatalogSha256,
+  publish, recordAudit, enqueueQuarantine,
   now = new Date().toISOString(),
 } = {}) {
   if (typeof candidateId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,119}$/i.test(candidateId)) {
@@ -41,15 +43,63 @@ export async function processPublicationCandidate({
       releaseEligible, publicationActionPerformed: false };
   }
 
-  const result = await publish({ candidateId, decisionId: readiness.decisionId });
+  let result;
+  try {
+    result = await publish({
+      candidateId,
+      decisionId: readiness.decisionId,
+      readiness,
+      ...(record !== undefined ? { record } : {}),
+      ...(candidate !== undefined ? { candidate } : {}),
+      ...(sourceVerificationReport !== undefined ? { sourceVerificationReport } : {}),
+      ...(rightsDecisions !== undefined ? { rightsDecisions } : {}),
+      ...(mediaOperationDecisions !== undefined ? { mediaOperationDecisions } : {}),
+      ...(expectedCatalogSha256 !== undefined ? { expectedCatalogSha256 } : {}),
+    });
+  } catch (error) {
+    result = {
+      success: false,
+      publicationAttempted: true,
+      quarantineRequired: true,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+
   if (!result || result.success !== true) {
+    const reason = typeof result?.reason === "string" ? result.reason.slice(0, 300) : "PUBLISHER_DID_NOT_CONFIRM_SUCCESS";
+    const quarantineRequired = result?.quarantineRequired === true;
+    const publicationAttempted = result?.publicationAttempted !== false;
     const failed = {
-      ...audit, decision: "PUBLICATION_FAILED", publicationAttempted: true,
+      ...audit,
+      decision: quarantineRequired && !publicationAttempted ? "QUARANTINED" : "PUBLICATION_FAILED",
+      quarantineRequired,
+      publicationAttempted,
       publicationSucceeded: false,
-      publicationError: typeof result?.reason === "string" ? result.reason.slice(0, 300) : "PUBLISHER_DID_NOT_CONFIRM_SUCCESS",
+      publicationError: reason,
+      ...(Array.isArray(result?.missingFields) ? { missingFields: result.missingFields } : {}),
       publicationActionPerformed: false,
     };
     await recordAudit({ ...failed, event: "publication_failed" });
+    if (quarantineRequired) {
+      const reasonCodes = Array.isArray(result?.reasonCodes) && result.reasonCodes.length > 0
+        ? result.reasonCodes
+        : readiness.reasonCodes;
+      await enqueueQuarantine({
+        candidateId,
+        decisionId: readiness.decisionId,
+        generatedAt: now,
+        event: "candidate_quarantined",
+        decision: "QUARANTINED",
+        quarantineClass: "reviewable",
+        releaseEligible: false,
+        reasonCodes,
+        gates: readiness.gates,
+        priority: "normal",
+        ...(Array.isArray(result?.missingFields) ? { missingFields: result.missingFields } : {}),
+        details: reason,
+      });
+      return { ...failed, queueCreated: true, quarantineCreated: true };
+    }
     return failed;
   }
 
@@ -61,5 +111,10 @@ export async function processPublicationCandidate({
     publicationReference: typeof result.reference === "string" ? result.reference.slice(0, 300) : null,
   };
   await recordAudit({ ...completed, event: "published" });
-  return completed;
+  return {
+    ...completed,
+    ...(result.idempotent !== undefined ? { publicationIdempotent: Boolean(result.idempotent) } : {}),
+    ...(typeof result.action === "string" ? { publicationAction: result.action } : {}),
+    ...(typeof result.catalogSha256 === "string" ? { catalogSha256: result.catalogSha256 } : {}),
+  };
 }

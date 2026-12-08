@@ -1,18 +1,25 @@
 import { buildAutonomousPublicationGates } from "./autonomous-publication-gate-adapter.mjs";
 import { processPublicationCandidate } from "./autonomous-publication-controller.mjs";
+import { createAtomicCatalogPublisherAdapter } from "./autonomous-catalog-publication-adapter.mjs";
 
 /**
  * End-to-end orchestration seam: evaluate real upstream reports, then pass the
- * resulting ten gates to the fail-closed publication controller.
+ * resulting ten gates to the fail-closed publication controller and atomic publisher.
  */
 export async function runAutonomousPublication({
   candidate,
+  record,
   sourceVerificationReport,
   matchingReport,
   rightsDecisions = [],
   mediaOperationDecisions = [],
   qualityGates = {},
   publish,
+  catalogPath,
+  lockPath,
+  publicRoot,
+  validateCatalog,
+  expectedCatalogSha256,
   recordAudit,
   enqueueQuarantine,
   now,
@@ -25,10 +32,25 @@ export async function runAutonomousPublication({
     mediaOperationDecisions,
     qualityGates,
   });
+  const effectivePublish = typeof publish === "function"
+    ? publish
+    : createAtomicCatalogPublisherAdapter({
+      catalogPath,
+      lockPath,
+      publicRoot,
+      validateCatalog,
+      expectedCatalogSha256,
+    });
   const publication = await processPublicationCandidate({
     candidateId: candidate.id,
     gates: gateReport.gates,
-    publish,
+    record,
+    candidate,
+    sourceVerificationReport,
+    rightsDecisions,
+    mediaOperationDecisions,
+    expectedCatalogSha256,
+    publish: effectivePublish,
     recordAudit,
     enqueueQuarantine,
     now,
