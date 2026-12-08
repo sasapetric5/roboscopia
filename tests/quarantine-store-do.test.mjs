@@ -20,6 +20,35 @@ function makeStore() {
         const row = outbox.find(item => item.job_id === values[0]);
         return { toArray: () => row ? [{ ...row }] : [] };
       }
+      if (/^\\s*SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE status = 'pending'/i.test(statement)) {
+        const now = values[0];
+        const row = outbox.filter(item => item.status === "pending" ||
+          (item.status === "leased" && item.lease_until <= now))
+          .sort((left, right) => left.created_at.localeCompare(right.created_at) || left.job_id.localeCompare(right.job_id))[0];
+        return { toArray: () => row ? [{ ...row }] : [] };
+      }
+      if (/^\\s*UPDATE recheck_outbox SET status = 'leased'/i.test(statement)) {
+        const [attempts, lease_until, job_id, now] = values;
+        const row = outbox.find(item => item.job_id === job_id);
+        if (row && (row.status === "pending" || (row.status === "leased" && row.lease_until <= now))) {
+          Object.assign(row, { status: "leased", attempts, lease_until });
+        }
+        return { toArray: () => [] };
+      }
+      if (/^\\s*UPDATE recheck_outbox SET status = 'delivered'/i.test(statement)) {
+        const [delivered_at, job_id, attempts, lease_until] = values;
+        const row = outbox.find(item => item.job_id === job_id && item.status === "leased" &&
+          item.attempts === attempts && item.lease_until === lease_until);
+        if (row) Object.assign(row, { status: "delivered", lease_until: null, delivered_at });
+        return { toArray: () => [] };
+      }
+      if (/^\\s*UPDATE recheck_outbox SET status = 'pending'/i.test(statement)) {
+        const [job_id, attempts, lease_until] = values;
+        const row = outbox.find(item => item.job_id === job_id && item.status === "leased" &&
+          item.attempts === attempts && item.lease_until === lease_until);
+        if (row) Object.assign(row, { status: "pending", lease_until: null });
+        return { toArray: () => [] };
+      }
       if (/^\s*INSERT INTO recheck_outbox/i.test(statement)) {
         const [job_id, payload_json, created_at] = values;
         if (outbox.some(row => row.job_id === job_id)) throw new Error("UNIQUE constraint failed");
@@ -185,4 +214,59 @@ test("owner decision cannot create an outbox task for another action", async () 
   assert.equal(response.status, 400);
   assert.equal((await response.json()).code, "INVALID_OWNER_DECISION");
   assert.equal(outbox.length, 0);
+});
+
+
+test("outbox claims pending work and rejects stale completion after lease expiry and reclaim", async () => {
+  const { instance, outbox } = makeStore();
+  outbox.push({ job_id: "job-fence", payload_json: JSON.stringify({ jobType: "quarantine_candidate_recheck" }),
+    status: "pending", attempts: 0, lease_until: null, created_at: "2026-01-01T00:00:00.000Z", delivered_at: null });
+  const first = await call(instance, "/outbox/claim", { now: 1_000, leaseMs: 1_000 });
+  const firstJob = (await first.json()).job;
+  assert.equal(first.status, 200);
+  assert.equal(firstJob.attempts, 1);
+  assert.equal(firstJob.leaseUntil, 2_000);
+
+  const busy = await call(instance, "/outbox/claim", { now: 1_500, leaseMs: 1_000 });
+  assert.equal((await busy.json()).claimed, false);
+
+  const reclaimed = await call(instance, "/outbox/claim", { now: 2_000, leaseMs: 1_000 });
+  const secondJob = (await reclaimed.json()).job;
+  assert.equal(secondJob.attempts, 2);
+  assert.equal(secondJob.leaseUntil, 3_000);
+
+  const stale = await call(instance, "/outbox/complete", {
+    jobId: firstJob.jobId, attempts: firstJob.attempts, leaseUntil: firstJob.leaseUntil, now: 2_100,
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, "STALE_OR_EXPIRED_LEASE");
+  assert.equal(outbox[0].status, "leased");
+
+  const completed = await call(instance, "/outbox/complete", {
+    jobId: secondJob.jobId, attempts: secondJob.attempts, leaseUntil: secondJob.leaseUntil, now: 2_500,
+  });
+  assert.equal(completed.status, 200);
+  assert.equal(outbox[0].status, "delivered");
+  assert.ok(outbox[0].delivered_at);
+});
+
+test("outbox release returns a current lease to pending and rejects expired leases", async () => {
+  const { instance, outbox } = makeStore();
+  outbox.push({ job_id: "job-release", payload_json: "{}", status: "pending", attempts: 0,
+    lease_until: null, created_at: "2026-01-01T00:00:00.000Z", delivered_at: null });
+  const claim = await call(instance, "/outbox/claim", { now: 5_000, leaseMs: 2_000 });
+  const job = (await claim.json()).job;
+  const expired = await call(instance, "/outbox/release", {
+    jobId: job.jobId, attempts: job.attempts, leaseUntil: job.leaseUntil, now: job.leaseUntil,
+  });
+  assert.equal(expired.status, 409);
+
+  const claimAgain = await call(instance, "/outbox/claim", { now: 7_000, leaseMs: 2_000 });
+  const current = (await claimAgain.json()).job;
+  const released = await call(instance, "/outbox/release", {
+    jobId: current.jobId, attempts: current.attempts, leaseUntil: current.leaseUntil, now: 7_500,
+  });
+  assert.equal(released.status, 200);
+  assert.equal(outbox[0].status, "pending");
+  assert.equal(outbox[0].lease_until, null);
 });

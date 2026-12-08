@@ -93,6 +93,60 @@ export class RoboscopiaQuarantineStoreDO {
         deliveredAt: row.delivered_at,
       }});
     }
+    if (path === "/outbox/claim") {
+      let input;
+      try { input = await request.json(); } catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      const now = Number.isSafeInteger(input?.now) && input.now >= 0 ? input.now : Date.now();
+      const leaseMs = Number.isSafeInteger(input?.leaseMs) ? input.leaseMs : 60_000;
+      if (leaseMs < 1_000 || leaseMs > 300_000) return json({ ok: false, code: "INVALID_LEASE_DURATION" }, 400);
+      let claimed = null;
+      this.ctx.storage.transactionSync(() => {
+        const candidates = this.ctx.storage.sql.exec(
+          "SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE status = 'pending' OR (status = 'leased' AND lease_until <= ?) ORDER BY created_at ASC, job_id ASC LIMIT 1",
+          now,
+        ).toArray();
+        const row = candidates[0];
+        if (!row) return;
+        const attempts = row.attempts + 1;
+        const leaseUntil = now + leaseMs;
+        this.ctx.storage.sql.exec(
+          "UPDATE recheck_outbox SET status = 'leased', attempts = ?, lease_until = ? WHERE job_id = ? AND (status = 'pending' OR (status = 'leased' AND lease_until <= ?))",
+          attempts, leaseUntil, row.job_id, now,
+        );
+        claimed = { jobId: row.job_id, payload: JSON.parse(row.payload_json), attempts, leaseUntil };
+      });
+      return json({ ok: true, claimed: Boolean(claimed), job: claimed });
+    }
+    if (path === "/outbox/complete" || path === "/outbox/release") {
+      let input;
+      try { input = await request.json(); } catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      if (!input || typeof input.jobId !== "string" || !/^[A-Za-z0-9._:-]{1,160}$/.test(input.jobId) ||
+          !Number.isSafeInteger(input.attempts) || input.attempts < 1 ||
+          !Number.isSafeInteger(input.leaseUntil) || input.leaseUntil < 0) {
+        return json({ ok: false, code: "INVALID_LEASE_TOKEN" }, 400);
+      }
+      const now = Number.isSafeInteger(input.now) && input.now >= 0 ? input.now : Date.now();
+      let changed = false;
+      this.ctx.storage.transactionSync(() => {
+        const row = this.readOutbox(input.jobId);
+        if (!row || row.status !== "leased" || row.attempts !== input.attempts ||
+            row.lease_until !== input.leaseUntil || row.lease_until <= now) return;
+        if (path === "/outbox/complete") {
+          this.ctx.storage.sql.exec(
+            "UPDATE recheck_outbox SET status = 'delivered', lease_until = NULL, delivered_at = ? WHERE job_id = ? AND status = 'leased' AND attempts = ? AND lease_until = ?",
+            new Date(now).toISOString(), input.jobId, input.attempts, input.leaseUntil,
+          );
+        } else {
+          this.ctx.storage.sql.exec(
+            "UPDATE recheck_outbox SET status = 'pending', lease_until = NULL WHERE job_id = ? AND status = 'leased' AND attempts = ? AND lease_until = ?",
+            input.jobId, input.attempts, input.leaseUntil,
+          );
+        }
+        changed = true;
+      });
+      if (!changed) return json({ ok: false, code: "STALE_OR_EXPIRED_LEASE" }, 409);
+      return json({ ok: true, status: path === "/outbox/complete" ? "delivered" : "pending" });
+    }
     if (path === "/owner/decision") {
       let input;
       try {
