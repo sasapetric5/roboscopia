@@ -39,6 +39,33 @@ test("flags model and configuration mismatch", () => {
   const configured = buildEvidenceMatchingReport(db, { claims: [{ ...claim, configurationId: "edu" }] }, [{ candidates: [candidate()] }]);
   assert.equal(configured.matches[0].status, "configuration_mismatch");
 });
+test("requires exact document ID, revision and SHA-256 when catalog claim declares them", () => {
+  const expected = {
+    ...claim,
+    documentId: "doc-spot-rev-b",
+    documentRevision: "Rev B",
+    documentSha256: "a".repeat(64),
+  };
+  const exact = candidate({
+    documentId: "doc-spot-rev-b",
+    documentRevision: "Rev B",
+    documentSha256: "a".repeat(64),
+  });
+  const matched = buildEvidenceMatchingReport(db, { claims: [expected] }, [{ candidates: [exact] }]);
+  assert.equal(matched.matches[0].status, "value_match_unverified");
+  const wrongRevision = buildEvidenceMatchingReport(db, { claims: [expected] }, [{
+    candidates: [candidate({ ...exact, documentRevision: "Rev A" })],
+  }]);
+  assert.equal(wrongRevision.matches[0].status, "document_identity_unverified");
+  assert.equal(wrongRevision.matches[0].identity.documentRevisionMismatch, true);
+  const missingHash = buildEvidenceMatchingReport(db, { claims: [expected] }, [{
+    candidates: [candidate({ documentId: "doc-spot-rev-b", documentRevision: "Rev B", documentSha256: null })],
+  }]);
+  assert.equal(missingHash.matches[0].status, "document_identity_unverified");
+  assert.equal(missingHash.matches[0].catalogMutationAllowed, false);
+  assert.equal(missingHash.policy.automaticApproval, false);
+});
+
 test("reports missing evidence for every catalog claim", () => {
   const report = buildEvidenceMatchingReport(db, sourceReport, []);
   assert.equal(report.matches[0].status, "no_matching_evidence");
