@@ -68,6 +68,17 @@ test("classification never grants publication or catalog mutation", () => {
   assert.equal(result.catalogMutationAllowed, false);
 });
 
+test("every registered taxonomy alias resolves to its declared category", () => {
+  for (const entry of getProductTaxonomy()) {
+    for (const alias of entry.aliases) {
+      const result = classify(alias);
+      assert.equal(result.status, "classified", `alias should classify without ambiguity: ${entry.id} / ${alias}`);
+      assert.ok(result.categories.some(item => item.id === entry.id),
+        `alias should resolve to ${entry.id}: ${alias}`);
+    }
+  }
+});
+
 test("taxonomy IDs are unique and aliases are non-empty", () => {
   const taxonomy = getProductTaxonomy();
   assert.equal(new Set(taxonomy.map(item => item.id)).size, taxonomy.length);
