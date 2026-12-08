@@ -101,6 +101,33 @@ test("lists legally cleared owner-review items and records decisions against exa
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
+test("runtime mirrors quarantined candidates to the configured remote store without losing local audit on sync failure", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-remote-quarantine-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    await mkdir(publicRoot, { recursive: true });
+    const runtime = createFileBackedPublicationRuntime({
+      publicRoot,
+      auditPath: path.join(dir, "private", "audit.jsonl"),
+      reviewQueuePath: path.join(dir, "private", "review.jsonl"),
+      publish: async () => ({ success: true }),
+      syncQuarantine: async item => {
+        assert.equal(item.candidateId, "robot-cloud-sync");
+        throw new Error("network unavailable");
+      },
+    });
+    const gates = Object.fromEntries(REQUIRED_PUBLICATION_GATES.map(name => [name, { status: "passed" }]));
+    gates.facts = { status: "failed", reasonCodes: ["MODEL_IDENTITY_CONFLICT"] };
+    const queued = await processPublicationCandidate({
+      candidateId: "robot-cloud-sync", gates, now: "2026-12-08T12:00:00.000Z", ...runtime,
+    });
+    assert.equal(queued.decision, "QUARANTINED");
+    const items = await runtime.listQuarantineItems();
+    assert.equal(items.length, 1);
+    assert.equal((await runtime.verify()).quarantine.valid, true);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
 test("runtime never offers owner controls for a rights-restricted quarantine entry", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-rights-restricted-"));
   try {

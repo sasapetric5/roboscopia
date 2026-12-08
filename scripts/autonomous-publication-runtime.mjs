@@ -2,6 +2,7 @@ import { createPublicationAuditStore, verifyPublicationAuditLog } from "./public
 import { mkdir, realpath, readFile } from "node:fs/promises";
 import { applyOwnerQuarantineDecision, buildOwnerQuarantineReviewControls } from "./quarantine-owner-review.mjs";
 import path from "node:path";
+import { createCloudflareQuarantineSync } from "./quarantine-cloudflare-client.mjs";
 
 const isWithin = (root, target) => {
   const relative = path.relative(root, target);
@@ -12,7 +13,15 @@ const isWithin = (root, target) => {
  * Builds durable audit and exception-queue callbacks for the publication controller.
  * Both logs must be outside the public site directory. Each log has one writer process.
  */
-export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath, publicRoot, publish, authorizeOwner, enqueueAutomatedRecheck } = {}) {
+export function createFileBackedPublicationRuntime({
+  auditPath, reviewQueuePath, publicRoot, publish, authorizeOwner, enqueueAutomatedRecheck,
+  syncQuarantine = (typeof process !== "undefined" && process.env.ROBO_QUARANTINE_INGEST_SECRET)
+    ? createCloudflareQuarantineSync({
+      endpoint: process.env.ROBO_QUARANTINE_INGEST_URL || "https://roboscopia.com/_internal/quarantine",
+      secret: process.env.ROBO_QUARANTINE_INGEST_SECRET,
+    })
+    : null,
+} = {}) {
   if (typeof publish !== "function") throw new TypeError("publish callback is required");
   if (typeof auditPath !== "string" || typeof reviewQueuePath !== "string" ||
       typeof publicRoot !== "string" || !publicRoot.trim() || path.resolve(auditPath) === path.resolve(reviewQueuePath)) {
@@ -54,7 +63,15 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
         generatedAt: item.generatedAt,
         event: "candidate_quarantined",
       });
-      return { ...result, queued: true };
+      let remoteSync = { synced: false, configured: false };
+      if (typeof syncQuarantine === "function") {
+        try {
+          remoteSync = { configured: true, ...(await syncQuarantine(item)) };
+        } catch {
+          remoteSync = { configured: true, synced: false, error: "REMOTE_QUARANTINE_SYNC_FAILED" };
+        }
+      }
+      return { ...result, queued: true, remoteSync };
     },
     listQuarantineItems: async () => {
       await ensurePrivatePaths();
