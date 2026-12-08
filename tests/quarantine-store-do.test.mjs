@@ -20,7 +20,7 @@ function makeStore() {
         const row = outbox.find(item => item.job_id === values[0]);
         return { toArray: () => row ? [{ ...row }] : [] };
       }
-      if (/^\\s*SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE status = 'pending'/i.test(statement)) {
+      if (/^\s*SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE status = 'pending'/i.test(statement)) {
         const now = values[0];
         const row = outbox.filter(item => item.status === "pending" ||
           (item.status === "leased" && item.lease_until <= now))
