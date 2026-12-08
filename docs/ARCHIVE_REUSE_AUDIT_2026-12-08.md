@@ -1,0 +1,137 @@
+# Archive reuse audit — 2026-12-08
+
+## Scope and method
+
+Reviewed the non-image Library project archives dated 2026-12-04 through 2026-12-07:
+- `roboscopia-main.zip`
+- `roboscopia-accounts.zip`, `roboscopia-accounts-hardened.zip`, `roboscopia-accounts-canonical-integration.zip`
+- `roboscopia-infrastructure.zip`
+- `roboscopia-components.zip`
+- `roboscopia-intelligence.zip`
+- `roboscopia-cnc-media.zip`
+- `roboscopia-robots-kb.zip`
+- `roboscopia-marketplace.zip`
+- `roboscopia-monetization.zip`
+
+All 11 ZIP archives passed the ZIP CRC integrity test. This establishes archive readability only, not correctness, security, runtime compatibility, or production readiness. The current repository was inspected on `main` at the time of review (including `README.md`, `wrangler.toml`, `data/robots.json`, `data/cnc.json`, `media.js`, and `scripts/autonomous-publication-gate-adapter.mjs`). The current architecture is not identical to the archived standalone modules.
+
+## Findings and decisions
+
+### 1. Accounts — reuse selected policy ideas, do not transplant the application
+
+The three accounts archives are successive variants, not three independent modules. The canonical-integration variant is the most relevant because it adds a read-only `accounts-evidence-gate.mjs` bridge for canonical robot/CNC records, source registry, evidence packages and human decisions.
+
+Useful patterns:
+- Centralized RBAC permission map.
+- Short-lived, one-time OTP with atomic consumption and rate limits.
+- Hashed session tokens, secure host cookies, CSRF checks and recent-authentication checks for sensitive actions.
+- Append-only audit log.
+- Admin content changes proposed as GitHub pull requests, never direct catalog writes.
+- Evidence gate checks source identity, exact document hash, quote/locator, processing permission and review decision; gate itself does not mutate catalog data.
+
+Blocking compatibility/security notes:
+- The module is designed for Cloudflare Pages Functions + D1. The current project has a Worker + Durable Objects quarantine architecture and no confirmed D1 account deployment. It is not a drop-in runtime integration.
+- Its README explicitly says D1 runtime integration and production configuration have not been run.
+- Email delivery, GitHub token scopes, Access protection, D1 schema/bindings and secret configuration would all require separate approval and implementation.
+- The evidence adapter uses `node:crypto`; any Worker use must be checked against the actual runtime and test configuration.
+- The admin flow includes a final `verified` action for a privileged human role. This must not become a shortcut around the current publication/evidence policy. Keep the current policy: human decisions are explicit evidence inputs, not blanket approval; factual and publication gates remain separate.
+- Do not deploy account endpoints, D1, email services, or GitHub write credentials as part of this reuse exercise.
+
+Decision: retain the RBAC, atomic OTP, append-only audit, PR-only catalog-editing and read-only evidence-gate patterns as design references. Reimplement only after a dedicated account/auth product decision and a Worker-compatible architecture review.
+
+### 2. Infrastructure — selectively reuse checks, avoid competing infrastructure
+
+The archive contains integrity/history checks, policy checks, backup verification/runbook, NFR checks, monitoring and JSON-to-SQL migration examples.
+
+Useful candidates:
+- Read-only integrity and history check patterns.
+- Backup verification and recovery runbook structure.
+- NFR baseline/checklist.
+- Monitoring target definitions and synthetic checks, if adapted to existing observability.
+
+Do not transplant:
+- JSON-to-SQL/D1 migration or D1 schema as an implied infrastructure decision.
+- Deployment workflows that can publish or change Cloudflare resources.
+- The archive's remediation script until every operation is reviewed and proven non-destructive.
+
+Decision: extract check logic only where it adds a missing invariant to existing CI. Existing current integrity, registry, manifest and data-quality workflows remain authoritative; no second competing pipeline.
+
+### 3. Components — good future schema reference, sample data is not production data
+
+The module defines category applicability/required fields, canonical spec keys and source-backed relationships such as `used_in`, `compatible_with`, `requires` and `alternative_to`. It also builds a reverse index.
+
+Critical restriction: its README says all included component models are fictional samples (`_sample: true`). None may be copied into the public catalog as real products.
+
+Decision: reuse the taxonomy and relationship validation concepts only after mapping them to the canonical catalog/evidence schema. Do not add a parallel components catalog or copy sample records.
+
+### 4. Intelligence — useful deterministic algorithms, but its data model is incompatible
+
+The archived engine includes bilingual token normalization, search ranking, unit conversion, query parsing, constraint evaluation, comparison and deterministic recommendations.
+
+Risks:
+- It expects its own `catalog.entities/configs/specs` shape, not current `data/robots.json` and `data/cnc.json`.
+- Its trust helper treats a record-level `verification === "verified"` as confirmed; this is weaker than the current claim-level Source Registry + Evidence Package + source verification + evidence matching rules.
+- It includes a legacy vocabulary and unit system that must be checked against canonical quantity/unit semantics.
+- The assistant endpoint optionally requires a paid external model API key; this must not be enabled by default.
+
+Decision: algorithm-level reuse only. First build an adapter over the current canonical catalogs and current evidence-aware statuses. Never copy its trust helper or paid assistant setup.
+
+### 5. CNC + media — schema patterns are useful, media examples are not real product assets
+
+Useful:
+- Separate media registry with asset identity, publisher/author, licence, permitted uses, attribution, review date and publication status.
+- Fail-closed rule: unknown/restricted rights must not publish.
+- Lazy media loading and video poster/deferred loading patterns.
+- CNC taxonomy and model-to-robot relationships.
+
+Restrictions:
+- Included media and CNC models are marked as samples; sample SVGs are placeholders.
+- The media module's own rights fields must not override the current independent media-rights decision gate.
+- Do not treat a source URL or an archive's `rightsStatus` as independent proof of permission.
+
+Decision: reuse only the registry field design and fail-closed validation ideas after mapping to the current Media Rights evidence model. No sample assets or sample CNC records enter production.
+
+### 6. Robotics KB — structural reference only
+
+The archive describes taxonomy, manufacturer/model files, validators and generated indexes, but explicitly says all included model records are fictional samples.
+
+Decision: do not create a second robotics catalog. Current canonical `data/robots.json` and its Source Registry remain the source of truth.
+
+### 7. Marketplace and monetization — defer
+
+Marketplace contains sample listings/sellers/promotions and a report endpoint requiring a KV binding. Monetization uses D1, admin secrets, lead/affiliate endpoints and commercial audit data. Its README explicitly says price points are hypotheses and privacy/retention text needs legal review.
+
+Decision:
+- Keep marketplace and monetization isolated from factual ranking, evidence, verification and comparison.
+- Any sponsored placement must be clearly labeled and must never influence technical ranking.
+- Do not create KV/D1 resources, secrets, paid lead flows, payment services or public endpoints now.
+- Revisit only after the evidence-led catalog and privacy/security requirements are stable.
+
+## PAROL6 and workflow artifact cross-check
+
+The PAROL6 locator report indicates 21/21 locators found in the referenced PDF, but this is locator validation, not factual verification. The evidence review report states that Evidence Matching has not yet been run and the candidates remain review-pending. Therefore no claim is approved and no catalog update is justified by these reports alone.
+
+The archived GitHub Actions ZIP passed its internal manifest/checksum validation, but it is an older artifact. Its Phase 1 report is blocked and must not be represented as the latest CI result or as current readiness evidence.
+
+## Recommended implementation order
+
+1. **PAROL6 bridge first:** add a deterministic adapter/test that feeds the existing 21 locator candidates into the current Evidence Matching input contract. Preserve document SHA-256, page locator, model/configuration identity and exact quoted text. No auto-approval and no catalog mutation.
+2. **Infrastructure gap analysis:** map each archive integrity/history/backup/NFR check to current scripts and CI. Port only missing, dependency-free checks with regression tests.
+3. **Components schema mapping:** draft a mapping from archived taxonomy/relationships to canonical catalog records; validate source-backed relationships and reject sample data.
+4. **Intelligence adapter evaluation:** benchmark search/comparison algorithms against current canonical robot/CNC records and ensure claim-level evidence statuses are preserved.
+5. **Accounts product decision later:** only after a Worker-compatible auth architecture, Access policy, data-storage choice, privacy model and threat review are approved.
+6. **Marketplace/monetization later:** after separate product, legal, privacy and security review.
+
+## Acceptance criteria for any future code reuse
+
+- No duplicate canonical catalog or Source Registry.
+- No fictional `_sample` records in production data.
+- No weakening of source, factual, publication, security or media-rights gates.
+- No direct catalog mutation from an account/admin UI.
+- No paid external API or new Cloudflare resource by implication.
+- Add regression tests and run the full CI suite.
+- Report commit, CI result and deployment status separately. Deployment remains a separate, explicitly approved final step.
+
+## Current decision
+
+This audit is documentation and analysis only. No archived application code, sample data, secrets, Cloudflare bindings, D1/KV resources, workflows or deployment configuration have been copied into the current project.
