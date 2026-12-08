@@ -71,9 +71,28 @@ export function appendEvidenceMatchingDecision(store, decision) {
   }
   const previous = store.events.at(-1) ?? null;
   const previousHash = previous?.eventHash ?? "GENESIS";
-  if (previous && (typeof previous.eventHash !== "string" || previous.eventHash !== digest(
-    previous.previousHash + JSON.stringify(previous.decision)
-  ))) fail("Existing decision event hash chain is invalid.");
+  let verifiedHash = "GENESIS";
+  for (let index = 0; index < store.events.length; index++) {
+    const event = store.events[index];
+    if (event.sequence !== index + 1 || event.previousHash !== verifiedHash ||
+        event.eventHash !== digest(verifiedHash + JSON.stringify(event.decision))) {
+      fail("Existing decision event hash chain is invalid.");
+    }
+    verifiedHash = event.eventHash;
+  }
+  if (store.eventCount !== undefined && store.eventCount !== store.events.length) {
+    fail("Existing decision event count does not match the event log.");
+  }
+  if (store.headHash !== undefined && store.headHash !== verifiedHash) {
+    fail("Existing decision store head hash does not match the event log.");
+  }
+  const lastDecision = previous?.decision;
+  if (lastDecision && lastDecision.matchId === decision.matchId &&
+      lastDecision.outcome === decision.outcome &&
+      lastDecision.evidenceLocator === decision.evidenceLocator &&
+      lastDecision.note === decision.note && lastDecision.reviewer === decision.reviewer) {
+    fail("Identical matching review decision already exists; add a meaningful update instead.");
+  }
   const sequence = store.events.length + 1;
   const event = {
     sequence,
