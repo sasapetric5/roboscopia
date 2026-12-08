@@ -72,7 +72,7 @@ export function planProductDiscoveryQueries({
         { id: "official_manual_catalog", suffix: "official manufacturer manual product catalog technical documentation", priority: 3, sourceTypes: ["manufacturer_manual", "manufacturer_catalog"] }
       ];
   const queries = selected.map(target => {
-    const terms = locale === "sr" ? [target.sr, ...target.terms.slice(0, 1)] :
+    const terms = locale === "sr" ? [target.sr, ...target.terms.slice(0, 2)] :
       locale === "both" ? [target.terms[0], target.sr, ...target.terms.slice(1)] : target.terms;
     const uniqueTerms = [...new Set(terms)].slice(0, maxQueriesPerCategory);
     const hintParts = [hints.manufacturer, hints.model, hints.partNumber].filter(Boolean);
