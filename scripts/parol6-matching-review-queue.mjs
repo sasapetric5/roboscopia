@@ -53,7 +53,7 @@ export function buildParol6MatchingReviewQueue(matchingReport, {
       catalog: match.catalog,
       evidence: match.evidence,
       matchingStatus: match.status,
-      status: match.humanReview ? "in_review" : "open",
+      status: match.humanReview ? "reviewed" : "open",
       reviewRequired: true,
       catalogMutationAllowed: false,
       automaticApproval: false,
@@ -63,7 +63,7 @@ export function buildParol6MatchingReviewQueue(matchingReport, {
   const counts = {
     total: items.length,
     open: items.filter((item) => item.status === "open").length,
-    inReview: items.filter((item) => item.status === "in_review").length,
+    reviewed: items.filter((item) => item.status === "reviewed").length,
     valueMatchUnverified: items.filter((item) => item.matchingStatus === "value_match_unverified").length,
     nonScalarReview: items.filter((item) => item.matchingStatus === "non_scalar_review").length,
   };
