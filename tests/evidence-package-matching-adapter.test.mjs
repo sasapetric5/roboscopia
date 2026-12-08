@@ -51,7 +51,8 @@ test("enriches only the exact model/source claims with immutable document identi
 test("rejects a package whose document hash is not the registered hash", async () => {
   const input = await fixtures();
   input.evidencePackage.document.sha256 = "0".repeat(64);
-  assert.throws(() => buildEvidencePackageMatchingInput(input), /SHA-256 does not match/);
+  input.evidencePackage.rights.licenseEvidence.documentSha256 = "0".repeat(64);
+  assert.throws(() => buildEvidencePackageMatchingInput(input), /Document SHA-256 does not match/);
 });
 
 test("rejects a package without an explicit PROCESS rights scope", async () => {
