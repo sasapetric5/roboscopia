@@ -84,7 +84,7 @@ test("records deterministic machine triage separately from human resolution and 
     disposition: "deferred",
     reasonCodes: ["NO_MATCHING_EVIDENCE", "RETRY_AFTER_SOURCE_REFRESH"],
   });
-  assert.equal(result, undefined);
+  assert.equal(result, 1);
   assert.equal(events.length, 1);
   assert.equal(events[0].event, "review_auto_triaged");
   assert.equal(events[0].decision, "AUTO_DEFERRED");
@@ -94,6 +94,31 @@ test("records deterministic machine triage separately from human resolution and 
   assert.equal(events[0].policy.automaticApproval, false);
   assert.equal(events[0].policy.publicationEligible, false);
   assert.equal(events[0].policy.catalogMutationAllowed, false);
+});
+
+
+test("persists machine triage in the hash-chained audit log and treats repeats idempotently", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-review-audit-"));
+  try {
+    const filePath = path.join(dir, "private", "review.jsonl");
+    const recordAudit = createPublicationAuditStore({ filePath });
+    const adapter = createEvidenceReviewAuditAdapter({ recordAudit });
+    const queued = item();
+    const options = {
+      generatedAt: now,
+      ruleId: "evidence.match.no_candidate.v1",
+      disposition: "deferred",
+      reasonCodes: ["NO_MATCHING_EVIDENCE"],
+    };
+    const first = await adapter.recordAutomaticallyTriaged(queued, options);
+    const repeated = await adapter.recordAutomaticallyTriaged(queued, options);
+    assert.equal(first.appended, true);
+    assert.equal(repeated.appended, false);
+    assert.equal(repeated.idempotent, true);
+    const verified = await verifyPublicationAuditLog(filePath);
+    assert.equal(verified.valid, true);
+    assert.equal(verified.entries, 1);
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
 test("machine triage can escalate exceptions but cannot mark them approved", async () => {
