@@ -16,7 +16,7 @@ function makeStore() {
       if (/^\s*SELECT sequence, event_id, payload_json, previous_hash, event_hash, created_at/i.test(statement)) {
         return { toArray: () => rows.map(row => ({ ...row })) };
       }
-      if (/^\s*SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox/i.test(statement)) {
+      if (/^\s*SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE job_id =/i.test(statement)) {
         const row = outbox.find(item => item.job_id === values[0]);
         return { toArray: () => row ? [{ ...row }] : [] };
       }
