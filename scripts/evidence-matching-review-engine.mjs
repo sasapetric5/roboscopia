@@ -148,6 +148,13 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
         (!candidateModelRecord || !claimModelRecord || candidateModelNameMismatch ||
           candidateManufacturerMissing || candidateManufacturerMismatch || claimManufacturerMismatch ||
           candidateManufacturerRegistryInvalid || claimManufacturerRegistryInvalid);
+      const expectedDocumentIdentity = Boolean(claim.documentId || claim.documentRevision || claim.documentSha256);
+      const documentIdMismatch = Boolean(claim.documentId && candidate.documentId !== claim.documentId);
+      const documentRevisionMismatch = Boolean(claim.documentRevision && candidate.documentRevision !== claim.documentRevision);
+      const documentHashMismatch = Boolean(claim.documentSha256 && candidate.documentSha256 !== claim.documentSha256);
+      const documentIdentityUnverified = expectedDocumentIdentity &&
+        (documentIdMismatch || documentRevisionMismatch || documentHashMismatch ||
+          !candidate.documentSha256 || !/^[a-f0-9]{64}$/i.test(candidate.documentSha256));
       const sameConfig = (candidate.configurationId ?? null) === (claim.configurationId ?? null);
       const configUnspecified = !candidate.configurationId && !claim.configurationId;
       const candidateConfigKnown = !candidate.configurationId || !candidateModelRecord ||
@@ -170,6 +177,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
       else if (modelRegistryIdentityInvalid) status = "model_identity_unverified";
       else if (!sameConfig && !configUnspecified) status = "configuration_mismatch";
       else if (configurationRegistryIdentityInvalid) status = "configuration_identity_unverified";
+      else if (documentIdentityUnverified) status = "document_identity_unverified";
       else if (candidate.modelMentionStatus === "not_found") status = "model_identity_unverified";
       else if (candidate.configurationMentionStatus === "not_found") status = "configuration_identity_unverified";
       else if (sourceIdentityMissing) status = "source_identity_unverified";
@@ -200,6 +208,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           sameSourceId,
           declaredRelatedSourceMatch,
           sameSourceHost,
+          documentId: candidate.documentId ?? null,
           documentName: candidate.documentName ?? null,
           documentSha256: candidate.documentSha256 ?? null,
           documentRevision: candidate.documentRevision ?? null,
@@ -212,7 +221,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           extractionStatus: candidate.reviewStatus ?? "extracted_unverified",
         },
         valueComparison: valueResult,
-        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, candidateManufacturerMissing, candidateManufacturerMismatch, claimManufacturerMismatch, candidateManufacturerRegistryInvalid, claimManufacturerRegistryInvalid, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
+        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, candidateManufacturerMissing, candidateManufacturerMismatch, claimManufacturerMismatch, candidateManufacturerRegistryInvalid, claimManufacturerRegistryInvalid, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, expectedDocumentIdentity, documentIdMismatch, documentRevisionMismatch, documentHashMismatch, documentIdentityUnverified, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
         reviewRequired: true,
         catalogMutationAllowed: false,
       };
