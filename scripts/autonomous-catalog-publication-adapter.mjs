@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { createAtomicCatalogPublisher } from "./atomic-catalog-publisher.mjs";
 import { auditDatabase } from "./data-quality-audit.mjs";
 
@@ -13,7 +12,6 @@ const ALLOWED_SPEC_STATUSES = new Set([
   "missing_source",
   "rejected",
 ]);
-const sha256 = value => createHash("sha256").update(value).digest("hex");
 
 function isHttpsUrl(value) {
   try {
@@ -112,6 +110,9 @@ function buildMediaFromClearedAssets(mediaAssets, rightsDecisions, mediaOperatio
     built.push({
       type: typeof asset.type === "string" && asset.type.trim() ? asset.type.trim() : "primary",
       url: asset.url,
+      assetId: asset.id,
+      documentId: asset.documentId,
+      sha256: asset.sha256.toLowerCase(),
       ...(asset.sourceId ? { sourceId: asset.sourceId } : {}),
       ...(asset.sourceUrl && isHttpsUrl(asset.sourceUrl) ? { sourceUrl: asset.sourceUrl } : {}),
       rightsStatus: "cleared",
@@ -222,25 +223,34 @@ export function resolveCanonicalCatalogRecord({
     };
   }
 
+  const assets = Array.isArray(candidate?.mediaAssets) ? candidate.mediaAssets : [];
+  if (media.length !== assets.length) {
+    return { ok: false, reasonCodes: ["CANONICAL_MEDIA_ASSET_SET_MISMATCH"],
+      missingFields: ["media asset identity"],
+      message: "Every published media item must map one-to-one to a candidate asset with an exact rights decision." };
+  }
+  const usedAssetIds = new Set();
   for (let i = 0; i < media.length; i += 1) {
     const item = media[i];
-    if (!item || typeof item !== "object" || typeof item.rightsStatus !== "string" || !item.rightsStatus.trim()) {
-      return {
-        ok: false,
-        reasonCodes: ["CANONICAL_MEDIA_RIGHTS_MISSING"],
-        missingFields: [`media[${i}].rightsStatus`],
-        message: `Canonical media[${i}] requires explicit rightsStatus.`,
-      };
+    const asset = assets.find(entry => entry?.id === item?.assetId);
+    const direct = (rightsDecisions ?? []).filter(entry => entry?.assetId === asset?.id && entry?.operation === "PUBLIC_DISPLAY");
+    const scoped = (mediaOperationDecisions ?? []).filter(entry => entry?.operation === "commercial_display" && entry?.asset?.assetId === asset?.id);
+    const directApproved = direct.length === 1 && direct[0]?.decision?.status === "APPROVED" &&
+      direct[0]?.decision?.operation === "PUBLIC_DISPLAY" && direct[0]?.decision?.evidence?.assetId === asset?.id &&
+      direct[0]?.decision?.evidence?.documentId === asset?.documentId && HASH.test(asset?.sha256 ?? "") &&
+      direct[0]?.decision?.evidence?.evidenceSha256?.toLowerCase() === asset.sha256.toLowerCase();
+    const scopedApproved = scoped.length === 1 && scoped[0]?.status === "APPROVED" &&
+      scoped[0]?.asset?.documentId === asset?.documentId && HASH.test(asset?.sha256 ?? "") &&
+      scoped[0]?.asset?.sha256?.toLowerCase() === asset.sha256.toLowerCase();
+    const exactIdentity = Boolean(asset && !usedAssetIds.has(asset.id) && item?.documentId === asset.documentId &&
+      item?.sha256?.toLowerCase() === asset.sha256?.toLowerCase() && item?.url === asset.url && isHttpsUrl(item.url));
+    if (!item || typeof item !== "object" || item.rightsStatus !== "cleared" || !exactIdentity ||
+        Number(directApproved) + Number(scopedApproved) !== 1) {
+      return { ok: false, reasonCodes: ["CANONICAL_MEDIA_RIGHTS_BINDING_INVALID"],
+        missingFields: ["media[" + i + "].assetId/documentId/sha256/rights decision"],
+        message: "Canonical media item is not bound to one exact, approved asset/document/hash/scope decision." };
     }
-    if (Array.isArray(candidate?.mediaAssets) && candidate.mediaAssets.length > 0 &&
-        item.rightsStatus === "permission_not_confirmed") {
-      return {
-        ok: false,
-        reasonCodes: ["CANONICAL_MEDIA_RIGHTS_UNCONFIRMED"],
-        missingFields: [`media[${i}].rightsStatus`],
-        message: `Canonical media[${i}] has unconfirmed reuse permission.`,
-      };
-    }
+    usedAssetIds.add(asset.id);
   }
 
   const normalized = {
@@ -280,7 +290,6 @@ export function createAtomicCatalogPublisherAdapter({
   lockPath,
   publicRoot,
   validateCatalog = validateCanonicalCatalog,
-  expectedCatalogSha256: defaultExpectedCatalogSha256,
 } = {}) {
   const atomicPublish = createAtomicCatalogPublisher({
     catalogPath,
@@ -316,27 +325,17 @@ export function createAtomicCatalogPublisherAdapter({
       };
     }
 
-    const digest = expectedCatalogSha256 !== undefined
-      ? expectedCatalogSha256
-      : defaultExpectedCatalogSha256 !== undefined
-        ? defaultExpectedCatalogSha256
-        : sha256(await readFile(catalogPath));
-
-    if (!HASH.test(digest ?? "")) {
-      return {
-        success: false,
-        quarantineRequired: true,
-        publicationAttempted: false,
-        reasonCodes: ["INVALID_EXPECTED_CATALOG_SHA256"],
-        reason: "expectedCatalogSha256 must be a SHA-256 digest",
-      };
+    if (!HASH.test(expectedCatalogSha256 ?? "")) {
+      return { success: false, quarantineRequired: true, publicationAttempted: false,
+        reasonCodes: ["CATALOG_READINESS_SNAPSHOT_MISSING"],
+        reason: "A valid catalog SHA-256 snapshot captured before readiness evaluation is required." };
     }
 
     try {
       return await atomicPublish({
         record: resolved.record,
         readiness,
-        expectedCatalogSha256: digest,
+        expectedCatalogSha256,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
