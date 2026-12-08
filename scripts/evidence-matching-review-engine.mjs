@@ -132,6 +132,8 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
       const claimManufacturerRecord = manufacturerRegistryAvailable && claimModelRecord?.manufacturerId
         ? db.manufacturers.find((manufacturer) => manufacturer?.id === claimModelRecord.manufacturerId) ?? null
         : null;
+      const candidateManufacturerMissing = manufacturerRegistryAvailable && Boolean(candidateModelRecord?.manufacturerId) &&
+        !candidate.manufacturerId;
       const candidateManufacturerMismatch = Boolean(candidate.manufacturerId && candidateModelRecord &&
         candidate.manufacturerId !== candidateModelRecord.manufacturerId);
       const claimManufacturerMismatch = Boolean(claim.manufacturerId && claimModelRecord &&
@@ -144,7 +146,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           !claimManufacturerRecord.modelIds.includes(claimModelRecord.id));
       const modelRegistryIdentityInvalid = modelRegistryAvailable &&
         (!candidateModelRecord || !claimModelRecord || candidateModelNameMismatch ||
-          candidateManufacturerMismatch || claimManufacturerMismatch ||
+          candidateManufacturerMissing || candidateManufacturerMismatch || claimManufacturerMismatch ||
           candidateManufacturerRegistryInvalid || claimManufacturerRegistryInvalid);
       const sameConfig = (candidate.configurationId ?? null) === (claim.configurationId ?? null);
       const configUnspecified = !candidate.configurationId && !claim.configurationId;
@@ -210,7 +212,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           extractionStatus: candidate.reviewStatus ?? "extracted_unverified",
         },
         valueComparison: valueResult,
-        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, candidateManufacturerMismatch, claimManufacturerMismatch, candidateManufacturerRegistryInvalid, claimManufacturerRegistryInvalid, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
+        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, candidateManufacturerMissing, candidateManufacturerMismatch, claimManufacturerMismatch, candidateManufacturerRegistryInvalid, claimManufacturerRegistryInvalid, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
         reviewRequired: true,
         catalogMutationAllowed: false,
       };

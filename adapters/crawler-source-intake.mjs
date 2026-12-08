@@ -202,7 +202,6 @@ export function prepareCrawlerEvidenceIntake({
           relatedSourceIds: [],
           modelId: document?.modelId ?? null,
           modelName: document?.modelName ?? null,
-          manufacturerId: document?.manufacturerId ?? null,
           configurationId: document?.configurationId ?? null,
           documentRevision: document?.revision ?? null,
           documentDate: document?.documentDate ?? null,

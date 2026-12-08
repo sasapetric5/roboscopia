@@ -213,6 +213,10 @@ test("validates manufacturer identity and manufacturer-to-model registry members
   assert.equal(valid.matches[0].status, "value_match_unverified");
   assert.equal(valid.matches[0].identity.modelRegistryValidated, true);
 
+  const missingManufacturer = run(candidate({ modelName: "Spot" }));
+  assert.equal(missingManufacturer.matches[0].status, "model_identity_unverified");
+  assert.equal(missingManufacturer.matches[0].identity.candidateManufacturerMissing, true);
+
   const wrongManufacturer = run(candidate({ modelName: "Spot", manufacturerId: "unitree-robotics" }));
   assert.equal(wrongManufacturer.matches[0].status, "model_identity_unverified");
   assert.equal(wrongManufacturer.matches[0].identity.candidateManufacturerMismatch, true);
