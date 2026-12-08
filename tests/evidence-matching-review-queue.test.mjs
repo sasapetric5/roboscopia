@@ -50,7 +50,7 @@ test("surfaces document identity and an actionable reason for revision mismatche
   const queue = buildEvidenceMatchingReviewQueue(report);
   const item = queue.items[0];
   assert.equal(item.priority, "high");
-  assert.match(item.reason, /Document ID, revision or SHA-256/);
+  assert.match(item.reason, /document revision differs from the catalog claim/);
   assert.equal(item.document.documentId, "doc-parol6-b");
   assert.equal(item.document.revision, "Rev B");
   assert.equal(item.document.sha256, "b".repeat(64));
