@@ -40,6 +40,18 @@ test("recognizes component and accessory categories separately", () => {
   assert.equal(classify("CNC accessories").categories[0].category, "industrial_accessories");
 });
 
+test("classifies robot and CNC component families without guessing generic parts", () => {
+  const gripper = classify("Industrial robot gripper");
+  assert.ok(gripper.categories.some(item => item.id === "components.robot_components"));
+  assert.ok(gripper.categories.some(item => item.id === "components.robot_grippers_end_effectors"));
+  assert.ok(classify("Harmonic drive robot reducer").categories.some(item => item.id === "components.robot_reducers_gearboxes"));
+  assert.ok(classify("Robot joint encoder").categories.some(item => item.id === "components.robot_sensors_encoders"));
+  assert.ok(classify("CNC spindle assembly").categories.some(item => item.id === "components.cnc_spindles"));
+  assert.ok(classify("CNC controller drive").categories.some(item => item.id === "components.cnc_controllers_drives"));
+  assert.ok(classify("CNC cutting tool holder").categories.some(item => item.id === "equipment.cnc_tooling_workholding"));
+  assert.equal(classify("Servo motor").status, "review_required");
+});
+
 test("routes unknown and cross-domain matches to review", () => {
   assert.equal(classify("Industrial equipment").status, "review_required");
   assert.deepEqual(classify("Cobot CNC spindle").reviewReasons, ["multiple_product_domains_detected"]);
