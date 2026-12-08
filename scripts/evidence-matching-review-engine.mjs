@@ -39,6 +39,7 @@ const FIELD_ALIASES = new Map([
   ["joint_ranges", ["joint ranges", "joint range", "joint limits", "range of motion"]],
   ["joint_speed_limits", ["joint speed limits", "joint-specific speed", "joint maximum speed"]],
   ["tool_speed_limits", ["tool speed limits", "tool linear speed", "tool angular speed"]],
+  ["speed_limits", ["speed limits", "software speed limits"]],
   ["buses", ["buses", "can bus", "communication bus"]],
   ["mounting", ["mounting", "mounting pattern", "base mounting"]],
   ["control", ["controller", "control", "control board", "motor drivers"]],
