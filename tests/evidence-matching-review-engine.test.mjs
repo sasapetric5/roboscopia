@@ -191,3 +191,37 @@ test("validates model and configuration identities against the canonical catalog
   assert.equal(unknownConfiguration.matches[0].status, "configuration_identity_unverified");
   assert.equal(unknownConfiguration.matches[0].identity.configurationRegistryValidated, false);
 });
+
+
+test("validates manufacturer identity and manufacturer-to-model registry membership", () => {
+  const registryDb = {
+    schemaVersion: "2.1.0",
+    records: [
+      { id: "spot", model: "Spot", manufacturerId: "boston-dynamics", configurations: [] },
+      { id: "go2", model: "Go2", manufacturerId: "unitree-robotics", configurations: [] },
+    ],
+    manufacturers: [
+      { id: "boston-dynamics", name: "Boston Dynamics", modelIds: ["spot"] },
+      { id: "unitree-robotics", name: "Unitree Robotics", modelIds: ["go2"] },
+    ],
+  };
+  const localClaim = { ...claim, manufacturerId: "boston-dynamics" };
+  const run = (localCandidate, dbOverride = registryDb) =>
+    buildEvidenceMatchingReport(dbOverride, { claims: [localClaim] }, [{ candidates: [localCandidate] }]);
+
+  const valid = run(candidate({ modelName: "Spot", manufacturerId: "boston-dynamics" }));
+  assert.equal(valid.matches[0].status, "value_match_unverified");
+  assert.equal(valid.matches[0].identity.modelRegistryValidated, true);
+
+  const wrongManufacturer = run(candidate({ modelName: "Spot", manufacturerId: "unitree-robotics" }));
+  assert.equal(wrongManufacturer.matches[0].status, "model_identity_unverified");
+  assert.equal(wrongManufacturer.matches[0].identity.candidateManufacturerMismatch, true);
+
+  const brokenManufacturerIndex = {
+    ...registryDb,
+    manufacturers: [{ id: "boston-dynamics", name: "Boston Dynamics", modelIds: [] }, registryDb.manufacturers[1]],
+  };
+  const unindexedModel = run(candidate({ modelName: "Spot" }), brokenManufacturerIndex);
+  assert.equal(unindexedModel.matches[0].status, "model_identity_unverified");
+  assert.equal(unindexedModel.matches[0].identity.candidateManufacturerRegistryInvalid, true);
+});
