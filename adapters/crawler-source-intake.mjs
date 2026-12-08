@@ -68,6 +68,7 @@ export function prepareCrawlerEvidenceIntake({
   const seenUrls = new Map();
   const duplicates = [];
   const proposals = records.map((record, index) => {
+    const candidateId = jobId + ":" + index;
     const url = canonicalHttps(record?.url);
     if (!url || record?.status && record.status !== "completed" ||
         typeof record.markdown !== "string" || !record.markdown.trim()) return null;
@@ -81,7 +82,6 @@ export function prepareCrawlerEvidenceIntake({
       });
       return null;
     }
-    const candidateId = jobId + ":" + index;
     seenUrls.set(url, candidateId);
     const matches = sources.filter(source =>
       [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === url));
@@ -171,7 +171,7 @@ export function prepareCrawlerEvidenceIntake({
         })
       : null;
     return {
-      candidateId: jobId + ":" + index,
+      candidateId,
       jobId,
       providerId,
       capturedAt: now,
