@@ -27,7 +27,7 @@ function makeStore() {
           .sort((left, right) => left.created_at.localeCompare(right.created_at) || left.job_id.localeCompare(right.job_id))[0];
         return { toArray: () => row ? [{ ...row }] : [] };
       }
-      if (/^\\s*UPDATE recheck_outbox SET status = 'leased'/i.test(statement)) {
+      if (/^\s*UPDATE recheck_outbox SET status = 'leased'/i.test(statement)) {
         const [attempts, lease_until, job_id, now] = values;
         const row = outbox.find(item => item.job_id === job_id);
         if (row && (row.status === "pending" || (row.status === "leased" && row.lease_until <= now))) {
@@ -35,14 +35,14 @@ function makeStore() {
         }
         return { toArray: () => [] };
       }
-      if (/^\\s*UPDATE recheck_outbox SET status = 'delivered'/i.test(statement)) {
+      if (/^\s*UPDATE recheck_outbox SET status = 'delivered'/i.test(statement)) {
         const [delivered_at, job_id, attempts, lease_until] = values;
         const row = outbox.find(item => item.job_id === job_id && item.status === "leased" &&
           item.attempts === attempts && item.lease_until === lease_until);
         if (row) Object.assign(row, { status: "delivered", lease_until: null, delivered_at });
         return { toArray: () => [] };
       }
-      if (/^\\s*UPDATE recheck_outbox SET status = 'pending'/i.test(statement)) {
+      if (/^\s*UPDATE recheck_outbox SET status = 'pending'/i.test(statement)) {
         const [job_id, attempts, lease_until] = values;
         const row = outbox.find(item => item.job_id === job_id && item.status === "leased" &&
           item.attempts === attempts && item.lease_until === lease_until);
