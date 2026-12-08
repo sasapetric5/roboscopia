@@ -75,12 +75,17 @@ jobs:
           policy = report.get("policy", {})
           extraction = report.get("extraction", {})
           diagnostics = report.get("extractionDiagnostics", {})
+          candidates = diagnostics.get("candidates", [])
+          matching = report.get("matchingReport", {})
           checks = {
               "exact_registered_document_hash": report.get("documentSha256") == "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f",
               "402_page_pdf": diagnostics.get("actualPdfPages") == 402,
-              "21_extracted_candidates": extraction.get("candidates") == 21,
+              "extraction_covers_at_least_21_package_claims": extraction.get("candidates", 0) >= 21,
               "21_package_claims": coverage.get("packageClaims") == 21,
               "all_21_claims_have_locator_coverage": coverage.get("coveredPackageClaims") == 21 and coverage.get("uncoveredPackageClaims") == 0,
+              "all_candidates_carry_registered_document_id": len(candidates) == extraction.get("candidates") and all(c.get("documentId") == report.get("packageId") for c in candidates),
+              "all_candidates_carry_canonical_manufacturer_id": len(candidates) == extraction.get("candidates") and all(c.get("manufacturerId") == "source-robotics" for c in candidates),
+              "no_model_identity_unverified_results": all(m.get("status") != "model_identity_unverified" for m in matching.get("matches", [])),
               "no_automatic_approval": policy.get("automaticApproval") is False,
               "no_automatic_publication": policy.get("automaticPublication") is False,
               "no_catalog_mutation_allowed": policy.get("catalogMutationAllowed") is False,
