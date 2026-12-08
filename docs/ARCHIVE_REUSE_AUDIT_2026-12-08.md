@@ -141,3 +141,14 @@ The current documentation-pilot audit intentionally reports `catalogClaimMatchin
 ## Current decision
 
 This audit is documentation and analysis only. No archived application code, sample data, secrets, Cloudflare bindings, D1/KV resources, workflows or deployment configuration have been copied into the current project.
+
+## CI confirmation — commit `e7ff775`
+
+The GitHub Actions run associated with this audit commit completed successfully:
+- Workflow run: [ROBOSCOPIA Data Quality #870](https://github.com/sasapetric5/roboscopia/actions/runs/48151378361).
+- Both jobs completed successfully: data-quality audit/tests and parallel media-rights regression tests.
+- The run uploaded Phase 1 audit reports and the parser benchmark report. The Phase 1 artifact is retained by GitHub until 2027-01-07 (subject to GitHub artifact availability).
+- The emitted Phase 1 readiness result was `AUTOMATED_QUARANTINE`, with `executionStatus: completed`, `catalogMutation: false`, 23 sources, 60 claims, 21 evidence candidates, 13 claims without matching evidence, 21 open matching-review items, 0 eligible claims and 60 quarantined claims. Data Quality reported 0 errors and 18 warnings (`SOURCE_NOT_REVIEWED`).
+- Owner review actionable count was 0. This is consistent with the rule that rights clearance must exist before owner exception review is requested.
+
+**Execution boundary:** this workflow run confirms the repository's CI matching/audit path and synthetic parser benchmark. It does **not** prove that `scripts/run-parol6-evidence-pipeline.mjs` was executed against the exact 402-page local PAROL6 PDF. The local runner still requires the PDF file as input and verifies its registered SHA-256 before extraction. The PDF was not added to the public repository, and no such local-run result is claimed here.
