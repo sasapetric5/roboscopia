@@ -19,6 +19,7 @@ test("extracts common robot specifications with exact page and line evidence", (
     text,
     documentSha256: sha,
     documentName: "spot-manual.txt",
+    documentId: "spot-rev-b-doc",
     sourceUrl: "https://bostondynamics.com/spot/manual.pdf",
     modelId: "spot",
     modelName: "Spot",
@@ -32,6 +33,8 @@ test("extracts common robot specifications with exact page and line evidence", (
   assert.equal(report.candidates[0].evidenceQuote, "Mass with battery: 33.8 kg");
   assert.equal(report.context.modelMentionStatus, "mention_found");
   assert.equal(report.document.sourceId, null);
+  assert.equal(report.document.documentId, "spot-rev-b-doc");
+  assert.equal(report.candidates[0].documentId, "spot-rev-b-doc");
 });
 
 test("preserves page boundaries and document hash in candidate IDs", () => {
