@@ -10,6 +10,7 @@ export function buildOwnerQuarantineReviewControls(item) {
   const available = item?.event === "candidate_quarantined" &&
     item.releaseEligible === true &&
     item.quarantineClass === "reviewable" &&
+    item.gates?.find(gate => gate.name === "publication_rights")?.status === "passed" &&
     item.gates?.find(gate => gate.name === "media_rights")?.status === "passed";
   return available
     ? { available: true, actions: [...ACTIONS], publicationApproval: false }
@@ -25,7 +26,7 @@ export async function applyOwnerQuarantineDecision({
   authorizeOwner, recordAudit, enqueueAutomatedRecheck,
 } = {}) {
   const controls = buildOwnerQuarantineReviewControls(quarantineItem);
-  if (!controls.available) throw new Error("OWNER_REVIEW_NOT_AVAILABLE: publication rights are not cleared");
+  if (!controls.available) throw new Error("OWNER_REVIEW_NOT_AVAILABLE: publication or media rights are not cleared");
   if (!ACTIONS.includes(action)) throw new TypeError("owner quarantine action is not allowed");
   if (typeof owner !== "string" || !owner.trim() || owner.length > 120) throw new TypeError("owner identity is required");
   if (typeof note !== "string" || !note.trim() || note.length > 1000) throw new TypeError("owner decision note is required");
@@ -47,8 +48,10 @@ export async function applyOwnerQuarantineDecision({
     owner: owner.trim(),
     note: note.trim(),
     generatedAt: now,
-    legalGate: "media_rights",
+    legalGate: "publication_rights",
     legalGateStatus: "passed",
+    mediaRightsGate: "media_rights",
+    mediaRightsGateStatus: "passed",
     gatesToBypass: [],
     publicationApproval: false,
     catalogMutation: false,
@@ -62,7 +65,7 @@ export async function applyOwnerQuarantineDecision({
       requestedBy: owner.trim(),
       reason: note.trim(),
       requestedAt: now,
-      gatesToReevaluate: REQUIRED_PUBLICATION_GATES.filter(name => name !== "media_rights"),
+      gatesToReevaluate: REQUIRED_PUBLICATION_GATES.filter(name => !["publication_rights", "media_rights"].includes(name)),
       publicationApproval: false,
     });
   }

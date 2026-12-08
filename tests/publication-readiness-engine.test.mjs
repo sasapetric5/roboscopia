@@ -14,11 +14,11 @@ test("publishes only when every required gate passes", () => {
 
 test("missing gates require verification and never publish", () => {
   const gates = { ...passingGates };
-  delete gates.media_rights;
+  delete gates.publication_rights;
   const result = evaluatePublicationReadiness({ pageId: "spot", gates, now: "2026-11-23T08:00:00.000Z" });
   assert.equal(result.decision, "needs_verification");
   assert.equal(result.publishEligible, false);
-  assert.ok(result.reasonCodes.includes("MEDIA_RIGHTS_GATE_REPORT_MISSING"));
+  assert.ok(result.reasonCodes.includes("PUBLICATION_RIGHTS_GATE_REPORT_MISSING"));
 });
 
 test("a hard media-rights failure quarantines even when every other gate passes", () => {

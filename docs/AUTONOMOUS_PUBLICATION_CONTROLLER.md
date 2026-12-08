@@ -29,11 +29,11 @@ automatic publication unless separate publication rights are established.
 ## Owner-only quarantine exception review
 
 Manual review is not a routine approval stage. It is offered only when the
-dedicated media-rights gate has passed and another gate has quarantined the
-candidate. Unknown or failed rights keep the candidate restricted and remove
+both the dedicated publication-rights gate and media-rights gate have passed and another gate has quarantined the
+candidate. Unknown or failed publication or media rights keep the candidate restricted and remove
 all owner controls.
 
 The owner can request a new automated check, keep the candidate quarantined,
 or reject it. These actions never approve publication, mutate catalogue facts,
-or bypass any remaining gate. The hosting adapter must authenticate the owner;
+or bypass any remaining gate. The publication-rights report must be an explicit, document-scoped Rights Engine result, and the hosting adapter must authenticate the owner;
 without a real authenticator, decisions fail closed.

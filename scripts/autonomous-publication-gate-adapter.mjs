@@ -2,7 +2,7 @@ import { REQUIRED_PUBLICATION_GATES } from "./publication-readiness-engine.mjs";
 
 const HASH = /^[a-f0-9]{64}$/i;
 const REQUIRED_QUALITY_GATES = Object.freeze([
-  "content", "seo", "internal_links", "external_sources",
+  "content", "publication_rights", "seo", "internal_links", "external_sources",
   "security", "duplicates", "freshness",
 ]);
 const VALID_GATE_STATES = new Set(["passed", "needs_verification", "failed", "quarantine"]);

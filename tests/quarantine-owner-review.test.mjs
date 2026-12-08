@@ -5,7 +5,7 @@ import { applyOwnerQuarantineDecision, buildOwnerQuarantineReviewControls } from
 const item = {
   event: "candidate_quarantined", candidateId: "robot-a", decisionId: "decision-a",
   quarantineClass: "reviewable", releaseEligible: true,
-  gates: [{ name: "media_rights", status: "passed" }, { name: "facts", status: "failed" }],
+  gates: [{ name: "publication_rights", status: "passed" }, { name: "media_rights", status: "passed" }, { name: "facts", status: "failed" }],
 };
 
 test("owner controls appear only for rights-cleared quarantine", () => {
@@ -29,6 +29,7 @@ test("owner requests automated recheck without publication approval", async () =
   assert.equal(event.event, "owner_quarantine_decision");
   assert.deepEqual(event.gatesToBypass, []);
   assert.equal(recheck.gatesToReevaluate.includes("media_rights"), false);
+  assert.equal(recheck.gatesToReevaluate.includes("publication_rights"), false);
 });
 
 test("owner cannot override a legal restriction", async () => {

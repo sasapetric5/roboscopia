@@ -106,6 +106,7 @@ test("offers owner review when rights pass despite a non-rights hard blocker", a
   assert.equal(queued.quarantineClass, "reviewable");
   assert.equal(queued.ownerReview.available, true);
   assert.equal(queued.ownerReview.publicationApproval, false);
+  assert.equal(queued.ownerReview.legalGate, "publication_rights");
   assert.equal(queued.ownerReview.blockerCount, 1);
   assert.equal(published, false);
 });
@@ -125,4 +126,20 @@ test("never offers owner review when publication rights are not passed", async (
     assert.equal(queued.ownerReview.available, false);
     assert.deepEqual(queued.ownerReview.actions, []);
   }
+});
+
+test("media rights alone do not unlock owner review without publication rights", async () => {
+  const gates = passingGates();
+  gates.publication_rights = { status: "needs_verification", reasonCodes: ["PUBLICATION_SCOPE_UNKNOWN"] };
+  gates.facts = { status: "failed", reasonCodes: ["MODEL_IDENTITY_CONFLICT"] };
+  let queued;
+  await processPublicationCandidate({
+    candidateId: "robot-unresolved-publication-rights", gates, now: fixedNow,
+    recordAudit: async () => {},
+    enqueueQuarantine: async item => { queued = item; },
+    publish: async () => ({ success: true }),
+  });
+  assert.equal(queued.releaseEligible, false);
+  assert.equal(queued.ownerReview.available, false);
+  assert.equal(queued.quarantineClass, "restricted");
 });

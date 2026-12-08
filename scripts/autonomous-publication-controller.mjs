@@ -20,10 +20,13 @@ export async function processPublicationCandidate({
   // Legal eligibility is independent from factual/quality blockers. A passed
   // rights gate permits owner exception review; it never waives other gates.
   const publicationRightsPassed =
+    readiness.gates.find(gate => gate.name === "publication_rights")?.status === "passed";
+  const mediaRightsPassed =
     readiness.gates.find(gate => gate.name === "media_rights")?.status === "passed";
+  const legallyClearedForOwnerReview = publicationRightsPassed && mediaRightsPassed;
   const nonRightsBlockers = readiness.gates.filter(gate =>
-    gate.name !== "media_rights" && gate.status !== "passed");
-  const releaseEligible = publicationRightsPassed === true;
+    !["publication_rights", "media_rights"].includes(gate.name) && gate.status !== "passed");
+  const releaseEligible = legallyClearedForOwnerReview === true;
   const audit = {
     schemaVersion: "1.0.0", candidateId, decisionId: readiness.decisionId,
     decision, readiness, humanReviewRequired: false, quarantineRequired: decision !== "AUTO_PUBLISH",
@@ -44,12 +47,13 @@ export async function processPublicationCandidate({
         required: false,
         actions: ["request_automated_recheck", "keep_quarantined", "reject_candidate"],
         publicationApproval: false,
-        legalGate: "media_rights",
+        legalGate: "publication_rights",
+        mediaRightsGate: "media_rights",
         blockerCount: nonRightsBlockers.length,
       } : {
         available: false,
         required: false,
-        reason: "PUBLICATION_RIGHTS_NOT_CLEARED",
+        reason: "PUBLICATION_OR_MEDIA_RIGHTS_NOT_CLEARED",
         actions: [],
       },
       reasonCodes: readiness.reasonCodes,
@@ -107,12 +111,12 @@ export async function processPublicationCandidate({
         generatedAt: now,
         event: "candidate_quarantined",
         decision: "QUARANTINED",
-        quarantineClass: publicationRightsPassed ? "reviewable" : "restricted",
-        releaseEligible: publicationRightsPassed === true,
-        ownerReview: publicationRightsPassed ? {
+        quarantineClass: legallyClearedForOwnerReview ? "reviewable" : "restricted",
+        releaseEligible: legallyClearedForOwnerReview === true,
+        ownerReview: legallyClearedForOwnerReview ? {
           available: true, required: false,
           actions: ["request_automated_recheck", "keep_quarantined", "reject_candidate"],
-          publicationApproval: false, legalGate: "media_rights",
+          publicationApproval: false, legalGate: "publication_rights", mediaRightsGate: "media_rights",
         } : { available: false, required: false, reason: "PUBLICATION_RIGHTS_NOT_CLEARED", actions: [] },
         reasonCodes,
         gates: readiness.gates,

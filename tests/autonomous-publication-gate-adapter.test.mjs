@@ -31,7 +31,7 @@ const rightsDecisions = [{
   },
 }];
 const qualityGates = Object.fromEntries([
-  "content", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness",
+  "content", "publication_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness",
 ].map(name => [name, { status: "passed" }]));
 
 test("passes factual, provenance and media gates only with exact verified evidence and asset rights", () => {
@@ -39,6 +39,7 @@ test("passes factual, provenance and media gates only with exact verified eviden
   assert.equal(result.gates.facts.status, "passed");
   assert.equal(result.gates.provenance.status, "passed");
   assert.equal(result.gates.media_rights.status, "passed");
+  assert.equal(result.gates.publication_rights.status, "passed");
   assert.equal(result.metrics.claimsSupported, 1);
   assert.equal(result.metrics.mediaAssetsRightsCleared, 1);
 });
@@ -64,6 +65,7 @@ test("requires unique exact matching evidence and verified source provenance", (
 
 test("leaves missing independent quality gates pending", () => {
   const result = buildAutonomousPublicationGates({ candidate, sourceVerificationReport, matchingReport, rightsDecisions, qualityGates: {} });
+  assert.equal(result.gates.publication_rights.status, "needs_verification");
   assert.equal(result.gates.seo.status, "needs_verification");
   assert.equal(result.gates.security.status, "needs_verification");
 });
