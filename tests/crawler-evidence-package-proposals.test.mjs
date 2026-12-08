@@ -49,6 +49,7 @@ test("creates non-canonical proposals with provenance, quote and text-line locat
   assert.ok(proposal);
   assert.equal(proposal.source.sourceId, source.id);
   assert.equal(proposal.document.documentId, "doc-test");
+  assert.equal(proposal.subject.manufacturerId, null);
   assert.equal(proposal.document.sha256, intakeReport.candidates[0].document.sha256);
   assert.equal(proposal.subject.manufacturerId, null);
   assert.equal(proposal.document.captureRepresentation, "crawler_markdown");
