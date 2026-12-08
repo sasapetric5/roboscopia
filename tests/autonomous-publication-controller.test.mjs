@@ -31,7 +31,7 @@ test("quarantines incomplete evidence without requiring human review", async () 
   const result = await processPublicationCandidate({
     candidateId: "robot-unclear", gates, now: fixedNow,
     recordAudit: async () => {},
-    enqueueHumanReview: async item => { queued = item.decision === "HUMAN_REVIEW"; },
+    enqueueQuarantine: async item => { queued = item.decision === "QUARANTINED" && item.releaseEligible === true; },
     publish: async () => { published = true; return { success: true }; },
   });
   assert.equal(result.decision, "QUARANTINED");
@@ -49,7 +49,7 @@ test("blocks publication when media rights fail even if all other gates pass", a
   const result = await processPublicationCandidate({
     candidateId: "robot-no-media-rights", gates, now: fixedNow,
     recordAudit: async () => {},
-    enqueueHumanReview: async () => { queued = true; },
+    enqueueQuarantine: async () => { queued = true; },
     publish: async () => { published = true; return { success: true }; },
   });
   assert.equal(result.decision, "BLOCKED");
@@ -63,7 +63,7 @@ test("does not publish if mandatory audit persistence fails", async () => {
   await assert.rejects(processPublicationCandidate({
     candidateId: "robot-audit-failure", gates: passingGates(), now: fixedNow,
     recordAudit: async () => { throw new Error("audit unavailable"); },
-    enqueueHumanReview: async () => {},
+    enqueueQuarantine: async () => {},
     publish: async () => { published = true; return { success: true }; },
   }), /audit unavailable/);
   assert.equal(published, false);

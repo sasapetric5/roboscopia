@@ -62,7 +62,7 @@ test("keeps new claims out of publication until evidence is supported", async ()
   assert.equal(result.publication.decision, "QUARANTINED");
   assert.equal(result.publication.publicationActionPerformed, false);
   assert.equal(published, false);
-  assert.equal(state.events.some(event => event.event === "review_enqueued"), true);
+  assert.equal(state.events.some(event => event.event === "candidate_quarantined"), true);
 });
 
 test("keeps a rights failure blocked end to end", async () => {
