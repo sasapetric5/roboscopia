@@ -18,6 +18,7 @@ const OPERATIONS = new Set([
 ]);
 const PRIMARY_AUTHORITIES = new Set(["manufacturer_primary", "independent_primary"]);
 const LICENSES = new Set([
+  "CC0-1.0",
   "CC-BY-4.0",
   "CC-BY-SA-4.0",
   "CC-BY-NC-4.0",

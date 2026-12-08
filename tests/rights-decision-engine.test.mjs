@@ -257,3 +257,43 @@ test("source registry and document inputs are not mutated", () => {
   evaluateRightsDecision(input);
   assert.equal(JSON.stringify(input), before);
 });
+
+
+test("CC0-1.0 permits public display without attribution when explicitly scoped", () => {
+  const result = decide({
+    operation: "PUBLIC_DISPLAY",
+    document: { rightsEvidence: { licenseId: "CC0-1.0" } }
+  });
+  assert.equal(result.status, "APPROVED", result.reasonCodes.join(","));
+  assert.deepEqual(result.conditions, []);
+  assert.equal(result.evidence.licenseId, "CC0-1.0");
+});
+
+test("CC0-1.0 permits commercial use only with explicit operation permission", () => {
+  const result = decide({
+    operation: "COMMERCIAL_USE",
+    document: { rightsEvidence: { licenseId: "CC0-1.0" } }
+  });
+  assert.equal(result.status, "APPROVED", result.reasonCodes.join(","));
+});
+
+test("CC0-1.0 does not bypass explicit operation permissions", () => {
+  const result = decide({
+    operation: "PUBLIC_DISPLAY",
+    document: { rightsEvidence: {
+      licenseId: "CC0-1.0",
+      permissions: { publicDisplay: false }
+    } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "OPERATION_NOT_EXPLICITLY_PERMITTED");
+});
+
+test("CC0-1.0 redistribution still requires source-level redistribution permission", () => {
+  const result = decide({
+    operation: "REDISTRIBUTE",
+    source: { rights: { redistributionPermitted: "unknown" } }
+  });
+  assert.equal(result.status, "QUARANTINED");
+  assert.equal(result.reasonCodes[0], "SOURCE_REDISTRIBUTION_NOT_PERMITTED");
+});
