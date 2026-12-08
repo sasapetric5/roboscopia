@@ -62,6 +62,7 @@ export function createCrawlerEvidencePackageProposals({
           rightsDecisionEvidenceSha256: item.rightsDecision.evidence?.evidenceSha256 ?? null,
         },
         document: {
+          documentId: item.document.documentId ?? null,
           sha256: documentHash,
           captureRepresentation: item.document.captureRepresentation,
           name: extraction.document.name ?? item.sourceProposal.title ?? null,
@@ -73,6 +74,7 @@ export function createCrawlerEvidencePackageProposals({
         subject: {
           modelId: candidate.modelId ?? null,
           modelName: candidate.modelName ?? null,
+          manufacturerId: candidate.manufacturerId ?? null,
           modelMentionStatus: candidate.modelMentionStatus ?? "not_checked",
           configurationId: candidate.configurationId ?? null,
           configurationMentionStatus: candidate.configurationMentionStatus ?? "not_checked",
