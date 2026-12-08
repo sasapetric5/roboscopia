@@ -41,6 +41,10 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   if (actualSha !== evidencePackage.document.sha256) {
     throw new Error("Local PDF SHA-256 does not match the registered PAROL6 Evidence Package.");
   }
+  const modelRecord = db.records.find((record) => record?.id === "parol6");
+  if (!modelRecord || modelRecord.model !== "PAROL6" || !modelRecord.manufacturerId) {
+    throw new Error("Canonical PAROL6 model identity is incomplete; extraction is blocked.");
+  }
   const { stdout } = await execFileAsync("pdftotext", ["-layout", "-enc", "UTF-8", absolutePdf, "-"], {
     encoding: "utf8", timeout: 30_000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
   });
@@ -54,8 +58,10 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
-    modelName: "PAROL6",
+    documentId: evidencePackage.id,
+    modelId: modelRecord.id,
+    modelName: modelRecord.model,
+    manufacturerId: modelRecord.manufacturerId,
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
   });
