@@ -304,6 +304,18 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
   assert.equal(report.policy.catalogMutated, false);
 });
 
+test("preserves document and manufacturer identity on table-row candidates", () => {
+  const report = extractEvidenceCandidates({
+    text: "Specifications\\n\\n Payload              1 kg near the base, 0.5 kg across the full workspace",
+    documentId: "parol6-rev-a",
+    manufacturerId: "source-robotics",
+  });
+  const row = report.candidates.find((item) => item.extractionMethod === "labelled_table_row");
+  assert.ok(row);
+  assert.equal(row.documentId, "parol6-rev-a");
+  assert.equal(row.manufacturerId, "source-robotics");
+});
+
 test("does not duplicate scalar candidates when a matching labelled table row is captured", () => {
   const report = extractEvidenceCandidates({
     text: "Specifications\n\n Payload              1 kg near the base, 0.5 kg across the full workspace",
