@@ -306,7 +306,7 @@ test("extracts aligned engineering table rows and preserves wrapped qualifiers a
 
 test("preserves document and manufacturer identity on table-row candidates", () => {
   const report = extractEvidenceCandidates({
-    text: "Specifications\\n\\n Payload              1 kg near the base, 0.5 kg across the full workspace",
+    text: "Specifications\n\n Payload              1 kg near the base, 0.5 kg across the full workspace",
     documentId: "parol6-rev-a",
     manufacturerId: "source-robotics",
   });
