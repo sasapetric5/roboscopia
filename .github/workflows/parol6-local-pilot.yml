@@ -1,4 +1,5 @@
 name: PAROL6 Local PDF Evidence Pilot
+# Reusable, opt-in-by-path pilot; PDF is ephemeral and never uploaded.
 
 on:
   push:
