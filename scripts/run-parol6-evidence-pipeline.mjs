@@ -10,6 +10,20 @@ import { runParol6EvidencePipeline } from "./parol6-evidence-pipeline.mjs";
 const execFileAsync = promisify(execFile);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+function registeredLocatorPages(evidencePackage) {
+  const pages = new Set();
+  const pattern = /pp?\\.\\s*(\\d+)(?:\\s*[–—-]\\s*(\\d+))?/gi;
+  for (const claim of evidencePackage.extraction.claims) {
+    for (const match of String(claim.locator ?? "").matchAll(pattern)) {
+      const start = Number(match[1]);
+      const end = Number(match[2] ?? match[1]);
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end - start > 20) continue;
+      for (let page = start; page <= end; page++) pages.add(page);
+    }
+  }
+  return pages;
+}
+
 function argsFrom(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i++) {
@@ -65,6 +79,26 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
   });
+  const rawCandidateCount = extractionReport.candidates.length;
+  const allowedPages = registeredLocatorPages(evidencePackage);
+  const candidatesWithoutPage = extractionReport.candidates.filter((candidate) =>
+    !Number.isInteger(candidate.evidenceLocator?.page));
+  if (candidatesWithoutPage.length) {
+    throw new Error("PAROL6 extraction produced candidates without a numeric PDF page locator.");
+  }
+  const excludedOutOfScopeCandidates = extractionReport.candidates.filter((candidate) =>
+    !allowedPages.has(candidate.evidenceLocator.page));
+  const scopedCandidates = extractionReport.candidates.filter((candidate) =>
+    allowedPages.has(candidate.evidenceLocator.page));
+  extractionReport = {
+    ...extractionReport,
+    candidates: scopedCandidates,
+    counts: {
+      ...extractionReport.counts,
+      candidates: scopedCandidates.length,
+      candidateFields: [...new Set(scopedCandidates.map((candidate) => candidate.field))],
+    },
+  };
   const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport });
   const report = {
     ...result,
@@ -73,6 +107,13 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
       actualPdfBytes: bytes.length,
       actualPdfPages: extractionReport.document.pageCount,
       extractionVersion: extractionReport.extractionVersion,
+      rawCandidateCount,
+      excludedOutOfScopeCandidateCount: excludedOutOfScopeCandidates.length,
+      excludedOutOfScopeCandidates: excludedOutOfScopeCandidates.map((candidate) => ({
+        field: candidate.field,
+        extractedValue: candidate.extractedValue,
+        evidenceLocator: candidate.evidenceLocator,
+      })),
       candidateCount: extractionReport.counts.candidates,
       candidateFields: extractionReport.counts.candidateFields,
       candidates: extractionReport.candidates,
