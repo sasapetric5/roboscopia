@@ -156,7 +156,7 @@ test("maps PAROL6 descriptive engineering labels to distinct evidence fields", (
     ["Power supply", "power_supply"], ["Operating temperature", "operating_temperature"],
     ["Tool connections", "tool_connections"], ["Inputs and outputs", "inputs_outputs"],
     ["PC connection", "pc_connection"], ["Joint ranges", "joint_ranges"],
-    ["Joint speed limits", "joint_speed_limits"], ["Tool speed limits", "tool_speed_limits"],
+    ["Joint speed limits", "joint_speed_limits"], ["Tool speed limits", "tool_speed_limits"], ["Speed limits", "speed_limits"],
     ["Buses", "buses"], ["Mounting", "mounting"], ["Controller", "control"],
   ];
   for (const [specification, expectedField] of cases) {
