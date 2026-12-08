@@ -125,8 +125,27 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
         : null;
       const candidateModelNameMismatch = Boolean(candidate.modelName && candidateModelRecord &&
         norm(candidate.modelName) !== norm(candidateModelRecord.model));
+      const manufacturerRegistryAvailable = Array.isArray(db?.manufacturers);
+      const candidateManufacturerRecord = manufacturerRegistryAvailable && candidateModelRecord?.manufacturerId
+        ? db.manufacturers.find((manufacturer) => manufacturer?.id === candidateModelRecord.manufacturerId) ?? null
+        : null;
+      const claimManufacturerRecord = manufacturerRegistryAvailable && claimModelRecord?.manufacturerId
+        ? db.manufacturers.find((manufacturer) => manufacturer?.id === claimModelRecord.manufacturerId) ?? null
+        : null;
+      const candidateManufacturerMismatch = Boolean(candidate.manufacturerId && candidateModelRecord &&
+        candidate.manufacturerId !== candidateModelRecord.manufacturerId);
+      const claimManufacturerMismatch = Boolean(claim.manufacturerId && claimModelRecord &&
+        claim.manufacturerId !== claimModelRecord.manufacturerId);
+      const candidateManufacturerRegistryInvalid = manufacturerRegistryAvailable && Boolean(candidateModelRecord) &&
+        (!candidateManufacturerRecord || !Array.isArray(candidateManufacturerRecord.modelIds) ||
+          !candidateManufacturerRecord.modelIds.includes(candidateModelRecord.id));
+      const claimManufacturerRegistryInvalid = manufacturerRegistryAvailable && Boolean(claimModelRecord) &&
+        (!claimManufacturerRecord || !Array.isArray(claimManufacturerRecord.modelIds) ||
+          !claimManufacturerRecord.modelIds.includes(claimModelRecord.id));
       const modelRegistryIdentityInvalid = modelRegistryAvailable &&
-        (!candidateModelRecord || !claimModelRecord || candidateModelNameMismatch);
+        (!candidateModelRecord || !claimModelRecord || candidateModelNameMismatch ||
+          candidateManufacturerMismatch || claimManufacturerMismatch ||
+          candidateManufacturerRegistryInvalid || claimManufacturerRegistryInvalid);
       const sameConfig = (candidate.configurationId ?? null) === (claim.configurationId ?? null);
       const configUnspecified = !candidate.configurationId && !claim.configurationId;
       const candidateConfigKnown = !candidate.configurationId || !candidateModelRecord ||
@@ -171,6 +190,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           unit: candidate.unit ?? null,
           modelId: candidate.modelId ?? null,
           modelName: candidate.modelName ?? null,
+          manufacturerId: candidate.manufacturerId ?? null,
           configurationId: candidate.configurationId ?? null,
           sourceUrl: candidate.sourceUrl ?? null,
           sourceId: candidate.sourceId ?? null,
@@ -190,7 +210,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           extractionStatus: candidate.reviewStatus ?? "extracted_unverified",
         },
         valueComparison: valueResult,
-        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
+        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, candidateManufacturerMismatch, claimManufacturerMismatch, candidateManufacturerRegistryInvalid, claimManufacturerRegistryInvalid, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
         reviewRequired: true,
         catalogMutationAllowed: false,
       };
