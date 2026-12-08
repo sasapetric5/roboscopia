@@ -81,6 +81,8 @@ jobs:
               "exact_registered_document_hash": report.get("documentSha256") == "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f",
               "402_page_pdf": diagnostics.get("actualPdfPages") == 402,
               "extraction_covers_at_least_21_package_claims": extraction.get("candidates", 0) >= 21,
+              "registered_locator_scope_filter_accounted_for_all_candidates": diagnostics.get("candidateCount") == extraction.get("candidates") and diagnostics.get("candidateCount", 0) + diagnostics.get("excludedOutOfScopeCandidateCount", 0) == diagnostics.get("rawCandidateCount"),
+              "all_retained_candidates_are_on_registered_locator_pages": all(c.get("evidenceLocator", {}).get("page") in {53, 54, 55, 72, 215} for c in candidates),
               "21_package_claims": coverage.get("packageClaims") == 21,
               "all_21_claims_have_locator_coverage": coverage.get("coveredPackageClaims") == 21 and coverage.get("uncoveredPackageClaims") == 0,
               "all_candidates_carry_registered_document_id": len(candidates) == extraction.get("candidates") and all(c.get("documentId") == report.get("packageId") for c in candidates),
@@ -101,6 +103,9 @@ jobs:
               "extraction": extraction,
               "coverage": {k: coverage.get(k) for k in ("packageClaims", "normalizedMatchingClaims", "coveredPackageClaims", "uncoveredPackageClaims")},
               "reviewQueueCounts": report.get("reviewQueue", {}).get("counts", {}),
+              "rawCandidateCount": diagnostics.get("rawCandidateCount"),
+              "retainedCandidateCount": diagnostics.get("candidateCount"),
+              "excludedOutOfScopeCandidateCount": diagnostics.get("excludedOutOfScopeCandidateCount"),
               "policy": policy,
               "checks": checks,
           }
