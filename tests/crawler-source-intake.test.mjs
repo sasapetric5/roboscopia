@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { authorizeRoboscopiaCrawlSeed, prepareCrawlerEvidenceIntake } from "../adapters/crawler-source-intake.mjs";
+import { authorizeRoboscopiaCrawlSeed, prepareCrawlerEvidenceIntake, resolveCrawlerSourceIdentity } from "../adapters/crawler-source-intake.mjs";
 
 const source = {
   id: "src-test", url: "https://docs.example.com/manual", authorityTier: "manufacturer_primary",
@@ -141,4 +141,40 @@ test("exact canonical URL duplicates are recorded once without merging distinct 
   }]);
   assert.deepEqual(report.candidates.map(item => item.candidateId), ["job-dedupe-1:0", "job-dedupe-1:2"]);
   assert.equal(report.policy.catalogMutationAllowed, false);
+});
+
+test("source identity resolution uses exact canonical URLs and keeps review state separate from trust", () => {
+  const registry = { sources: [source] };
+  const exact = resolveCrawlerSourceIdentity({
+    url: "https://docs.example.com/manual#page-2",
+    sourceRegistry: registry,
+  });
+  assert.equal(exact.status, "registered_verified");
+  assert.equal(exact.sourceId, source.id);
+  assert.equal(exact.normalizedUrl, source.url);
+
+  const lookalike = resolveCrawlerSourceIdentity({
+    url: "https://docs-example.com/manual",
+    sourceRegistry: registry,
+  });
+  assert.equal(lookalike.status, "unregistered");
+
+  const unreviewed = resolveCrawlerSourceIdentity({
+    url: source.url,
+    sourceRegistry: { sources: [{ ...source, reviewStatus: "not_reviewed", rights: undefined }] },
+  });
+  assert.equal(unreviewed.status, "registered_unreviewed");
+
+  const restricted = resolveCrawlerSourceIdentity({
+    url: source.url,
+    sourceRegistry: { sources: [{ ...source, reviewStatus: "reviewed_restrictions_identified" }] },
+  });
+  assert.equal(restricted.status, "registered_restricted");
+
+  const ambiguous = resolveCrawlerSourceIdentity({
+    url: source.url,
+    sourceRegistry: { sources: [source, { ...source, id: "src-test-duplicate" }] },
+  });
+  assert.equal(ambiguous.status, "ambiguous");
+  assert.equal(ambiguous.matchCount, 2);
 });
