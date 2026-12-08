@@ -178,3 +178,37 @@ test("source identity resolution uses exact canonical URLs and keeps review stat
   assert.equal(ambiguous.status, "ambiguous");
   assert.equal(ambiguous.matchCount, 2);
 });
+
+test("verified source identity does not imply automated access permission", () => {
+  const restrictedAccess = {
+    ...source,
+    rights: { ...source.rights, automatedAccessPermitted: false },
+  };
+  const identity = resolveCrawlerSourceIdentity({
+    url: restrictedAccess.url,
+    sourceRegistry: { sources: [restrictedAccess] },
+  });
+  assert.equal(identity.status, "registered_verified");
+  assert.equal(authorizeRoboscopiaCrawlSeed({
+    url: restrictedAccess.url,
+    sourceRegistry: { sources: [restrictedAccess] },
+    robotsAllowed: true,
+  }).allowed, false);
+});
+
+test("source identity resolver accepts an explicit canonical URL but rejects duplicate registry identities", () => {
+  const alias = { ...source, url: "https://docs.example.com/legacy-manual", canonicalUrl: source.url };
+  const resolved = resolveCrawlerSourceIdentity({
+    url: source.url + "#specifications",
+    sourceRegistry: { sources: [alias] },
+  });
+  assert.equal(resolved.status, "registered_verified");
+  assert.equal(resolved.sourceId, source.id);
+
+  const duplicateIdentity = resolveCrawlerSourceIdentity({
+    url: source.url,
+    sourceRegistry: { sources: [alias, { ...source, id: "src-test-second" }] },
+  });
+  assert.equal(duplicateIdentity.status, "ambiguous");
+  assert.equal(duplicateIdentity.sourceId, null);
+});
