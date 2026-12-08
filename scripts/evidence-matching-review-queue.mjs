@@ -3,6 +3,7 @@ const PRIORITY_BY_STATUS = {
   configuration_mismatch: "high",
   model_identity_unverified: "high",
   configuration_identity_unverified: "high",
+  document_identity_unverified: "high",
   source_identity_unverified: "high",
   source_mismatch: "high",
   unit_mismatch: "high",
@@ -15,6 +16,24 @@ const PRIORITY_BY_STATUS = {
   candidate_review: "medium",
 };
 
+const REASON_BY_STATUS = {
+  model_identity_unverified: "Model identity is missing or conflicts with the registered model.",
+  configuration_identity_unverified: "Configuration identity is missing or conflicts with the registered configuration.",
+  document_identity_unverified: "Document ID, revision or SHA-256 is missing or does not match the expected document.",
+  source_identity_unverified: "Source identity or its authorization evidence could not be verified.",
+  source_mismatch: "Evidence source does not match the expected source.",
+  model_mismatch: "Evidence refers to a different model.",
+  configuration_mismatch: "Evidence refers to a different configuration.",
+  value_mismatch: "Extracted value conflicts with the catalog claim.",
+  unit_mismatch: "Extracted unit conflicts with the catalog claim.",
+  ambiguous_match: "More than one candidate may support this claim.",
+  no_matching_evidence: "No matching evidence candidate was found.",
+  possible_stale_evidence: "Evidence may be outdated and needs review.",
+  value_match_unverified: "Values match, but evidence has not been independently approved.",
+  non_scalar_review: "Evidence contains a range, condition or compound value requiring interpretation.",
+  candidate_review: "Candidate requires manual review.",
+};
+ 
 function validateReport(report) {
   if (!report || typeof report !== "object" || !Array.isArray(report.matches)) {
     throw new TypeError("A valid Evidence Matching report with a matches array is required.");
@@ -60,6 +79,15 @@ export function buildEvidenceMatchingReviewQueue(matchingReport) {
       candidateId: match.candidateId ?? null,
       field: match.field ?? null,
       matchStatus: match.status,
+      reason: REASON_BY_STATUS[match.status] ?? "Evidence requires human review.",
+      identityDiagnostics: match.identity ?? null,
+      document: match.evidence ? {
+        documentId: match.evidence.documentId ?? null,
+        revision: match.evidence.documentRevision ?? null,
+        sha256: match.evidence.documentSha256 ?? null,
+        documentDate: match.evidence.documentDate ?? null,
+        evidenceLocator: match.evidence.evidenceLocator ?? null,
+      } : null,
       priority: PRIORITY_BY_STATUS[match.status] ?? "high",
       status: reviewed ? "resolved" : "open",
       claim: match.catalog ?? null,
