@@ -58,13 +58,13 @@ test("quarantine ingest HMAC rejects stale and malformed signatures", async () =
 });
 
 
-test("owner Access allowlist accepts the three exact configured addresses only", async () => {
+test("owner Access allowlist is configured for the single exact owner address", async () => {
   const source = await import("../worker/quarantine-auth.mjs");
   assert.equal(typeof source.verifyCloudflareAccessJwt, "function");
   await assert.rejects(source.verifyCloudflareAccessJwt("not-a-jwt", {
     issuer: "https://team.cloudflareaccess.com",
     audience: "expected",
-    ownerEmails: ["skoksap5@gmail.com", "sasapetric5@gmail.com", "visokamoja@gmail.com"],
+    ownerEmails: ["skoksap5@gmail.com"],
   }), /ACCESS_TOKEN_INVALID/);
   await assert.rejects(source.verifyCloudflareAccessJwt("not-a-jwt", {
     issuer: "https://team.cloudflareaccess.com",
