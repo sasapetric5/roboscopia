@@ -158,3 +158,36 @@ test("preserves PAROL6 payload, reach and software-specific speed qualifiers for
     assert.equal(report.matches[0].reviewRequired, true);
   }
 });
+
+
+test("validates model and configuration identities against the canonical catalog registry", () => {
+  const registryDb = {
+    schemaVersion: "2.1.0",
+    records: [
+      { id: "spot", model: "Spot", manufacturerId: "boston-dynamics", configurations: [] },
+      { id: "go2", model: "Go2", manufacturerId: "unitree-robotics", configurations: [{ id: "pro", name: "PRO" }] },
+    ],
+  };
+  const run = (localClaim, localCandidate) =>
+    buildEvidenceMatchingReport(registryDb, { claims: [localClaim] }, [{ candidates: [localCandidate] }]);
+
+  const valid = run(claim, candidate({ modelName: "Spot" }));
+  assert.equal(valid.matches[0].status, "value_match_unverified");
+  assert.equal(valid.matches[0].identity.modelRegistryValidated, true);
+  assert.equal(valid.matches[0].identity.configurationRegistryValidated, true);
+
+  const unknownModel = run(claim, candidate({ modelId: "spot-v2", modelName: "Spot" }));
+  assert.equal(unknownModel.matches[0].status, "model_mismatch");
+
+  const mismatchedModelName = run(claim, candidate({ modelName: "Go2" }));
+  assert.equal(mismatchedModelName.matches[0].status, "model_identity_unverified");
+  assert.equal(mismatchedModelName.matches[0].identity.candidateModelNameMismatch, true);
+
+  const unknownConfigurationClaim = { ...claim, configurationId: "edu" };
+  const unknownConfiguration = run(
+    unknownConfigurationClaim,
+    candidate({ configurationId: "edu", modelName: "Spot" }),
+  );
+  assert.equal(unknownConfiguration.matches[0].status, "configuration_identity_unverified");
+  assert.equal(unknownConfiguration.matches[0].identity.configurationRegistryValidated, false);
+});
