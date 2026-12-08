@@ -103,6 +103,30 @@ function staleEvidence(candidate, now) {
   return date < now - 365 * 24 * 60 * 60 * 1000;
 }
 
+/** Read decisions from a hash-chained event store, failing closed on tampering. */
+export function readEvidenceMatchingDecisionEvents(store) {
+  if (!store || !Array.isArray(store.events)) throw new Error("Evidence matching decision event store is invalid.");
+  const decisions = [];
+  let previousHash = "GENESIS";
+  for (let index = 0; index < store.events.length; index++) {
+    const event = store.events[index];
+    const expectedHash = createHash("sha256")
+      .update(previousHash + JSON.stringify(event.decision)).digest("hex");
+    if (event.sequence !== index + 1 || event.previousHash !== previousHash || event.eventHash !== expectedHash) {
+      throw new Error("Evidence matching decision event log integrity check failed at sequence " + (index + 1) + ".");
+    }
+    previousHash = event.eventHash;
+    decisions.push(event.decision);
+  }
+  if (store.eventCount !== undefined && store.eventCount !== store.events.length) {
+    throw new Error("Evidence matching decision event count does not match the event log.");
+  }
+  if (store.headHash !== undefined && store.headHash !== previousHash) {
+    throw new Error("Evidence matching decision store head hash does not match the event log.");
+  }
+  return decisions;
+}
+
 /** Deterministic, read-only matching. It never changes catalog records or approves evidence. */
 export function buildEvidenceMatchingReport(db, sourceReport, extractionReports = [], decisions = [], now = Date.now()) {
   const candidates = extractionReports.flatMap((report) => Array.isArray(report) ? report : report?.candidates ?? []);
@@ -293,23 +317,7 @@ async function main() {
   try {
     const store = JSON.parse(await readFile(decisionPath, "utf8"));
     if (Array.isArray(store.events)) {
-      let previousHash = "GENESIS";
-      for (let index = 0; index < store.events.length; index++) {
-        const event = store.events[index];
-        const expectedHash = createHash("sha256")
-          .update(previousHash + JSON.stringify(event.decision)).digest("hex");
-        if (event.sequence !== index + 1 || event.previousHash !== previousHash || event.eventHash !== expectedHash) {
-          throw new Error("Evidence matching decision event log integrity check failed at sequence " + (index + 1) + ".");
-        }
-        previousHash = event.eventHash;
-        decisions.push(event.decision);
-      }
-      if (store.eventCount !== undefined && store.eventCount !== store.events.length) {
-        throw new Error("Evidence matching decision event count does not match the event log.");
-      }
-      if (store.headHash !== undefined && store.headHash !== previousHash) {
-        throw new Error("Evidence matching decision store head hash does not match the event log.");
-      }
+      decisions = readEvidenceMatchingDecisionEvents(store);
     } else {
       decisions = Array.isArray(store.decisions) ? store.decisions : [];
     }
