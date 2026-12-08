@@ -212,6 +212,18 @@ test("decodes numeric HTML entities and rejects empty or oversized HTML", () => 
 });
 
 
+test("preserves manufacturer identity on the document context and every extracted candidate", () => {
+  const report = extractEvidenceCandidates({
+    text: "Spot specifications\\nMaximum payload: 14 kg",
+    modelId: "spot",
+    modelName: "Spot",
+    manufacturerId: "boston-dynamics",
+  });
+  assert.equal(report.context.manufacturerId, "boston-dynamics");
+  assert.ok(report.candidates.length > 0);
+  assert.ok(report.candidates.every((item) => item.manufacturerId === "boston-dynamics"));
+});
+
 test("preserves registered source identity on the document and every extracted candidate", () => {
   const report = extractEvidenceCandidates({
     text: "Spot specifications\\nMaximum payload: 14 kg",
