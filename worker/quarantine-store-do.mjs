@@ -21,12 +21,31 @@ export class RoboscopiaQuarantineStoreDO {
         created_at TEXT NOT NULL
       )
     `);
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS recheck_outbox (
+        job_id TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'leased', 'delivered')),
+        attempts INTEGER NOT NULL DEFAULT 0,
+        lease_until INTEGER,
+        created_at TEXT NOT NULL,
+        delivered_at TEXT
+      )
+    `);
   }
 
   readRows() {
     return this.ctx.storage.sql.exec(
       "SELECT sequence, event_id, payload_json, previous_hash, event_hash, created_at FROM quarantine_events ORDER BY sequence ASC",
     ).toArray();
+  }
+
+  readOutbox(jobId) {
+    const rows = this.ctx.storage.sql.exec(
+      "SELECT job_id, payload_json, status, attempts, lease_until, created_at, delivered_at FROM recheck_outbox WHERE job_id = ?",
+      jobId,
+    ).toArray();
+    return rows[0] || null;
   }
 
   async verifyRows(rows) {
@@ -59,6 +78,82 @@ export class RoboscopiaQuarantineStoreDO {
       const verified = await this.verifyRows(this.readRows());
       if (!verified.valid) return json({ ok: false, code: "AUDIT_CHAIN_INVALID" }, 503);
       return json({ ok: true, events: verified.events, head: verified.head });
+    }
+    if (path === "/outbox/get") {
+      let input;
+      try { input = await request.json(); } catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      if (!input || typeof input.jobId !== "string" || !/^[A-Za-z0-9._:-]{1,160}$/.test(input.jobId)) {
+        return json({ ok: false, code: "INVALID_OUTBOX_ID" }, 400);
+      }
+      const row = this.readOutbox(input.jobId);
+      if (!row) return json({ ok: true, found: false });
+      return json({ ok: true, found: true, job: {
+        jobId: row.job_id, payload: JSON.parse(row.payload_json), status: row.status,
+        attempts: row.attempts, leaseUntil: row.lease_until, createdAt: row.created_at,
+        deliveredAt: row.delivered_at,
+      }});
+    }
+    if (path === "/owner/decision") {
+      let input;
+      try {
+        const raw = await request.text();
+        if (encoder.encode(raw).byteLength > 8_192) return json({ ok: false, code: "REQUEST_TOO_LARGE" }, 413);
+        input = JSON.parse(raw);
+      } catch { return json({ ok: false, code: "INVALID_JSON" }, 400); }
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          typeof input.eventId !== "string" || !/^owner:[A-Za-z0-9._:-]{1,160}$/.test(input.eventId) ||
+          !input.payload || typeof input.payload !== "object" || Array.isArray(input.payload) ||
+          input.payload.event !== "owner_quarantine_decision" ||
+          typeof input.payload.decisionId !== "string" || !/^[A-Za-z0-9._:-]{1,160}$/.test(input.payload.decisionId) ||
+          typeof input.enqueueRecheck !== "boolean" ||
+          (input.enqueueRecheck && input.payload.action !== "request_automated_recheck")) {
+        return json({ ok: false, code: "INVALID_OWNER_DECISION" }, 400);
+      }
+      const payloadJson = JSON.stringify(input.payload);
+      const rows = this.readRows();
+      const verified = await this.verifyRows(rows);
+      if (!verified.valid) return json({ ok: false, code: "AUDIT_CHAIN_INVALID" }, 503);
+      const existing = rows.find(row => row.event_id === input.eventId);
+      if (existing) {
+        if (existing.payload_json !== payloadJson) return json({ ok: false, code: "EVENT_ID_CONFLICT" }, 409);
+        const outbox = input.enqueueRecheck ? this.readOutbox(input.payload.decisionId) : null;
+        if (input.enqueueRecheck && !outbox) return json({ ok: false, code: "OUTBOX_INVARIANT_BROKEN" }, 503);
+        return json({ ok: true, duplicate: true, auditRecorded: true,
+          recheckStatus: outbox?.status || "not_requested", jobId: outbox?.job_id || null });
+      }
+      const sequence = rows.length + 1;
+      const previousHash = verified.head;
+      const eventHash = await sha256([sequence, input.eventId, previousHash, payloadJson].join("\n"));
+      const createdAt = new Date().toISOString();
+      const outboxPayload = JSON.stringify({
+        schemaVersion: "1.0.0",
+        jobType: "quarantine_candidate_recheck",
+        decisionId: input.payload.decisionId,
+        candidateId: input.payload.candidateId,
+        requestedAt: createdAt,
+      });
+      let inserted = false;
+      this.ctx.storage.transactionSync(() => {
+        const currentRows = this.readRows();
+        const currentHead = currentRows.length ? currentRows[currentRows.length - 1].event_hash : "GENESIS";
+        if (currentRows.length !== rows.length || currentHead !== previousHash) return;
+        this.ctx.storage.sql.exec(
+          "INSERT INTO quarantine_events (sequence, event_id, payload_json, previous_hash, event_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+          sequence, input.eventId, payloadJson, previousHash, eventHash, createdAt,
+        );
+        if (input.enqueueRecheck) {
+          this.ctx.storage.sql.exec(
+            "INSERT INTO recheck_outbox (job_id, payload_json, status, attempts, lease_until, created_at, delivered_at) VALUES (?, ?, 'pending', 0, NULL, ?, NULL)",
+            input.payload.decisionId, outboxPayload, createdAt,
+          );
+        }
+        inserted = true;
+      });
+      if (!inserted) return json({ ok: false, code: "CONCURRENT_APPEND_RETRY" }, 409);
+      return json({ ok: true, duplicate: false, auditRecorded: true,
+        recheckStatus: input.enqueueRecheck ? "pending" : "not_requested",
+        jobId: input.enqueueRecheck ? input.payload.decisionId : null,
+        sequence, eventHash });
     }
     if (path !== "/events/append") return json({ ok: false, code: "NOT_FOUND" }, 404);
     let input;

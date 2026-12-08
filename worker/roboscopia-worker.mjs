@@ -57,6 +57,16 @@ async function appendEvent(store, eventId, payload) {
   if (!response.ok || result.ok !== true) throw new Error(result.code || "QUARANTINE_APPEND_FAILED");
   return result;
 }
+async function appendOwnerDecision(store, payload) {
+  const enqueueRecheck = payload.action === "request_automated_recheck";
+  const response = await store.fetch("https://quarantine.internal/owner/decision", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ eventId: "owner:" + payload.decisionId, payload, enqueueRecheck }),
+  });
+  const result = await response.json();
+  if (!response.ok || result.ok !== true) throw new Error(result.code || "QUARANTINE_DECISION_FAILED");
+  return result;
+}
 function safeGates(gates) {
   if (!Array.isArray(gates) || gates.length > 32) return null;
   const output = [];
@@ -189,7 +199,7 @@ async function handleOwnerPanel(request, env) {
       publicationApproval: false,
       catalogMutation: false,
     };
-    const appended = await appendEvent(store, "owner:" + item.decisionId, event);
+    const appended = await appendOwnerDecision(store, event);
     return json({
       ok: true,
       accepted: true,
@@ -197,7 +207,8 @@ async function handleOwnerPanel(request, env) {
       auditRecorded: true,
       duplicate: appended.duplicate === true,
       recheckRequestRecorded: input.action === "request_automated_recheck",
-      recheckExecution: "not_connected",
+      recheckExecution: appended.recheckStatus,
+      recheckJobId: appended.jobId,
       publicationApproval: false,
       catalogMutation: false,
     });
