@@ -71,14 +71,21 @@ test("does not publish if mandatory audit persistence fails", async () => {
 
 test("records publisher failure without claiming publication succeeded", async () => {
   const events = [];
+  let quarantined = false;
   const result = await processPublicationCandidate({
     candidateId: "robot-publish-failure", gates: passingGates(), now: fixedNow,
     recordAudit: async event => events.push(event),
-    enqueueHumanReview: async () => {},
+    enqueueQuarantine: async () => { quarantined = true; },
     publish: async () => ({ success: false, reason: "writer unavailable" }),
   });
   assert.equal(result.decision, "PUBLICATION_FAILED");
+  assert.equal(result.publicationAttempted, true);
   assert.equal(result.publicationSucceeded, false);
   assert.equal(result.publicationActionPerformed, false);
+  assert.equal(result.publicationError, "writer unavailable");
+  assert.equal(quarantined, false);
+  assert.equal(events.filter(event => event.event === "decision").length, 1);
+  assert.equal(events.some(event => event.event === "published"), false);
   assert.equal(events.at(-1).event, "publication_failed");
+  assert.equal(events.at(-1).publicationSucceeded, false);
 });

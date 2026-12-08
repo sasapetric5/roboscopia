@@ -57,9 +57,11 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
     },
     verify: async () => {
       await ensurePrivatePaths();
+      const quarantine = await verifyPublicationAuditLog(review);
       return {
         audit: await verifyPublicationAuditLog(audit),
-        reviewQueue: await verifyPublicationAuditLog(review),
+        quarantine,
+        reviewQueue: quarantine,
       };
     },
   };
