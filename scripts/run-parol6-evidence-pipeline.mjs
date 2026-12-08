@@ -23,7 +23,8 @@ function argsFrom(argv) {
   return args;
 }
 
-// Read-only pilot runner; the matching workflow downloads the PDF ephemerally and uploads reports only.\nexport async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
+// Read-only pilot runner; the matching workflow downloads the PDF ephemerally and uploads reports only.
+export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   if (!pdfPath) throw new TypeError("A locally held PAROL6 PDF path is required.");
   const absolutePdf = resolve(pdfPath);
   const bytes = await readFile(absolutePdf);
