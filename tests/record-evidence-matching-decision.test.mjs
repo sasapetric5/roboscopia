@@ -85,3 +85,15 @@ test("rejects a tampered prior event hash chain", () => {
   tampered.events[0].decision.note = "tampered";
   assert.throws(() => appendEvidenceMatchingDecision(tampered, decision), /hash chain is invalid/);
 });
+
+test("refuses duplicate decisions and inconsistent store metadata", () => {
+  const decision = createEvidenceMatchingDecision(input, report, { decidedAt: "2026-12-08T15:00:00.000Z" });
+  const first = appendEvidenceMatchingDecision({ events: [] }, decision);
+  assert.throws(() => appendEvidenceMatchingDecision(first, decision), /Identical matching review decision already exists/);
+  assert.throws(() => appendEvidenceMatchingDecision({ ...first, headHash: "wrong" }, {
+    ...decision, outcome: "partially_supported", note: "New review finding.",
+  }), /head hash/);
+  assert.throws(() => appendEvidenceMatchingDecision({ ...first, eventCount: 0 }, {
+    ...decision, outcome: "partially_supported", note: "New review finding.",
+  }), /event count/);
+});
