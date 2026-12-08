@@ -1,5 +1,6 @@
 import { createPublicationAuditStore, verifyPublicationAuditLog } from "./publication-audit-store.mjs";
-import { mkdir, realpath } from "node:fs/promises";
+import { mkdir, realpath, readFile } from "node:fs/promises";
+import { applyOwnerQuarantineDecision, buildOwnerQuarantineReviewControls } from "./quarantine-owner-review.mjs";
 import path from "node:path";
 
 const isWithin = (root, target) => {
@@ -11,7 +12,7 @@ const isWithin = (root, target) => {
  * Builds durable audit and exception-queue callbacks for the publication controller.
  * Both logs must be outside the public site directory. Each log has one writer process.
  */
-export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath, publicRoot, publish } = {}) {
+export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath, publicRoot, publish, authorizeOwner, enqueueAutomatedRecheck } = {}) {
   if (typeof publish !== "function") throw new TypeError("publish callback is required");
   if (typeof auditPath !== "string" || typeof reviewQueuePath !== "string" ||
       typeof publicRoot !== "string" || !publicRoot.trim() || path.resolve(auditPath) === path.resolve(reviewQueuePath)) {
@@ -54,6 +55,39 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
         event: "candidate_quarantined",
       });
       return { ...result, queued: true };
+    },
+    listQuarantineItems: async () => {
+      await ensurePrivatePaths();
+      const integrity = await verifyPublicationAuditLog(review);
+      if (!integrity.valid) throw new Error("QUARANTINE_AUDIT_INTEGRITY_FAILURE");
+      const content = await readFile(review, "utf8").catch(error =>
+        error.code === "ENOENT" ? "" : Promise.reject(error));
+      const entries = content.split("\\n").filter(Boolean).map(line => JSON.parse(line));
+      const resolved = new Set(entries.filter(item => item.event === "owner_quarantine_decision").map(item => item.decisionId));
+      return entries.filter(item => item.event === "candidate_quarantined").map(item => ({
+        ...item,
+        ownerReview: resolved.has(item.decisionId)
+          ? { available: false, resolved: true, actions: [] }
+          : buildOwnerQuarantineReviewControls(item),
+      }));
+    },
+    decideQuarantinedCandidate: async ({ candidateId, decisionId, action, owner, note, now } = {}) => {
+      await ensurePrivatePaths();
+      const integrity = await verifyPublicationAuditLog(review);
+      if (!integrity.valid) throw new Error("QUARANTINE_AUDIT_INTEGRITY_FAILURE");
+      const content = await readFile(review, "utf8").catch(error =>
+        error.code === "ENOENT" ? "" : Promise.reject(error));
+      const entries = content.split("\\n").filter(Boolean).map(line => JSON.parse(line));
+      const original = entries.find(item => item.event === "candidate_quarantined" &&
+        item.candidateId === candidateId && item.decisionId === decisionId);
+      if (!original) throw new Error("QUARANTINE_ITEM_NOT_FOUND");
+      if (entries.some(item => item.event === "owner_quarantine_decision" && item.decisionId === decisionId)) {
+        throw new Error("QUARANTINE_ALREADY_RESOLVED");
+      }
+      return applyOwnerQuarantineDecision({
+        quarantineItem: original, action, owner, note, now,
+        authorizeOwner, recordAudit: appendReview, enqueueAutomatedRecheck,
+      });
     },
     verify: async () => {
       await ensurePrivatePaths();

@@ -58,3 +58,71 @@ test("rechecks real audit and review directory paths before writing", async () =
     }), /PUBLICATION_PRIVATE_PATH_VIOLATION/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("lists legally cleared owner-review items and records decisions against exact queue entries", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-owner-review-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    await mkdir(publicRoot, { recursive: true });
+    let recheckRequest;
+    const runtime = createFileBackedPublicationRuntime({
+      publicRoot,
+      auditPath: path.join(dir, "private", "audit.jsonl"),
+      reviewQueuePath: path.join(dir, "private", "review.jsonl"),
+      publish: async () => ({ success: true }),
+      authorizeOwner: async ({ owner }) => owner === "site-owner",
+      enqueueAutomatedRecheck: async request => { recheckRequest = request; return { queued: true }; },
+    });
+    const gates = Object.fromEntries(REQUIRED_PUBLICATION_GATES.map(name => [name, { status: "passed" }]));
+    gates.facts = { status: "failed", reasonCodes: ["MODEL_IDENTITY_CONFLICT"] };
+    const queued = await processPublicationCandidate({
+      candidateId: "robot-owner-review", gates, now: "2026-12-08T12:00:00.000Z", ...runtime,
+    });
+    assert.equal(queued.releaseEligible, true);
+    const items = await runtime.listQuarantineItems();
+    assert.equal(items.length, 1);
+    assert.equal(items[0].ownerReview.available, true);
+    const decision = await runtime.decideQuarantinedCandidate({
+      candidateId: "robot-owner-review", decisionId: queued.decisionId,
+      action: "request_automated_recheck", owner: "site-owner",
+      note: "Reassess the unresolved model identity.",
+      now: "2026-12-08T12:01:00.000Z",
+    });
+    assert.equal(decision.recheckQueued, true);
+    assert.equal(recheckRequest.publicationApproval, false);
+    assert.equal((await runtime.listQuarantineItems())[0].ownerReview.resolved, true);
+    await assert.rejects(runtime.decideQuarantinedCandidate({
+      candidateId: "robot-owner-review", decisionId: queued.decisionId,
+      action: "keep_quarantined", owner: "site-owner", note: "duplicate",
+    }), /QUARANTINE_ALREADY_RESOLVED/);
+    const integrity = await runtime.verify();
+    assert.equal(integrity.quarantine.valid, true);
+    assert.equal(integrity.quarantine.entries, 2);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("runtime never offers owner controls for a rights-restricted quarantine entry", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-rights-restricted-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    await mkdir(publicRoot, { recursive: true });
+    const runtime = createFileBackedPublicationRuntime({
+      publicRoot, auditPath: path.join(dir, "private", "audit.jsonl"),
+      reviewQueuePath: path.join(dir, "private", "review.jsonl"),
+      publish: async () => ({ success: true }),
+      authorizeOwner: async () => true,
+      enqueueAutomatedRecheck: async () => ({ queued: true }),
+    });
+    const gates = Object.fromEntries(REQUIRED_PUBLICATION_GATES.map(name => [name, { status: "passed" }]));
+    gates.media_rights = { status: "failed", reasonCodes: ["RIGHTS_DENIED"] };
+    const queued = await processPublicationCandidate({
+      candidateId: "robot-rights-restricted", gates, now: "2026-12-08T12:00:00.000Z", ...runtime,
+    });
+    assert.equal(queued.releaseEligible, false);
+    assert.equal((await runtime.listQuarantineItems())[0].ownerReview.available, false);
+    await assert.rejects(runtime.decideQuarantinedCandidate({
+      candidateId: "robot-rights-restricted", decisionId: queued.decisionId,
+      action: "request_automated_recheck", owner: "owner", note: "retry",
+    }), /OWNER_REVIEW_NOT_AVAILABLE/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
