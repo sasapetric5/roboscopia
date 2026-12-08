@@ -2,22 +2,25 @@ import { evaluatePublicationReadiness } from "./publication-readiness-engine.mjs
 
 /** Autonomous, fail-closed publication orchestration for one candidate. */
 export async function processPublicationCandidate({
-  candidateId, gates, publish, recordAudit, enqueueHumanReview,
+  candidateId, gates, publish, recordAudit, enqueueQuarantine,
   now = new Date().toISOString(),
 } = {}) {
   if (typeof candidateId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,119}$/i.test(candidateId)) {
     throw new TypeError("candidateId must be a stable non-empty identifier");
   }
   if (typeof publish !== "function" || typeof recordAudit !== "function" ||
-      typeof enqueueHumanReview !== "function") {
-    throw new TypeError("publish, recordAudit and enqueueHumanReview callbacks are required");
+      typeof enqueueQuarantine !== "function") {
+    throw new TypeError("publish, recordAudit and enqueueQuarantine callbacks are required");
   }
   const readiness = evaluatePublicationReadiness({ pageId: candidateId, gates, now });
   const decision = readiness.decision === "publish" ? "AUTO_PUBLISH"
-    : readiness.decision === "needs_verification" ? "HUMAN_REVIEW" : "BLOCKED";
+    : readiness.decision === "needs_verification" ? "QUARANTINED" : "BLOCKED";
+  const failedGates = readiness.gates.filter(gate => gate.status === "failed" || gate.status === "quarantine");
+  const releaseEligible = failedGates.length === 0 &&
+    readiness.gates.find(gate => gate.name === "media_rights")?.status === "passed";
   const audit = {
     schemaVersion: "1.0.0", candidateId, decisionId: readiness.decisionId,
-    decision, readiness, humanReviewRequired: decision !== "AUTO_PUBLISH",
+    decision, readiness, humanReviewRequired: false, quarantineRequired: decision !== "AUTO_PUBLISH",
     publicationAttempted: false, publicationSucceeded: false, generatedAt: now,
   };
 
@@ -25,13 +28,17 @@ export async function processPublicationCandidate({
   await recordAudit({ ...audit, event: "decision" });
 
   if (decision !== "AUTO_PUBLISH") {
-    await enqueueHumanReview({
+    await enqueueQuarantine({
       candidateId, decisionId: readiness.decisionId, generatedAt: now,
-      event: "review_enqueued", decision,
+      event: "candidate_quarantined", decision,
+      quarantineClass: releaseEligible ? "reviewable" : "restricted",
+      releaseEligible,
       reasonCodes: readiness.reasonCodes,
-      gates: readiness.gates, priority: decision === "BLOCKED" ? "critical" : "normal",
+      gates: readiness.gates,
+      priority: decision === "BLOCKED" ? "critical" : "normal",
     });
-    return { ...audit, queueCreated: true, publicationActionPerformed: false };
+    return { ...audit, queueCreated: true, quarantineCreated: true,
+      releaseEligible, publicationActionPerformed: false };
   }
 
   const result = await publish({ candidateId, decisionId: readiness.decisionId });

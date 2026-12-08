@@ -38,18 +38,20 @@ export function createFileBackedPublicationRuntime({ auditPath, reviewQueuePath,
   return {
     publish,
     recordAudit,
-    enqueueHumanReview: async item => {
+    enqueueQuarantine: async item => {
       await ensurePrivatePaths();
       const result = await appendReview({
         schemaVersion: "1.0.0",
         candidateId: item.candidateId,
         decisionId: item.decisionId,
         decision: item.decision,
+        quarantineClass: item.quarantineClass,
+        releaseEligible: item.releaseEligible,
         reasonCodes: item.reasonCodes,
         gates: item.gates,
         priority: item.priority,
         generatedAt: item.generatedAt,
-        event: "review_enqueued",
+        event: "candidate_quarantined",
       });
       return { ...result, queued: true };
     },

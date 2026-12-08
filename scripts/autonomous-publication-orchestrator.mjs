@@ -14,7 +14,7 @@ export async function runAutonomousPublication({
   qualityGates = {},
   publish,
   recordAudit,
-  enqueueHumanReview,
+  enqueueQuarantine,
   now,
 } = {}) {
   const gateReport = buildAutonomousPublicationGates({
@@ -30,7 +30,7 @@ export async function runAutonomousPublication({
     gates: gateReport.gates,
     publish,
     recordAudit,
-    enqueueHumanReview,
+    enqueueQuarantine,
     now,
   });
   return { gateReport, publication };

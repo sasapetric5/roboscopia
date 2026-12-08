@@ -11,7 +11,7 @@ test("automatically publishes when every required gate passes without human appr
   const result = await processPublicationCandidate({
     candidateId: "robot-spot", gates: passingGates(), now: fixedNow,
     recordAudit: async event => events.push(event),
-    enqueueHumanReview: async item => events.push({ event: "review", ...item }),
+    enqueueQuarantine: async item => events.push({ event: "quarantine", ...item }),
     publish: async () => ({ success: true, reference: "catalog:robot-spot", publishedAt: fixedNow }),
   });
   assert.equal(result.decision, "AUTO_PUBLISH");
@@ -23,7 +23,7 @@ test("automatically publishes when every required gate passes without human appr
   assert.equal(events.some(event => event.event === "review"), false);
 });
 
-test("routes incomplete evidence to human review and never calls publisher", async () => {
+test("quarantines incomplete evidence without requiring human review", async () => {
   const gates = passingGates();
   gates.facts = { status: "needs_verification", reasonCodes: ["FACT_IDENTITY_UNCLEAR"] };
   let published = false;
@@ -34,8 +34,8 @@ test("routes incomplete evidence to human review and never calls publisher", asy
     enqueueHumanReview: async item => { queued = item.decision === "HUMAN_REVIEW"; },
     publish: async () => { published = true; return { success: true }; },
   });
-  assert.equal(result.decision, "HUMAN_REVIEW");
-  assert.equal(result.humanReviewRequired, true);
+  assert.equal(result.decision, "QUARANTINED");
+  assert.equal(result.humanReviewRequired, false);
   assert.equal(result.publicationActionPerformed, false);
   assert.equal(queued, true);
   assert.equal(published, false);

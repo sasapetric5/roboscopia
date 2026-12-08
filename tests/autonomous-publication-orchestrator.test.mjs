@@ -29,7 +29,7 @@ const callbacks = () => {
   return {
     events,
     recordAudit: async event => events.push(event),
-    enqueueHumanReview: async item => events.push({ event: "review", ...item }),
+    enqueueQuarantine: async item => events.push({ event: "quarantine", ...item }),
   };
 };
 
@@ -45,7 +45,7 @@ test("runs all ten gates and automatically publishes when all verified reports p
   assert.equal(result.gateReport.gates.media_rights.status, "passed");
   assert.equal(result.publication.decision, "AUTO_PUBLISH");
   assert.equal(result.publication.publicationSucceeded, true);
-  assert.equal(state.events.some(event => event.event === "review_enqueued"), false);
+  assert.equal(state.events.some(event => event.event === "candidate_quarantined"), false);
 });
 
 test("keeps new claims out of publication until evidence is supported", async () => {
@@ -59,7 +59,7 @@ test("keeps new claims out of publication until evidence is supported", async ()
     publish: async () => { published = true; return { success: true }; },
     now: "2026-12-07T19:00:00.000Z",
   });
-  assert.equal(result.publication.decision, "HUMAN_REVIEW");
+  assert.equal(result.publication.decision, "QUARANTINED");
   assert.equal(result.publication.publicationActionPerformed, false);
   assert.equal(published, false);
   assert.equal(state.events.some(event => event.event === "review_enqueued"), true);

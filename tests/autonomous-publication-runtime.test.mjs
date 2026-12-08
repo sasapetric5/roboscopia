@@ -23,12 +23,12 @@ test("persists decisions and exceptions in separate verifiable private logs", as
     const result = await processPublicationCandidate({
       candidateId: "robot-review", gates, now: "2026-12-07T18:00:00.000Z", ...runtime,
     });
-    assert.equal(result.decision, "HUMAN_REVIEW");
+    assert.equal(result.decision, "QUARANTINED");
     const integrity = await runtime.verify();
     assert.equal(integrity.audit.valid, true);
     assert.equal(integrity.audit.entries, 1);
-    assert.equal(integrity.reviewQueue.valid, true);
-    assert.equal(integrity.reviewQueue.entries, 1);
+    assert.equal(integrity.quarantine.valid, true);
+    assert.equal(integrity.quarantine.entries, 1);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
