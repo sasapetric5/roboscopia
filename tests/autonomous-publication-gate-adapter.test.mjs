@@ -127,3 +127,104 @@ test("does not let a scoped approval override a conflicting direct rights decisi
   });
   assert.equal(result.gates.media_rights.status, "failed");
 });
+
+
+test("verified CC0 asset passes the media operation engine and exact publication media gate", async () => {
+  const { evaluateMediaOperationScope } = await import("../scripts/media-operation-scope-engine.mjs");
+  const now = "2026-12-08T12:00:00.000Z";
+  const sha256 = "a".repeat(64);
+  const evidenceHash = "b".repeat(64);
+  const source = {
+    id: "src-1",
+    authorityTier: "independent_primary",
+    reviewStatus: "verified",
+    rights: {
+      processingPermitted: true,
+      automatedAccessPermitted: true,
+      redistributionPermitted: "unknown",
+      reviewedBy: "rights-reviewer",
+      reviewedAt: "2026-12-01T00:00:00.000Z",
+      basis: "Reviewed source access and rights record"
+    }
+  };
+  const scopedEvidence = {
+    assetId: "asset-1",
+    url: "https://rights.example/asset-evidence",
+    sha256: evidenceHash,
+    locator: "Asset rights record, section 1",
+    reviewer: "rights-reviewer",
+    basis: "Exact asset permission review",
+    reviewedAt: "2026-12-01T00:00:00.000Z",
+    permitted: true
+  };
+  const document = {
+    id: "doc-1",
+    sourceId: "src-1",
+    assetId: "asset-1",
+    mediaType: "image",
+    url: "https://media.example/robot.jpg",
+    sha256,
+    rightsEvidence: {
+      documentId: "doc-1",
+      assetId: "asset-1",
+      documentUrl: "https://media.example/robot.jpg",
+      url: "https://rights.example/cc0-record",
+      sha256: evidenceHash,
+      documentSha256: sha256,
+      locator: "CC0 deed and asset record",
+      evidenceKind: "official_asset_license",
+      licenseId: "CC0-1.0",
+      permissions: {
+        publicDisplay: true,
+        commercialUse: true,
+        download: true,
+        process: true,
+        derivative: true,
+        redistribute: true,
+        automatedAccess: true
+      },
+      mediaOperationScope: {
+        commercial_display: scopedEvidence
+      },
+      rightsholderAuthority: {
+        ...scopedEvidence,
+        status: "verified"
+      },
+      thirdPartyRights: {
+        ...scopedEvidence,
+        status: "cleared"
+      },
+      securityReview: {
+        status: "passed",
+        assetId: "asset-1",
+        contentSha256: sha256,
+        malwareScanPassed: true,
+        fileTypeVerified: true,
+        scannedAt: "2026-12-07T00:00:00.000Z"
+      }
+    }
+  };
+  const decision = evaluateMediaOperationScope({
+    source,
+    document,
+    operation: "commercial_display",
+    context: { commercialUse: true, attributionProvided: false },
+    now
+  });
+  assert.equal(decision.status, "APPROVED", decision.reasonCodes.join(","));
+  assert.deepEqual(decision.dependencyDecisions.map(item => item.status), ["APPROVED", "APPROVED"]);
+  assert.equal(decision.publicationEligible, false);
+  assert.equal(decision.catalogMutationAllowed, false);
+
+  const result = buildAutonomousPublicationGates({
+    candidate,
+    sourceVerificationReport,
+    matchingReport,
+    mediaOperationDecisions: [decision],
+    qualityGates
+  });
+  assert.equal(result.gates.media_rights.status, "passed");
+  assert.equal(result.metrics.mediaAssetsRightsCleared, 1);
+  assert.equal(result.policy.catalogMutationAllowed, false);
+  assert.equal(Object.values(result.gates).every(item => item.status === "passed"), true);
+});
