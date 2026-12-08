@@ -38,7 +38,7 @@ test("English query ranks matching applications", () => {
 });
 test("Serbian category wording expands to canonical English category", () => {
   assert.equal(runtime.search("humanoidni")[0].id, "h1");
-  assert.equal(runtime.search("četvoronožni")[0].id, "go2");
+  assert.deepEqual(new Set(runtime.search("četvoronožni").map(item => item.id)), new Set(["spot","go2"]));
 });
 test("cobot synonym finds collaborative robot profile", () => {
   assert.equal(runtime.search("cobot")[0].id, "ur5e");
