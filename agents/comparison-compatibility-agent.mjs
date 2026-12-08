@@ -15,7 +15,7 @@ const keyOf = c => typeof c.specificationId === "string" && c.specificationId.tr
 const reviewed = c => plain(c.humanReview) && c.humanReview.outcome === "supported" &&
   typeof c.humanReview.reviewer === "string" && !!c.humanReview.reviewer.trim() &&
   typeof c.humanReview.reviewedAt === "string" && !!c.humanReview.reviewedAt.trim();
-const normalizedCondition = value => typeof value === "string" ? value.trim().replace(/\\s+/g," ").toLowerCase() : "";
+const normalizedCondition = value => typeof value === "string" ? value.trim().replace(/\s+/g," ").toLowerCase() : "";
 function compare(a,b) {
   const evidenceStatus = reviewed(a) && reviewed(b) ? "both_human_reviewed" :
     reviewed(a) ? "left_human_reviewed" : reviewed(b) ? "right_human_reviewed" : "neither_human_reviewed";
