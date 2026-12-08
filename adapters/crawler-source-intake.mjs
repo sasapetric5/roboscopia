@@ -35,19 +35,48 @@ function validReviewedRights(source) {
     typeof rights?.basis === "string" && rights.basis.trim();
 }
 
+/** Resolves source identity by exact canonical URL only; hostnames never establish trust. */
+export function resolveCrawlerSourceIdentity({ url, sourceRegistry } = {}) {
+  const normalizedUrl = canonicalHttps(url);
+  if (!normalizedUrl) {
+    return { status: "invalid_url", normalizedUrl: null, source: null, sourceId: null, reviewStatus: null, matchCount: 0 };
+  }
+  const sources = Array.isArray(sourceRegistry?.sources) ? sourceRegistry.sources : [];
+  const matches = sources.filter(source =>
+    [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === normalizedUrl));
+  if (matches.length > 1) {
+    return { status: "ambiguous", normalizedUrl, source: null, sourceId: null, reviewStatus: null, matchCount: matches.length };
+  }
+  if (matches.length === 0) {
+    return { status: "unregistered", normalizedUrl, source: null, sourceId: null, reviewStatus: null, matchCount: 0 };
+  }
+  const source = matches[0];
+  const reviewStatus = source.reviewStatus ?? "missing";
+  const status = reviewStatus === "verified"
+    ? "registered_verified"
+    : ["reviewed_restrictions_identified", "rejected", "outdated"].includes(reviewStatus)
+      ? "registered_restricted"
+      : ["not_reviewed", "in_review"].includes(reviewStatus)
+        ? "registered_unreviewed"
+        : "registered_status_unknown";
+  return { status, normalizedUrl, source, sourceId: source.id ?? null, reviewStatus, matchCount: 1 };
+}
+
 /** Exact URL match only; robots permission is an independent mandatory input. */
 export function authorizeRoboscopiaCrawlSeed({ url, sourceRegistry, robotsAllowed = false } = {}) {
   const normalized = canonicalHttps(url);
   if (!normalized || !Array.isArray(sourceRegistry?.sources) || robotsAllowed !== true) {
     return { allowed: false, code: "CRAWL_SOURCE_OR_ROBOTS_NOT_CLEARED" };
   }
-  const matches = sourceRegistry.sources.filter(source =>
-    [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === normalized));
-  if (matches.length !== 1) {
-    return { allowed: false, code: matches.length ? "CRAWL_SOURCE_AMBIGUOUS" : "CRAWL_SOURCE_NOT_REGISTERED" };
+  const resolution = resolveCrawlerSourceIdentity({ url: normalized, sourceRegistry });
+  if (resolution.status === "ambiguous") {
+    return { allowed: false, code: "CRAWL_SOURCE_AMBIGUOUS" };
   }
-  const source = matches[0];
-  if (!validReviewedRights(source)) {
+  if (resolution.status === "unregistered" || resolution.status === "invalid_url") {
+    return { allowed: false, code: "CRAWL_SOURCE_NOT_REGISTERED" };
+  }
+  const source = resolution.source;
+  if (resolution.status !== "registered_verified" || !validReviewedRights(source)) {
     return { allowed: false, code: "CRAWL_SOURCE_RIGHTS_NOT_CLEARED", sourceId: source.id ?? null };
   }
   return { allowed: true, sourceId: source.id, sourceAuthority: source.authorityTier };
@@ -92,9 +121,8 @@ export function prepareCrawlerEvidenceIntake({
       return null;
     }
     seenUrls.set(duplicateKey, candidateId);
-    const matches = sources.filter(source =>
-      [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === url));
-    const source = matches.length === 1 ? matches[0] : null;
+    const sourceResolution = resolveCrawlerSourceIdentity({ url, sourceRegistry });
+    const source = sourceResolution.source;
     const document = documentByUrl[url] ?? null;
     const text = record.markdown.replace(/\u0000/g, "").slice(0, 20_000);
     // This is the SHA-256 of the exact crawler Markdown capture passed to extraction.
@@ -126,7 +154,7 @@ export function prepareCrawlerEvidenceIntake({
     } else if (!source) {
       rightsDecision = {
         status: "QUARANTINED",
-        reasonCodes: [matches.length > 1 ? "SOURCE_REGISTRY_MATCH_AMBIGUOUS" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
+        reasonCodes: [sourceResolution.status === "ambiguous" ? "SOURCE_REGISTRY_MATCH_AMBIGUOUS" : "SOURCE_REGISTRY_MATCH_REQUIRED"],
         catalogMutationAllowed: false,
       };
     } else if (!document) {
@@ -189,7 +217,9 @@ export function prepareCrawlerEvidenceIntake({
         sourceId: source?.id ?? null,
         url,
         title: typeof record.title === "string" ? record.title.slice(0, 300) : null,
-        status: source ? "registered_source_reference" : matches.length > 1 ? "ambiguous_source_match" : "new_source_candidate",
+        status: source ? "registered_source_reference" : sourceResolution.status === "ambiguous" ? "ambiguous_source_match" : "new_source_candidate",
+        identityStatus: sourceResolution.status,
+        registryReviewStatus: sourceResolution.reviewStatus,
         reviewStatus: "pending",
       },
       document: {
