@@ -12,7 +12,7 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 function registeredLocatorPages(evidencePackage) {
   const pages = new Set();
-  const pattern = /pp?\\.\\s*(\\d+)(?:\\s*[–—-]\\s*(\\d+))?/gi;
+  const pattern = /pp?\.\s*(\d+)(?:\s*[–—-]\s*(\d+))?/gi;
   for (const claim of evidencePackage.extraction.claims) {
     for (const match of String(claim.locator ?? "").matchAll(pattern)) {
       const start = Number(match[1]);
@@ -65,7 +65,7 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   if (!stdout.trim()) throw new Error("No selectable PDF text was extracted; OCR is not enabled in this pilot.");
   const canonicalSource = db.sources.find((item) => item.id === evidencePackage.document.sourceId);
   if (!canonicalSource) throw new Error("Registered PAROL6 canonical source was not found.");
-  const extractionReport = extractEvidenceCandidates({
+  let extractionReport = extractEvidenceCandidates({
     text: stdout,
     documentContentType: "application/pdf",
     documentSha256: actualSha,
