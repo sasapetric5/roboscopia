@@ -122,22 +122,36 @@ jobs:
           pilot_package_count=1 if parol6_candidates.get("document",{}).get("documentId") and matching_queue.get("counts",{}).get("total",0)>0 else 0
           package_count=automated_package_count+pilot_package_count
           counts=matching.get("counts", {})
+          owner_review_actionable=sum(
+              1 for item in matching_queue.get("items", [])
+              if item.get("ownerReview", {}).get("available") is True
+          )
           if package_count == 0 or counts.get("candidates", 0) == 0:
               status="BLOCKED_NO_EVIDENCE"
               reason="No validated automated or pilot evidence package with extracted candidates is available."
+          elif owner_review_actionable:
+              status="OWNER_EXCEPTION_REVIEW_AVAILABLE"
+              reason="Only legally cleared quarantine exceptions are eligible for owner attention; no routine claim-by-claim review is requested."
           elif queue.get("counts", {}).get("open", 0) or matching_queue.get("counts", {}).get("open", 0) or verification.get("counts", {}).get("quarantined", 0):
-              status="REVIEW_REQUIRED"
-              reason="Evidence packages and candidates exist; human review or quarantined claims remain, so publication is blocked."
+              status="AUTOMATED_QUARANTINE"
+              reason="Automation has retained unresolved candidates. Owner action is not requested because publication-rights and media-rights clearance has not been established."
           else:
-              status="HUMAN_VALIDATION_REQUIRED"
-              reason="Automated checks completed; human source, rights and claim review is still required before readiness can be approved."
+              status="AUTOMATED_GATES_CLEAR"
+              reason="Automated checks are clear. Owner attention is requested only for legally cleared quarantine exceptions, never for routine specifications."
           report={
             "schemaVersion":"1.0.0",
             "status":status,
             "reason":reason,
             "executionStatus":"completed",
             "catalogMutation":False,
+            "ownerReviewPolicy":{
+              "routineClaimByClaimHumanReview":False,
+              "ownerReviewOnlyForRightsClearedQuarantineExceptions":True,
+              "requiredRightsGates":["publication_rights","media_rights"],
+              "ownerMayBypassPublicationGates":False
+            },
             "metrics":{
+              "ownerReviewActionable":owner_review_actionable,
               "catalogRecords":audit.get("recordCount",0),
               "auditErrors":audit.get("counts",{}).get("error"),
               "auditWarnings":audit.get("counts",{}).get("warning"),

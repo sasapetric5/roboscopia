@@ -115,3 +115,20 @@ The complete product direction and detailed requirements are maintained in [PROD
 ## 5. Governing source standard
 
 The source-authority, claim-specific evidence, accreditation, certification, research, rights and selective-acquisition rules for Phase 1 are defined in [Technical Data Source Standard](TECHNICAL_DATA_SOURCE_STANDARD.md). This standard governs source classification and public attribution. It does not waive any of the Phase 1 exit conditions above.
+
+
+## 7. Approved owner-review policy — quarantine exceptions only (8 December 2026)
+
+This section supersedes any earlier checklist wording that could be read as
+requiring the owner to manually review every claim, extracted specification,
+matching candidate or routine evidence record.
+
+- Routine specification extraction, matching, validation and publication-readiness checks are automated. There is no mandatory owner approval for each claim or manufacturer-stated value.
+- The 21-item PAROL6 matching queue is an automated evidence-processing exception ledger, not a task list requiring the owner to inspect 21 specifications. Its open count must not be reported as 21 owner reviews required.
+- The owner sees an actionable exception only when the candidate is quarantined for a non-rights reason AND both independent legal gates have passed: document/content publication rights and exact media publication rights (where media is present).
+- If either rights gate is missing, unknown, restricted or failed, the candidate remains in restricted quarantine. No owner action can release it or override that legal result.
+- For a legally cleared exception, the owner may request another automated evaluation, keep the candidate quarantined, or reject it. These decisions are audited and never directly approve publication, alter facts, or bypass any readiness gate.
+- Automated re-evaluation must resolve the remaining factual, provenance, model/configuration, quality or security blockers. Only the normal publication controller can publish, and only after every required gate passes.
+- The readiness report must distinguish automated quarantine backlog from owner-actionable exceptions. A nonzero internal matching queue is not, by itself, a request for human review.
+
+**Operational rule:** the owner's manual role is limited to the legally cleared exception items explicitly surfaced by the quarantine system. No routine claim-by-claim review is requested.
