@@ -73,3 +73,53 @@ test("uses a stable safe audit identity when source identifiers are not filesyst
   assert.match(events[0].candidateId, /^claim-[a-f0-9]{24}$/);
   assert.match(events[0].decisionId, /^review-[a-f0-9]{24}$/);
 });
+
+test("records deterministic machine triage separately from human resolution and publication approval", async () => {
+  const events = [];
+  const adapter = createEvidenceReviewAuditAdapter({ recordAudit: async event => events.push(event) });
+  const queued = item();
+  const result = await adapter.recordAutomaticallyTriaged(queued, {
+    generatedAt: now,
+    ruleId: "evidence.match.no_candidate.v1",
+    disposition: "deferred",
+    reasonCodes: ["NO_MATCHING_EVIDENCE", "RETRY_AFTER_SOURCE_REFRESH"],
+  });
+  assert.equal(result, undefined);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].event, "review_auto_triaged");
+  assert.equal(events[0].decision, "AUTO_DEFERRED");
+  assert.equal(events[0].triage.ruleId, "evidence.match.no_candidate.v1");
+  assert.deepEqual(events[0].triage.reasonCodes, ["NO_MATCHING_EVIDENCE", "RETRY_AFTER_SOURCE_REFRESH"]);
+  assert.equal(events[0].policy.humanReviewRequired, false);
+  assert.equal(events[0].policy.automaticApproval, false);
+  assert.equal(events[0].policy.publicationEligible, false);
+  assert.equal(events[0].policy.catalogMutationAllowed, false);
+});
+
+test("machine triage can escalate exceptions but cannot mark them approved", async () => {
+  const events = [];
+  const adapter = createEvidenceReviewAuditAdapter({ recordAudit: async event => events.push(event) });
+  await adapter.recordAutomaticallyTriaged(item(), {
+    generatedAt: now, ruleId: "evidence.match.ambiguous.v1",
+    disposition: "escalated", reasonCodes: ["AMBIGUOUS_MATCH"],
+  });
+  assert.equal(events[0].decision, "EXCEPTION_ESCALATED");
+  assert.equal(events[0].policy.humanReviewRequired, true);
+  assert.equal(events[0].policy.automaticApproval, false);
+});
+
+test("rejects unsafe or incomplete automatic triage instructions", async () => {
+  const adapter = createEvidenceReviewAuditAdapter({ recordAudit: async () => ({ appended: true }) });
+  await assert.rejects(adapter.recordAutomaticallyTriaged(item(), {
+    generatedAt: now, ruleId: "bad rule", disposition: "deferred", reasonCodes: ["NO_MATCH"],
+  }), /stable policy identifier/);
+  await assert.rejects(adapter.recordAutomaticallyTriaged(item(), {
+    generatedAt: now, ruleId: "policy.v1", disposition: "approved", reasonCodes: ["APPROVED"],
+  }), /disposition must be/);
+  await assert.rejects(adapter.recordAutomaticallyTriaged(item(), {
+    generatedAt: now, ruleId: "policy.v1", disposition: "deferred", reasonCodes: [],
+  }), /one or more stable reason codes/);
+  await assert.rejects(adapter.recordAutomaticallyTriaged({ ...item(), catalogMutationAllowed: true }, {
+    generatedAt: now, ruleId: "policy.v1", disposition: "deferred", reasonCodes: ["NO_MATCH"],
+  }), /review-required, catalog-safe item/);
+});

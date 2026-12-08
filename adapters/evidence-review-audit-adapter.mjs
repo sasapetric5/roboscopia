@@ -62,6 +62,47 @@ export function createEvidenceReviewAuditAdapter({ recordAudit } = {}) {
       });
     },
 
+
+    async recordAutomaticallyTriaged(item, { generatedAt, ruleId, disposition, reasonCodes } = {}) {
+      const identity = auditIdentity(item);
+      const timestamp = validTimestamp(generatedAt);
+      if (item.reviewRequired !== true || item.catalogMutationAllowed !== false) {
+        throw new Error("automatic triage requires a review-required, catalog-safe item");
+      }
+      if (typeof ruleId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(ruleId)) {
+        throw new TypeError("ruleId must be a stable policy identifier");
+      }
+      const allowedDispositions = new Set(["deferred", "rejected", "escalated"]);
+      if (!allowedDispositions.has(disposition)) {
+        throw new TypeError("disposition must be deferred, rejected or escalated");
+      }
+      if (!Array.isArray(reasonCodes) || reasonCodes.length === 0 ||
+          reasonCodes.some(code => typeof code !== "string" || !/^[A-Z0-9][A-Z0-9_]{0,79}$/.test(code))) {
+        throw new TypeError("automatic triage requires one or more stable reason codes");
+      }
+      return recordAudit({
+        schemaVersion: "1.0.0",
+        ...identity,
+        event: "review_auto_triaged",
+        decision: disposition === "deferred" ? "AUTO_DEFERRED"
+          : disposition === "rejected" ? "AUTO_REJECTED" : "EXCEPTION_ESCALATED",
+        generatedAt: timestamp,
+        triage: {
+          disposition,
+          ruleId,
+          reasonCodes: [...new Set(reasonCodes)],
+          matchStatus: item.matchStatus ?? null,
+          field: item.field ?? null,
+        },
+        policy: {
+          machineTriage: true,
+          humanReviewRequired: disposition === "escalated",
+          automaticApproval: false,
+          publicationEligible: false,
+          catalogMutationAllowed: false,
+        },
+      });
+    },
     async recordResolved(item, { generatedAt } = {}) {
       const identity = auditIdentity(item);
       const timestamp = validTimestamp(generatedAt);
