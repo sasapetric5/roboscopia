@@ -7,6 +7,22 @@ The deterministic page-level gate is implemented in `scripts/publication-readine
 1. `content`
 2. `facts`
 3. `provenance`
+4. `publication_rights` — explicit document-scoped public-display/publication permission from the Rights Decision Engine; PROCESS permission alone does not pass.
+5. `media_rights` — exact-asset public-display/commercial-display rights.
+6. `seo`
+7. `internal_links`
+8. `external_sources`
+9. `security`
+10. `duplicates`
+11. `freshness`
+
+The publication-rights and media-rights gates are independent. An owner exception review is offered only when both have passed. A missing report is pending and cannot unlock owner controls.
+
+<!-- previous gate list superseded by the 11-gate policy above -->
+
+1. `content`
+2. `facts`
+3. `provenance`
 4. `media_rights`
 5. `seo`
 6. `internal_links`

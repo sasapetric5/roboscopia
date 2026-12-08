@@ -23,7 +23,7 @@ const rightsDecisions = [{
   assetId: "asset-1", operation: "PUBLIC_DISPLAY",
   decision: { status: "APPROVED", operation: "PUBLIC_DISPLAY", evidence: { assetId: "asset-1", documentId: "doc-1", evidenceSha256: "a".repeat(64) } },
 }];
-const qualityGates = Object.fromEntries(["content", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"].map(name => [name, { status: "passed" }]));
+const qualityGates = Object.fromEntries(["content", "publication_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"].map(name => [name, { status: "passed" }]));
 const callbacks = () => {
   const events = [];
   return {
@@ -33,7 +33,7 @@ const callbacks = () => {
   };
 };
 
-test("runs all ten gates and automatically publishes when all verified reports pass", async () => {
+test("runs all eleven gates and automatically publishes when all verified reports pass", async () => {
   const state = callbacks();
   const result = await runAutonomousPublication({
     candidate, sourceVerificationReport, matchingReport, rightsDecisions, qualityGates,
@@ -43,6 +43,7 @@ test("runs all ten gates and automatically publishes when all verified reports p
   });
   assert.equal(result.gateReport.gates.facts.status, "passed");
   assert.equal(result.gateReport.gates.media_rights.status, "passed");
+  assert.equal(result.gateReport.gates.publication_rights.status, "passed");
   assert.equal(result.publication.decision, "AUTO_PUBLISH");
   assert.equal(result.publication.publicationSucceeded, true);
   assert.equal(state.events.some(event => event.event === "candidate_quarantined"), false);

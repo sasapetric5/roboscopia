@@ -17,7 +17,7 @@ const docSha = "b".repeat(64);
 const evidenceSha = "c".repeat(64);
 
 const qualityGates = Object.fromEntries(
-  ["content", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"]
+  ["content", "publication_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"]
     .map(name => [name, { status: "passed" }])
 );
 
@@ -229,7 +229,7 @@ async function createIntegrationFixture() {
   };
 }
 
-test("publishes candidate passing all 10 gates through real atomic publisher and persists to canonical catalog", async () => {
+test("publishes candidate passing all 11 gates through real atomic publisher and persists to canonical catalog", async () => {
   const f = await createIntegrationFixture();
   try {
     const s = buildScenario();
@@ -510,7 +510,7 @@ test("refuses atomic publication when readiness-time catalog snapshot is missing
     const s = buildScenario();
     const publisher = createAtomicCatalogPublisherAdapter({ catalogPath: f.catalogPath, lockPath: f.lockPath, publicRoot: f.publicRoot, validateCatalog: validateCanonicalCatalog });
     const readiness = { decision: "publish", publishEligible: true, pageId: s.candidate.id, decisionId: "a".repeat(32),
-      gates: ["content", "facts", "provenance", "media_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"].map(name => ({ name, status: "passed" })) };
+      gates: ["content", "facts", "provenance", "publication_rights", "media_rights", "seo", "internal_links", "external_sources", "security", "duplicates", "freshness"].map(name => ({ name, status: "passed" })) };
     const result = await publisher({ readiness, record: s.record, candidate: s.candidate, sourceVerificationReport: s.sourceVerificationReport, mediaOperationDecisions: s.mediaOperationDecisions });
     assert.equal(result.success, false);
     assert.equal(result.publicationAttempted, false);
