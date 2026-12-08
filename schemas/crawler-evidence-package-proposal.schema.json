@@ -83,6 +83,7 @@
         "captureRepresentation"
       ],
       "properties": {
+        "documentId": { "type": ["string", "null"] },
         "sha256": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{64}$"
@@ -138,6 +139,7 @@
             "null"
           ]
         },
+        "manufacturerId": { "type": ["string", "null"] },
         "modelMentionStatus": {
           "enum": [
             "not_checked",
