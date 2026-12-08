@@ -89,3 +89,40 @@ test("records publisher failure without claiming publication succeeded", async (
   assert.equal(events.at(-1).event, "publication_failed");
   assert.equal(events.at(-1).publicationSucceeded, false);
 });
+
+test("offers owner review when rights pass despite a non-rights hard blocker", async () => {
+  const gates = passingGates();
+  gates.facts = { status: "failed", reasonCodes: ["MODEL_IDENTITY_CONFLICT"] };
+  let queued;
+  let published = false;
+  const result = await processPublicationCandidate({
+    candidateId: "robot-facts-conflict", gates, now: fixedNow,
+    recordAudit: async () => {},
+    enqueueQuarantine: async item => { queued = item; },
+    publish: async () => { published = true; return { success: true }; },
+  });
+  assert.equal(result.decision, "BLOCKED");
+  assert.equal(queued.releaseEligible, true);
+  assert.equal(queued.quarantineClass, "reviewable");
+  assert.equal(queued.ownerReview.available, true);
+  assert.equal(queued.ownerReview.publicationApproval, false);
+  assert.equal(queued.ownerReview.blockerCount, 1);
+  assert.equal(published, false);
+});
+
+test("never offers owner review when publication rights are not passed", async () => {
+  for (const status of ["needs_verification", "failed", "quarantine"]) {
+    const gates = passingGates();
+    gates.media_rights = { status, reasonCodes: ["RIGHTS_NOT_CLEARED"] };
+    let queued;
+    await processPublicationCandidate({
+      candidateId: "robot-rights-" + status, gates, now: fixedNow,
+      recordAudit: async () => {},
+      enqueueQuarantine: async item => { queued = item; },
+      publish: async () => ({ success: true }),
+    });
+    assert.equal(queued.releaseEligible, false);
+    assert.equal(queued.ownerReview.available, false);
+    assert.deepEqual(queued.ownerReview.actions, []);
+  }
+});

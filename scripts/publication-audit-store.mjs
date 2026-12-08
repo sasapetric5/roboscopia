@@ -4,7 +4,7 @@ import path from "node:path";
 
 const GENESIS = "0".repeat(64);
 const SAFE_ID = /^[a-z0-9][a-z0-9._-]{0,119}$/i;
-const EVENT_TYPES = new Set(["decision", "published", "publication_failed", "review_enqueued", "candidate_quarantined", "review_resolved", "review_auto_triaged", "media_rights_verified", "media_rights_exception", "media_rights_deferred"]);
+const EVENT_TYPES = new Set(["decision", "published", "publication_failed", "review_enqueued", "candidate_quarantined", "owner_quarantine_decision", "review_resolved", "review_auto_triaged", "media_rights_verified", "media_rights_exception", "media_rights_deferred"]);
 
 function canonical(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);

@@ -25,3 +25,15 @@ licences or write catalog data by itself.
 
 PAROL6 remains a restricted processing-only pilot and is not eligible for
 automatic publication unless separate publication rights are established.
+
+## Owner-only quarantine exception review
+
+Manual review is not a routine approval stage. It is offered only when the
+dedicated media-rights gate has passed and another gate has quarantined the
+candidate. Unknown or failed rights keep the candidate restricted and remove
+all owner controls.
+
+The owner can request a new automated check, keep the candidate quarantined,
+or reject it. These actions never approve publication, mutate catalogue facts,
+or bypass any remaining gate. The hosting adapter must authenticate the owner;
+without a real authenticator, decisions fail closed.
