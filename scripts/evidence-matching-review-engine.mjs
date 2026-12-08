@@ -116,8 +116,27 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
     const ranked = possible.map((candidate) => {
       const sameModel = candidate.modelId === claim.modelId;
       const modelUnspecified = !candidate.modelId;
+      const modelRegistryAvailable = Array.isArray(db?.records);
+      const candidateModelRecord = modelRegistryAvailable
+        ? db.records.find((record) => record?.id === candidate.modelId) ?? null
+        : null;
+      const claimModelRecord = modelRegistryAvailable
+        ? db.records.find((record) => record?.id === claim.modelId) ?? null
+        : null;
+      const candidateModelNameMismatch = Boolean(candidate.modelName && candidateModelRecord &&
+        norm(candidate.modelName) !== norm(candidateModelRecord.model));
+      const modelRegistryIdentityInvalid = modelRegistryAvailable &&
+        (!candidateModelRecord || !claimModelRecord || candidateModelNameMismatch);
       const sameConfig = (candidate.configurationId ?? null) === (claim.configurationId ?? null);
       const configUnspecified = !candidate.configurationId && !claim.configurationId;
+      const candidateConfigKnown = !candidate.configurationId || !candidateModelRecord ||
+        (Array.isArray(candidateModelRecord.configurations) &&
+          candidateModelRecord.configurations.some((configuration) => configuration?.id === candidate.configurationId));
+      const claimConfigKnown = !claim.configurationId || !claimModelRecord ||
+        (Array.isArray(claimModelRecord.configurations) &&
+          claimModelRecord.configurations.some((configuration) => configuration?.id === claim.configurationId));
+      const configurationRegistryIdentityInvalid = modelRegistryAvailable &&
+        (!candidateConfigKnown || !claimConfigKnown);
       const claimHost = sourceHost(claim.sourceUrl);
       const evidenceHost = sourceHost(candidate.sourceUrl);
       const sameSourceHost = Boolean(claimHost && evidenceHost && claimHost === evidenceHost);
@@ -127,7 +146,9 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
       const valueResult = compareValue(claim, candidate, field);
       let status = "candidate_review";
       if (!sameModel && !modelUnspecified) status = "model_mismatch";
+      else if (modelRegistryIdentityInvalid) status = "model_identity_unverified";
       else if (!sameConfig && !configUnspecified) status = "configuration_mismatch";
+      else if (configurationRegistryIdentityInvalid) status = "configuration_identity_unverified";
       else if (candidate.modelMentionStatus === "not_found") status = "model_identity_unverified";
       else if (candidate.configurationMentionStatus === "not_found") status = "configuration_identity_unverified";
       else if (sourceIdentityMissing) status = "source_identity_unverified";
@@ -169,7 +190,7 @@ export function buildEvidenceMatchingReport(db, sourceReport, extractionReports 
           extractionStatus: candidate.reviewStatus ?? "extracted_unverified",
         },
         valueComparison: valueResult,
-        identity: { sameModel, modelUnspecified, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
+        identity: { sameModel, modelUnspecified, modelRegistryValidated: modelRegistryAvailable ? !modelRegistryIdentityInvalid : null, candidateModelNameMismatch, sameConfiguration: sameConfig, configurationUnspecified: configUnspecified, configurationRegistryValidated: modelRegistryAvailable ? !configurationRegistryIdentityInvalid : null, sameSourceId, declaredRelatedSourceMatch, sourceIdentityMissing, sameSourceHost },
         reviewRequired: true,
         catalogMutationAllowed: false,
       };
