@@ -86,6 +86,6 @@ export function createComparisonCompatibilityAgent({getModel,getClaims}={}) {
       reviewRequired:true,policy:{externalNetwork:false,catalogMutation:false,automaticApproval:false,
       compatibilityDecision:false,ranking:false,publication:false,unitConversion:false,onlyExplicitHumanReviewCountsAsReviewed:true},
       limitations:["Different values do not imply better performance.","Matching values do not prove compatibility.",
-      "Units are compared only when identical.","Unreviewed claims remain unverified."]};
+      "Units are compared only when identical.","Measurement qualifiers and explicit configurations must match before values are compared.","Unreviewed claims remain unverified."]};
   }});
 }
