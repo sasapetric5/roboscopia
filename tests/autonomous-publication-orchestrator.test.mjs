@@ -77,3 +77,21 @@ test("keeps a rights failure blocked end to end", async () => {
   assert.equal(result.publication.decision, "BLOCKED");
   assert.equal(published, false);
 });
+
+test("passes exact media operation-scope decisions into the publication gate", async () => {
+  const state = callbacks();
+  let published = false;
+  const result = await runAutonomousPublication({
+    candidate, sourceVerificationReport, matchingReport, qualityGates,
+    mediaOperationDecisions: [{
+      assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+      asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
+    }],
+    ...state,
+    publish: async () => { published = true; return { success: true }; },
+    now: "2026-12-08T05:00:00.000Z",
+  });
+  assert.equal(result.gateReport.gates.media_rights.status, "passed");
+  assert.equal(result.publication.decision, "AUTO_PUBLISH");
+  assert.equal(published, true);
+});

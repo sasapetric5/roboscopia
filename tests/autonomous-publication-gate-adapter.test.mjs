@@ -75,3 +75,39 @@ test("rejects incomplete candidate or untrusted matching report", () => {
     matchingReport: { matches: [], policy: { catalogMutated: true, automaticApproval: false } },
   }), /read-only/);
 });
+
+test("accepts a media operation-scope approval only for the exact asset, document and hash", () => {
+  const scoped = [{
+    assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+    asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
+  }];
+  const result = buildAutonomousPublicationGates({
+    candidate, sourceVerificationReport, matchingReport,
+    mediaOperationDecisions: scoped, qualityGates,
+  });
+  assert.equal(result.gates.media_rights.status, "passed");
+  assert.equal(result.metrics.mediaAssetsRightsCleared, 1);
+});
+
+test("keeps restricted, mismatched and ambiguous media operation decisions blocked", () => {
+  const base = {
+    assetId: "asset-1", operation: "commercial_display", status: "APPROVED",
+    asset: { assetId: "asset-1", documentId: "doc-1", sha256: "a".repeat(64) },
+  };
+  for (const decision of [
+    { ...base, status: "RESTRICTED", conditions: ["ATTRIBUTION_REQUIRED"] },
+    { ...base, asset: { ...base.asset, sha256: "c".repeat(64) } },
+    { ...base, asset: { ...base.asset, documentId: "other-doc" } },
+  ]) {
+    const result = buildAutonomousPublicationGates({
+      candidate, sourceVerificationReport, matchingReport,
+      mediaOperationDecisions: [decision], qualityGates,
+    });
+    assert.equal(result.gates.media_rights.status, "failed");
+  }
+  const ambiguous = buildAutonomousPublicationGates({
+    candidate, sourceVerificationReport, matchingReport,
+    mediaOperationDecisions: [base, base], qualityGates,
+  });
+  assert.equal(ambiguous.gates.media_rights.status, "failed");
+});

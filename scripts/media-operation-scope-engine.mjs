@@ -132,7 +132,7 @@ export function evaluateMediaOperationScope({
       : "The exact media operation passed operation-scope, authority, third-party, security and underlying licence checks.",
     conditions,
     dependencyDecisions,
-    asset: { assetId: document.assetId, sha256: document.sha256.toLowerCase() },
+    asset: { assetId: document.assetId, documentId: document.id, sha256: document.sha256.toLowerCase() },
     publicationEligible: false,
     catalogMutationAllowed: false
   };

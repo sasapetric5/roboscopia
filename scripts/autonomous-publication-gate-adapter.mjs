@@ -36,21 +36,41 @@ function supportedClaim(claim, sourceClaims, sources, matches) {
   return candidates.length === 1;
 }
 
+function exactScopeApproval(asset, decisions) {
+  const matches = decisions.filter(item =>
+    item && item.operation === "commercial_display" &&
+    item.assetId === asset.id &&
+    item.asset?.assetId === asset.id
+  );
+  if (matches.length !== 1) return false;
+  const decision = matches[0];
+  return decision.status === "APPROVED" &&
+    decision.asset.documentId === asset.documentId &&
+    HASH.test(asset.sha256 ?? "") &&
+    decision.asset.sha256?.toLowerCase() === asset.sha256.toLowerCase();
+}
+
 /**
- * Builds three publication gates from existing source verification, evidence matching
- * and exact-asset Rights Engine decisions. Other seven gates must come from their
- * own independent quality evaluators. Missing or ambiguous inputs fail closed.
+ * Builds publication gates from source verification, evidence matching and
+ * exact-asset rights decisions. Media operation-scope approvals can be passed
+ * directly, but only an APPROVED commercial_display decision with matching
+ * asset ID, document ID and SHA-256 can satisfy the media gate. RESTRICTED
+ * decisions remain blocked until their conditions are independently resolved.
  */
 export function buildAutonomousPublicationGates({
   candidate,
   sourceVerificationReport,
   matchingReport,
   rightsDecisions = [],
+  mediaOperationDecisions = [],
   qualityGates = {},
 } = {}) {
   if (!candidate || typeof candidate.id !== "string" ||
       !Array.isArray(candidate.claims) || !Array.isArray(candidate.mediaAssets)) {
     throw new TypeError("candidate must contain id, claims and mediaAssets");
+  }
+  if (!Array.isArray(rightsDecisions) || !Array.isArray(mediaOperationDecisions)) {
+    throw new TypeError("rightsDecisions and mediaOperationDecisions must be arrays");
   }
   if (!sourceVerificationReport || !Array.isArray(sourceVerificationReport.claims) ||
       !Array.isArray(sourceVerificationReport.sources) ||
@@ -71,17 +91,23 @@ export function buildAutonomousPublicationGates({
       source?.sourceReviewStatus === "verified";
   });
 
-  const rightsByAsset = new Map(rightsDecisions
-    .filter(item => item && typeof item.assetId === "string" && item.operation === "PUBLIC_DISPLAY")
-    .map(item => [item.assetId, item.decision]));
+  const directRightsByAsset = new Map();
+  for (const item of rightsDecisions) {
+    if (!item || typeof item.assetId !== "string" || item.operation !== "PUBLIC_DISPLAY") continue;
+    const list = directRightsByAsset.get(item.assetId) ?? [];
+    list.push(item.decision);
+    directRightsByAsset.set(item.assetId, list);
+  }
   const assetsCleared = candidate.mediaAssets.filter(asset => {
-    const decision = rightsByAsset.get(asset.id);
-    return decision?.status === "APPROVED" &&
-      decision.operation === "PUBLIC_DISPLAY" &&
-      decision.evidence?.assetId === asset.id &&
-      decision.evidence?.documentId === asset.documentId &&
-      typeof asset.sha256 === "string" && HASH.test(asset.sha256) &&
-      decision.evidence?.evidenceSha256?.toLowerCase() === asset.sha256.toLowerCase();
+    const direct = directRightsByAsset.get(asset.id) ?? [];
+    const directApproved = direct.length === 1 &&
+      direct[0]?.status === "APPROVED" &&
+      direct[0].operation === "PUBLIC_DISPLAY" &&
+      direct[0].evidence?.assetId === asset.id &&
+      direct[0].evidence?.documentId === asset.documentId &&
+      HASH.test(asset.sha256 ?? "") &&
+      direct[0].evidence?.evidenceSha256?.toLowerCase() === asset.sha256.toLowerCase();
+    return directApproved || exactScopeApproval(asset, mediaOperationDecisions);
   });
   const mediaPass = assetsCleared.length === candidate.mediaAssets.length;
 
@@ -94,7 +120,7 @@ export function buildAutonomousPublicationGates({
       provenancePass ? "Every claim links to a verified source registry entry." : "At least one claim lacks a verified source and HTTPS provenance."),
     media_rights: gate(mediaPass ? "passed" : "failed",
       mediaPass ? [] : ["ASSET_PUBLIC_DISPLAY_RIGHTS_NOT_APPROVED"],
-      mediaPass ? "Every media asset has an exact-hash PUBLIC_DISPLAY approval." : "One or more media assets lack exact-asset public-display approval."),
+      mediaPass ? "Every media asset has an exact-hash PUBLIC_DISPLAY or commercial_display approval." : "One or more media assets lack exact-asset commercial display approval."),
   };
 
   for (const name of REQUIRED_QUALITY_GATES) {
@@ -128,6 +154,7 @@ export function buildAutonomousPublicationGates({
       uniqueExactEvidenceMatchRequired: true,
       priorSupportedClaimDecisionRequired: true,
       perAssetPublicDisplayRightsRequired: true,
+      exactCommercialDisplayScopeRequired: true,
       missingGateFailsClosed: true,
       catalogMutationAllowed: false,
     },

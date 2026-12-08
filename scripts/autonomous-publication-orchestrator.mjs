@@ -10,6 +10,7 @@ export async function runAutonomousPublication({
   sourceVerificationReport,
   matchingReport,
   rightsDecisions = [],
+  mediaOperationDecisions = [],
   qualityGates = {},
   publish,
   recordAudit,
@@ -21,6 +22,7 @@ export async function runAutonomousPublication({
     sourceVerificationReport,
     matchingReport,
     rightsDecisions,
+    mediaOperationDecisions,
     qualityGates,
   });
   const publication = await processPublicationCandidate({
