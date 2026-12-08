@@ -152,3 +152,16 @@ The GitHub Actions run associated with this audit commit completed successfully:
 - Owner review actionable count was 0. This is consistent with the rule that rights clearance must exist before owner exception review is requested.
 
 **Execution boundary:** this workflow run confirms the repository's CI matching/audit path and synthetic parser benchmark. It does **not** prove that `scripts/run-parol6-evidence-pipeline.mjs` was executed against the exact 402-page local PAROL6 PDF. The local runner still requires the PDF file as input and verifies its registered SHA-256 before extraction. The PDF was not added to the public repository, and no such local-run result is claimed here.
+
+## Selected reuse patterns implemented in current main
+
+The PAROL6 pilot produced a concrete, tested integration path and transferred these reusable patterns into the current architecture without copying incompatible archive applications:
+
+1. **Exact-source identity propagation:** the local runner now obtains `manufacturerId` from the canonical PAROL6 model record and `documentId` from the registered Evidence Package. It fails closed if canonical model identity is incomplete. This fixes the 41/41 `model_identity_unverified` outcome without weakening the matching engine.
+2. **Locator-scoped extraction:** the runner derives allowed PDF pages from registered package locators and filters candidates outside that scope before matching. Excluded rows are preserved in the audit report rather than silently dropped.
+3. **Ephemeral document processing:** a dedicated Actions workflow downloads the official PDF to temporary runner storage, verifies the exact registered SHA-256, runs the existing local runner, removes the PDF and uploads only the JSON report.
+4. **Read-only and no-auto-approval contract:** the workflow asserts full 21/21 claim locator coverage, identity propagation and no catalog mutation/automatic approval/publication.
+
+Latest verified run: [PAROL6 Local PDF Evidence Pilot #7](https://github.com/sasapetric5/roboscopia/actions/runs/48155679271), commit `f3803daed52d4d7d9c8546c31615c238dc235088`. The run detected 41 raw candidates, retained 33 within registered locator scope and excluded 8 unrelated candidates. All 21 package claims remained covered; all 33 retained comparisons remain open as `non_scalar_review`. No catalog data was changed.
+
+**Archive-code transfer decision remains selective:** no standalone Accounts, D1, marketplace, monetization, sample component catalog or weaker intelligence trust helper was copied. Those archives remain incompatible or unsafe to transplant as-is. The next eligible reuse target is a dependency-free, read-only catalog relationship validator adapted to the current `data/robots.json` / `data/cnc.json` schemas, with tests proving it preserves claim-level evidence and rights states. Only after that should search/comparison algorithms be evaluated behind a canonical-schema adapter.
