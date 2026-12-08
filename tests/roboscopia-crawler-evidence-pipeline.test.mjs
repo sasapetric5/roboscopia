@@ -16,7 +16,7 @@ const source = {
 };
 const document = {
   id: "doc-pipeline", sourceId: source.id, url, sha256: hash,
-  modelId: "robot-x", modelName: "Robot X", configurationId: "standard",
+  modelId: "robot-x", modelName: "Robot X", manufacturerId: "manufacturer-x", configurationId: "standard",
   revision: "captured-2026-12-05", documentDate: "2026-12-05",
   rightsEvidence: {
     documentId: "doc-pipeline", documentUrl: url, documentSha256: hash,
@@ -43,6 +43,8 @@ test("runs a complete safe crawler-to-review pipeline without canonical mutation
   assert.equal(result.status, "completed");
   assert.equal(result.counts.pagesRobotsCleared, 1);
   assert.equal(result.intakeReport.candidates[0].rightsDecision.status, "APPROVED");
+  assert.equal(result.intakeReport.candidates[0].extractionReport.candidates[0].manufacturerId, "manufacturer-x");
+  assert.equal(result.proposalReport.proposals[0].subject.manufacturerId, "manufacturer-x");
   assert.ok(result.proposalReport.proposals.some(item => item.claimCandidate.field === "payload"));
   assert.equal(result.reviewQueue.counts.open, result.reviewQueue.counts.total);
   assert.equal(result.reviewQueue.counts.proposalItems, result.proposalReport.proposals.length);

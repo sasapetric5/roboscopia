@@ -73,6 +73,7 @@ export function createCrawlerEvidencePackageProposals({
         subject: {
           modelId: candidate.modelId ?? null,
           modelName: candidate.modelName ?? null,
+          manufacturerId: candidate.manufacturerId ?? null,
           modelMentionStatus: candidate.modelMentionStatus ?? "not_checked",
           configurationId: candidate.configurationId ?? null,
           configurationMentionStatus: candidate.configurationMentionStatus ?? "not_checked",
