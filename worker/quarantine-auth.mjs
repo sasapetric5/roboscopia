@@ -8,12 +8,13 @@ const parsePart = value => JSON.parse(new TextDecoder().decode(decodePart(value)
 const bytesToHex = bytes => [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, "0")).join("");
 
 export async function verifyCloudflareAccessJwt(token, {
-  issuer, audience, ownerEmail, fetchImpl = fetch, nowSeconds = Math.floor(Date.now() / 1000),
+  issuer, audience, ownerEmails, fetchImpl = fetch, nowSeconds = Math.floor(Date.now() / 1000),
 } = {}) {
   if (typeof token !== "string" || token.length > 16_384) throw new Error("ACCESS_TOKEN_MISSING");
   if (typeof issuer !== "string" || !issuer.startsWith("https://") ||
       typeof audience !== "string" || !audience.trim() ||
-      typeof ownerEmail !== "string" || !ownerEmail.includes("@")) {
+      !Array.isArray(ownerEmails) || ownerEmails.length < 1 || ownerEmails.length > 10 ||
+      ownerEmails.some(email => typeof email !== "string" || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
     throw new Error("ACCESS_CONFIGURATION_MISSING");
   }
   const parts = token.split(".");
@@ -35,8 +36,9 @@ export async function verifyCloudflareAccessJwt(token, {
       (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > nowSeconds))) {
     throw new Error("ACCESS_TOKEN_EXPIRED_OR_NOT_YET_VALID");
   }
+  const allowedEmails = new Set(ownerEmails.map(email => email.trim().toLowerCase()));
   if (typeof claims.email !== "string" ||
-      claims.email.trim().toLowerCase() !== ownerEmail.trim().toLowerCase()) {
+      !allowedEmails.has(claims.email.trim().toLowerCase())) {
     throw new Error("ACCESS_OWNER_EMAIL_NOT_ALLOWED");
   }
   const response = await fetchImpl(normalizedIssuer + "/cdn-cgi/access/certs", {

@@ -32,7 +32,9 @@ async function ownerIdentity(request, env) {
   return verifyCloudflareAccessJwt(request.headers.get("cf-access-jwt-assertion"), {
     issuer: env.ACCESS_ISSUER,
     audience: env.ACCESS_AUD,
-    ownerEmail: env.OWNER_EMAIL,
+    ownerEmails: typeof env.OWNER_EMAILS === "string"
+      ? env.OWNER_EMAILS.split(",").map(email => email.trim()).filter(Boolean)
+      : [],
   });
 }
 function quarantineStore(env) {

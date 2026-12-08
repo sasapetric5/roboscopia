@@ -5,8 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 
 [[routes]]
-pattern = "roboscopia.com/owner/*"
-zone_name = "roboscopia.com"
+pattern = "quarantine.roboscopia.com"
+custom_domain = true
 
 [[routes]]
 pattern = "roboscopia.com/_internal/quarantine"

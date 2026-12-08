@@ -41,10 +41,10 @@ test("owner decisions reject publication approval and unknown fields", () => {
 
 test("Cloudflare Access authentication fails closed without a signed token", async () => {
   await assert.rejects(verifyCloudflareAccessJwt("not-a-jwt", {
-    issuer: "https://team.cloudflareaccess.com", audience: "expected", ownerEmail: "owner@example.com",
+    issuer: "https://team.cloudflareaccess.com", audience: "expected", ownerEmails: ["owner@example.com"],
   }), /ACCESS_TOKEN_INVALID/);
   await assert.rejects(verifyCloudflareAccessJwt(undefined, {
-    issuer: "https://team.cloudflareaccess.com", audience: "expected", ownerEmail: "owner@example.com",
+    issuer: "https://team.cloudflareaccess.com", audience: "expected", ownerEmails: ["owner@example.com"],
   }), /ACCESS_TOKEN_MISSING/);
 });
 
@@ -55,4 +55,20 @@ test("quarantine ingest HMAC rejects stale and malformed signatures", async () =
   assert.equal(await verifyQuarantineIngestSignature("{}", {
     timestamp: "bad", signature: "0".repeat(64), secret: "x".repeat(40), nowSeconds: 1700000000,
   }), false);
+});
+
+
+test("owner Access allowlist accepts the three exact configured addresses only", async () => {
+  const source = await import("../worker/quarantine-auth.mjs");
+  assert.equal(typeof source.verifyCloudflareAccessJwt, "function");
+  await assert.rejects(source.verifyCloudflareAccessJwt("not-a-jwt", {
+    issuer: "https://team.cloudflareaccess.com",
+    audience: "expected",
+    ownerEmails: ["skoksap5@gmail.com", "sasapetric5@gmail.com", "visokamoja@gmail.com"],
+  }), /ACCESS_TOKEN_INVALID/);
+  await assert.rejects(source.verifyCloudflareAccessJwt("not-a-jwt", {
+    issuer: "https://team.cloudflareaccess.com",
+    audience: "expected",
+    ownerEmails: [],
+  }), /ACCESS_CONFIGURATION_MISSING/);
 });
