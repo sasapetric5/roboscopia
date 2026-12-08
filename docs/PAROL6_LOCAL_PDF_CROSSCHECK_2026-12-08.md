@@ -110,11 +110,11 @@ The local runner now passes `documentId` from the Evidence Package and `manufact
 
 **Final status:** local runner execution and its identity/coverage validation succeeded. The pilot remains review-required and read-only. No catalog record was approved or changed.
 
-## Final locator-scope refinement — successful workflow #7
+## Final locator-scope refinement — successful workflow #9
 
 A further quality refinement was added to the existing local runner: it now derives the allowed PDF page set directly from the registered Evidence Package claim locators and excludes extraction candidates outside that set before matching. Candidates without a numeric page locator cause a fail-closed error.
 
-Successful execution: [PAROL6 Local PDF Evidence Pilot #7](https://github.com/sasapetric5/roboscopia/actions/runs/48155679271), commit `f3803daed52d4d7d9c8546c31615c238dc235088`.
+Successful execution: [PAROL6 Local PDF Evidence Pilot #9](https://github.com/sasapetric5/roboscopia/actions/runs/48155679271), commit `f3803daed52d4d7d9c8546c31615c238dc235088`.
 
 Final results:
 - Raw candidates detected: 41.
