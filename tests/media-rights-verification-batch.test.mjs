@@ -62,3 +62,32 @@ test("defers removed provider assets as unavailable rather than a temporary outa
  assert.equal(report.items[0].deferralReason,"provider_asset_unavailable");
  assert.equal(report.summary.humanExceptionReview,0);
 });
+
+
+test("routes a real refreshed licence conflict to exception review and audits the conflict", async () => {
+ const { verifyMediaRightsCandidate } = await import("../scripts/media-rights-verification-engine.mjs");
+ const { createPublicationAuditStore, verifyPublicationAuditLog } = await import("../scripts/publication-audit-store.mjs");
+ const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+ const os = await import("node:os"), path = await import("node:path");
+ const root = await mkdtemp(path.join(os.tmpdir(), "roboscopia-media-conflict-"));
+ try {
+  const filePath = path.join(root, "private", "media.jsonl");
+  const recordAudit = createPublicationAuditStore({ filePath });
+  const candidate = { ...eligible("openverse:asset-42"), title:"Industrial robot", creator:"A. Photographer", licenseUrl:"https://creativecommons.org/licenses/by/4.0/", licenseVersion:"4.0" };
+  const payload = { id:"asset-42", title:"Industrial robot", creator:"A. Photographer", foreign_landing_url:candidate.sourceAssetUrl, url:"https://cdn.example.org/robot.jpg", license:"by-nc", license_version:"4.0", license_url:"https://creativecommons.org/licenses/by-nc/4.0/", attribution:"A. Photographer" };
+  const report = await runMediaRightsVerificationBatch({
+   queue:{items:[candidate]}, recordAudit, now:"2026-12-08T05:00:00.000Z",
+   verify:({candidate,fetchImpl,now})=>verifyMediaRightsCandidate({candidate,fetchImpl:async()=>({ok:true,status:200,json:async()=>payload}),now})
+  });
+  assert.equal(report.items[0].reviewLane,"human_exception_review");
+  assert.equal(report.items[0].rightsVerification.reasonCodes[0],"LICENSE_METADATA_NOT_CANONICAL");
+  assert.equal(report.items[0].publicationEligible,false);
+  assert.equal(report.items[0].rightsEvidence,null);
+  const event = JSON.parse((await readFile(filePath,"utf8")).trim());
+  assert.equal(event.event,"media_rights_exception");
+  assert.equal(event.reviewLane,"human_exception_review");
+  assert.deepEqual(event.reasonCodes,["LICENSE_METADATA_NOT_CANONICAL"]);
+  assert.equal(event.metadataEvidence,null);
+  assert.equal((await verifyPublicationAuditLog(filePath)).valid,true);
+ } finally { await rm(root,{recursive:true,force:true}); }
+});

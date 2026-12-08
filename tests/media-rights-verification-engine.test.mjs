@@ -219,3 +219,28 @@ test("treats a provider 404 for a removed asset as unavailable without inferring
   assert.equal(result.publicationEligible, false);
   assert.equal(result.catalogMutationAllowed, false);
 });
+
+
+test("rejects a removed original source page and changed canonical licence details", async () => {
+  const removedSource = await verifyMediaRightsCandidate({
+    candidate: openverseCandidate,
+    fetchImpl: mock({ ...openverseDetail, foreign_landing_url: "" })
+  });
+  assert.equal(removedSource.reasonCodes[0], "ORIGINAL_ASSET_PAGE_MISMATCH");
+
+  const changedUrl = await verifyMediaRightsCandidate({
+    candidate: openverseCandidate,
+    fetchImpl: mock({ ...openverseDetail, license_url: "https://creativecommons.org/licenses/by/3.0/" })
+  });
+  assert.equal(changedUrl.reasonCodes[0], "LICENSE_METADATA_NOT_CANONICAL");
+
+  const changedVersion = await verifyMediaRightsCandidate({
+    candidate: openverseCandidate,
+    fetchImpl: mock({ ...openverseDetail, license_version: "3.0", license_url: "https://creativecommons.org/licenses/by/3.0/" })
+  });
+  assert.equal(changedVersion.reasonCodes[0], "LICENSE_METADATA_NOT_CANONICAL");
+  for (const result of [removedSource, changedUrl, changedVersion]) {
+    assert.equal(result.publicationEligible, false);
+    assert.equal(result.catalogMutationAllowed, false);
+  }
+});

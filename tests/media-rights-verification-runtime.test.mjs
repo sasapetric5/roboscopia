@@ -79,3 +79,30 @@ test("does not follow a symbolic-link audit file", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+
+test("detects tampering with a persisted media rights audit record", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-media-audit-tamper-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    const auditPath = path.join(dir, "private", "media.jsonl");
+    await mkdir(publicRoot, { recursive: true });
+    const report = await runFileBackedMediaRightsVerification({
+      queue: { items: [candidate] }, publicRoot, auditPath,
+      now: "2026-12-08T05:00:00.000Z",
+      verify: async () => ({
+        status: "METADATA_VERIFIED", reasonCodes: [],
+        metadataEvidence: { metadataSha256: "b".repeat(64), title: "Robot", creator: "Creator" },
+        attribution: { creator: "Creator" }, publicationEligible: false
+      })
+    });
+    assert.equal(report.auditPersistence.integrity.valid, true);
+    const original = await readFile(auditPath, "utf8");
+    await writeFile(auditPath, original.replace('"creator":"Creator"', '"creator":"Changed Creator"'));
+    const { verifyPublicationAuditLog } = await import("../scripts/publication-audit-store.mjs");
+    const integrity = await verifyPublicationAuditLog(auditPath);
+    assert.equal(integrity.valid, false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
