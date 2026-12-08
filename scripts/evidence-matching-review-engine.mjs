@@ -290,8 +290,30 @@ async function main() {
   for (const path of paths) extractionReports.push(JSON.parse(await readFile(resolve(path), "utf8")));
   const decisionPath = resolve("data/evidence-matching-decisions.json");
   let decisions = [];
-  try { const store = JSON.parse(await readFile(decisionPath, "utf8")); decisions = Array.isArray(store.decisions) ? store.decisions : []; }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
+  try {
+    const store = JSON.parse(await readFile(decisionPath, "utf8"));
+    if (Array.isArray(store.events)) {
+      let previousHash = "GENESIS";
+      for (let index = 0; index < store.events.length; index++) {
+        const event = store.events[index];
+        const expectedHash = createHash("sha256")
+          .update(previousHash + JSON.stringify(event.decision)).digest("hex");
+        if (event.sequence !== index + 1 || event.previousHash !== previousHash || event.eventHash !== expectedHash) {
+          throw new Error("Evidence matching decision event log integrity check failed at sequence " + (index + 1) + ".");
+        }
+        previousHash = event.eventHash;
+        decisions.push(event.decision);
+      }
+      if (store.eventCount !== undefined && store.eventCount !== store.events.length) {
+        throw new Error("Evidence matching decision event count does not match the event log.");
+      }
+      if (store.headHash !== undefined && store.headHash !== previousHash) {
+        throw new Error("Evidence matching decision store head hash does not match the event log.");
+      }
+    } else {
+      decisions = Array.isArray(store.decisions) ? store.decisions : [];
+    }
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
   const report = buildEvidenceMatchingReport(db, sourceReport, extractionReports, decisions);
   process.stdout.write(json ? JSON.stringify(report, null, 2) + "\n" : `Evidence Matching — ${report.counts.claims} claims, ${report.counts.comparisons} comparisons, ${report.counts.valueMatches} unverified value matches\n`);
 }
