@@ -115,10 +115,10 @@ The archived GitHub Actions ZIP passed its internal manifest/checksum validation
 
 ## Recommended implementation order
 
-1. **PAROL6 bridge first:** add a deterministic adapter/test that feeds the existing 21 locator candidates into the current Evidence Matching input contract. Preserve document SHA-256, page locator, model/configuration identity and exact quoted text. No auto-approval and no catalog mutation.
+1. **PAROL6 end-to-end execution first — do not build another bridge:** the current repository already contains `scripts/parol6-evidence-pipeline.mjs`, `scripts/evidence-package-matching-adapter.mjs`, `scripts/evidence-matching-review-engine.mjs` and the PAROL6 review queue/decision tooling. The existing pipeline is read-only and requires the exact local PDF extraction report, matching SHA-256, canonical source and scoped processing-rights decision. The next gap is an actual reproducible run with extraction output from the exact local PDF, followed by inspection of matching coverage and exceptions. Keep the pilot isolated until catalog-claim links are explicitly validated; no auto-approval and no catalog mutation.
 2. **Infrastructure gap analysis:** map each archive integrity/history/backup/NFR check to current scripts and CI. Port only missing, dependency-free checks with regression tests.
 3. **Components schema mapping:** draft a mapping from archived taxonomy/relationships to canonical catalog records; validate source-backed relationships and reject sample data.
-4. **Intelligence adapter evaluation:** benchmark search/comparison algorithms against current canonical robot/CNC records and ensure claim-level evidence statuses are preserved.
+4. **Intelligence adapter evaluation:** benchmark search/comparison algorithms against current canonical robot/CNC records and ensure claim-level evidence statuses are preserved. Do not copy its weaker record-level trust helper.
 5. **Accounts product decision later:** only after a Worker-compatible auth architecture, Access policy, data-storage choice, privacy model and threat review are approved.
 6. **Marketplace/monetization later:** after separate product, legal, privacy and security review.
 
@@ -131,6 +131,12 @@ The archived GitHub Actions ZIP passed its internal manifest/checksum validation
 - No paid external API or new Cloudflare resource by implication.
 - Add regression tests and run the full CI suite.
 - Report commit, CI result and deployment status separately. Deployment remains a separate, explicitly approved final step.
+
+## Additional current-repository cross-check
+
+The current `main` already has a dedicated PAROL6 pipeline and matcher adapter. This is a stronger and more specific implementation than the generic Accounts archive bridge. Therefore the Accounts archive does not justify replacing or duplicating the current Evidence Matching implementation. The PAROL6 pipeline checks canonical source identity, scoped PROCESS rights, document SHA-256, source URL, page count, model identity and locator coverage, and explicitly returns `automaticApproval: false`, `automaticPublication: false` and `catalogMutationAllowed: false`.
+
+The current documentation-pilot audit intentionally reports `catalogClaimMatching: false`. The 21 candidates from the Library locator report are therefore not evidence that the pipeline has already run against the exact PDF or that 21 catalog claims matched. The precise next task is to obtain/use the exact local PDF extraction report and run the existing pipeline, then inspect the output and any gaps. Do not write catalog links or claims merely to make the pilot pass.
 
 ## Current decision
 
