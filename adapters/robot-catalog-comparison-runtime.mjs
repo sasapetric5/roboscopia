@@ -35,6 +35,8 @@ export function createRobotCatalogComparisonRuntime({ database } = {}) {
         value: spec.value ?? null,
         unit: spec.unit ?? "",
         sourceId: spec.sourceId ?? spec.provenance?.sourceId ?? null,
+        qualifier: spec.qualifier ?? spec.measurementCondition ?? null,
+        configurationId: spec.configurationId ?? spec.provenance?.configurationId ?? null,
         evidenceStatus: spec.provenance?.verificationStatus ?? "unverified",
       }));
     },

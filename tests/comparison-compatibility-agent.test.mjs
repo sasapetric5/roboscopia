@@ -66,3 +66,33 @@ test("handles missing claims without inventing values",async()=>{
  const r=await agent.run({modelIds:["spot","go2"]});
  assert.equal(r.comparisons[0].specifications[0].status,"not_available_for_one_model");
 });
+
+test("does not compare values measured under different conditions",async()=>{
+ const {agent}=fixture({getClaims:async id=>id==="spot"
+  ?[({...c(id,"speed",1.6,"m/s"),qualifier:"laboratory-tested maximum"})]
+  :[({...c(id,"speed",1.2,"m/s"),qualifier:"nominal operating speed"})]});
+ const r=await agent.run({modelIds:["spot","go2"]});
+ const speed=r.comparisons[0].specifications[0];
+ assert.equal(speed.status,"measurement_conditions_mismatch");
+ assert.equal(speed.leftCondition,"laboratory-tested maximum");
+ assert.equal(speed.rightCondition,"nominal operating speed");
+ assert.equal(speed.interpretation,"not_ranked");
+});
+test("compares values only when measurement qualifiers match",async()=>{
+ const {agent}=fixture({getClaims:async id=>[({...c(id,"speed",id==="spot"?1.6:1.2,"m/s"),qualifier:"nominal maximum speed"})]});
+ const r=await agent.run({modelIds:["spot","go2"]});
+ assert.equal(r.comparisons[0].specifications[0].status,"different_values");
+});
+test("requires explicit configurations to match when either claim is configuration-scoped",async()=>{
+ const {agent}=fixture({getClaims:async id=>[({...c(id,"payload",id==="spot"?14:15,"kg"),configurationId:id==="spot"?"spot-gen2":null})]});
+ const r=await agent.run({modelIds:["spot","go2"]});
+ const payload=r.comparisons[0].specifications[0];
+ assert.equal(payload.status,"configuration_mismatch");
+ assert.equal(payload.leftConfiguration,"spot-gen2");
+ assert.equal(payload.rightConfiguration,null);
+});
+test("does not compare claims from different explicit configurations",async()=>{
+ const {agent}=fixture({getClaims:async id=>[({...c(id,"payload",14,"kg"),configurationId:id==="spot"?"variant-a":"variant-b"})]});
+ const r=await agent.run({modelIds:["spot","go2"]});
+ assert.equal(r.comparisons[0].specifications[0].status,"configuration_mismatch");
+});

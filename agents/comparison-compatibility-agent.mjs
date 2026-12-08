@@ -15,9 +15,21 @@ const keyOf = c => typeof c.specificationId === "string" && c.specificationId.tr
 const reviewed = c => plain(c.humanReview) && c.humanReview.outcome === "supported" &&
   typeof c.humanReview.reviewer === "string" && !!c.humanReview.reviewer.trim() &&
   typeof c.humanReview.reviewedAt === "string" && !!c.humanReview.reviewedAt.trim();
+const normalizedCondition = value => typeof value === "string" ? value.trim().replace(/\\s+/g," ").toLowerCase() : "";
 function compare(a,b) {
   const evidenceStatus = reviewed(a) && reviewed(b) ? "both_human_reviewed" :
     reviewed(a) ? "left_human_reviewed" : reviewed(b) ? "right_human_reviewed" : "neither_human_reviewed";
+  const leftConfiguration = a.configurationId ?? a.provenance?.configurationId ?? null;
+  const rightConfiguration = b.configurationId ?? b.provenance?.configurationId ?? null;
+  if ((leftConfiguration ?? null) !== (rightConfiguration ?? null))
+    return {status:"configuration_mismatch",evidenceStatus,left:a.value??null,right:b.value??null,
+      leftUnit:a.unit??null,rightUnit:b.unit??null,leftConfiguration,rightConfiguration,interpretation:"not_ranked"};
+  const leftCondition = normalizedCondition(a.qualifier ?? a.measurementCondition);
+  const rightCondition = normalizedCondition(b.qualifier ?? b.measurementCondition);
+  if (leftCondition !== rightCondition)
+    return {status:"measurement_conditions_mismatch",evidenceStatus,left:a.value??null,right:b.value??null,
+      leftUnit:a.unit??null,rightUnit:b.unit??null,leftCondition:leftCondition||null,rightCondition:rightCondition||null,
+      interpretation:"not_ranked"};
   if (a.value == null || b.value == null) return {status:"value_missing",evidenceStatus,left:a.value??null,right:b.value??null,leftUnit:a.unit??null,rightUnit:b.unit??null,interpretation:"not_ranked"};
   if (typeof a.value === "number" && typeof b.value === "number") {
     if (!Number.isFinite(a.value) || !Number.isFinite(b.value)) return {status:"invalid_numeric_value",evidenceStatus,interpretation:"not_ranked"};
