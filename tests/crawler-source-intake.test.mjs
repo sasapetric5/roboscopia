@@ -116,3 +116,29 @@ test("rights clearance is quarantined when its hash does not match the exact cra
   assert.ok(report.candidates[0].rightsDecision.reasonCodes.includes("CRAWLER_CAPTURE_OR_RIGHTS_HASH_MISMATCH"));
   assert.equal(report.candidates[0].document.textForExtraction, null);
 });
+
+test("exact canonical URL duplicates are recorded once without merging distinct source identities", () => {
+  const firstMarkdown = "Payload: 10 kg";
+  const report = prepareCrawlerEvidenceIntake({
+    jobId: "job-dedupe-1", providerId: "test-provider",
+    records: [
+      { url: "https://docs.example.com/manual#overview", title: "Manual", status: "completed", markdown: firstMarkdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" },
+      { url: "https://docs.example.com/manual", title: "Manual duplicate", status: "completed", markdown: firstMarkdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" },
+      { url: "https://mirror.example.net/manual", title: "Mirror", status: "completed", markdown: firstMarkdown, robotsAllowed: true, robotsCheckedAt: "2026-12-05T11:59:00Z", robotsExpiresAt: "2026-12-06T11:59:00Z" },
+    ],
+    sourceRegistry: { sources: [] },
+    now: "2026-12-05T12:00:00Z",
+  });
+  assert.equal(report.counts.received, 3);
+  assert.equal(report.counts.accepted, 2);
+  assert.equal(report.counts.duplicates, 1);
+  assert.equal(report.counts.rejected, 0);
+  assert.deepEqual(report.duplicates, [{
+    candidateId: "job-dedupe-1:1",
+    duplicateOfCandidateId: "job-dedupe-1:0",
+    url: "https://docs.example.com/manual",
+    reason: "EXACT_CANONICAL_URL_DUPLICATE",
+  }]);
+  assert.deepEqual(report.candidates.map(item => item.candidateId), ["job-dedupe-1:0", "job-dedupe-1:2"]);
+  assert.equal(report.policy.catalogMutationAllowed, false);
+});

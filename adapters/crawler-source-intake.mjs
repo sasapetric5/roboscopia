@@ -65,10 +65,24 @@ export function prepareCrawlerEvidenceIntake({
     throw new TypeError("INVALID_CRAWLER_EVIDENCE_INTAKE");
   }
   const sources = Array.isArray(sourceRegistry?.sources) ? sourceRegistry.sources : [];
+  const seenUrls = new Map();
+  const duplicates = [];
   const proposals = records.map((record, index) => {
     const url = canonicalHttps(record?.url);
     if (!url || record?.status && record.status !== "completed" ||
         typeof record.markdown !== "string" || !record.markdown.trim()) return null;
+    const duplicateOf = seenUrls.get(url);
+    if (duplicateOf) {
+      duplicates.push({
+        candidateId,
+        duplicateOfCandidateId: duplicateOf,
+        url,
+        reason: "EXACT_CANONICAL_URL_DUPLICATE",
+      });
+      return null;
+    }
+    const candidateId = jobId + ":" + index;
+    seenUrls.set(url, candidateId);
     const matches = sources.filter(source =>
       [source.url, source.canonicalUrl].some(candidate => canonicalHttps(candidate) === url));
     const source = matches.length === 1 ? matches[0] : null;
@@ -206,11 +220,14 @@ export function prepareCrawlerEvidenceIntake({
     counts: {
       received: records.length,
       accepted: proposals.length,
+      duplicates: duplicates.length,
+      rejected: records.length - proposals.length - duplicates.length,
       eligibleForExtraction: proposals.filter(item => item.extractionReport !== null).length,
       extractedCandidates: proposals.reduce((sum, item) => sum + (item.extractionReport?.counts.candidates ?? 0), 0),
       quarantined: proposals.filter(item => item.evidenceEngine.status === "blocked_pending_rights_review").length,
       robotsBlocked: proposals.filter(item => item.robotsAuthorization.allowed !== true).length,
     },
+    duplicates,
     candidates: proposals,
   };
 }

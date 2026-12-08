@@ -33,3 +33,7 @@ Reuse its bounded request validation, asynchronous queue/poll lifecycle, durable
 ## Current implementation boundary
 
 The provider-neutral routing adapter and unit tests are an orchestration foundation. It does not yet configure external providers, provision Cloudflare resources, run a queue consumer, store durable quota claims, or activate crawling. Those require provider-by-provider verification and a separate deployment gate.
+
+## Duplicate crawler pages
+
+Crawler intake removes repeated pages only when their normalized HTTPS URLs are exactly equal after fragment removal. The first valid occurrence is retained; later occurrences are recorded with their original candidate ID and the retained candidate ID. Identical text at different URLs is not collapsed, because distinct publishers and provenance must remain distinguishable. Duplicate accounting is metadata only and does not verify source identity, rights, facts or publication eligibility.
