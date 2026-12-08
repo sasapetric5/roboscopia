@@ -33,6 +33,7 @@ export function buildCrawlerEvidenceProposalReviewQueue({
           source: proposal.source,
           document: proposal.document,
           subject: proposal.subject,
+          productTaxonomy: intake.productTaxonomy ?? null,
           claimCandidate: proposal.claimCandidate,
           reviewRequired: true,
           humanReview: null,
@@ -55,6 +56,7 @@ export function buildCrawlerEvidenceProposalReviewQueue({
           sha256: intake.document?.sha256 ?? null,
           captureRepresentation: intake.document?.captureRepresentation ?? null,
         },
+        productTaxonomy: intake.productTaxonomy ?? null,
         blockerCodes: intake.rightsDecision?.reasonCodes?.length
           ? intake.rightsDecision.reasonCodes
           : [intake.evidenceEngine?.status === "no_candidates_found" ? "NO_TECHNICAL_CANDIDATES_FOUND" : "PROPOSAL_NOT_CREATED"],

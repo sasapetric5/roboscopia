@@ -3,6 +3,7 @@
 import { prepareCrawlerEvidenceIntake } from "./crawler-source-intake.mjs";
 import { createCrawlerEvidencePackageProposals } from "./crawler-evidence-package-proposals.mjs";
 import { buildCrawlerEvidenceProposalReviewQueue } from "./crawler-evidence-proposal-review-queue.mjs";
+import { classifyProductTaxonomy } from "../scripts/product-taxonomy-classifier.mjs";
 
 function validTimestamp(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
@@ -47,6 +48,19 @@ export async function processRoboscopiaCrawlerResults({
   const intakeReport = prepareCrawlerEvidenceIntake({
     jobId, providerId, records: authorizedRecords, sourceRegistry, documentByUrl, now: generatedAt,
   });
+  // Classification enriches candidate metadata only; it never changes rights or publication decisions.
+  const recordsByCandidateId = new Map(records.map((record, index) => [`${jobId}:${index}`, record]));
+  for (const candidate of intakeReport.candidates) {
+    const record = recordsByCandidateId.get(candidate.candidateId) ?? {};
+    candidate.productTaxonomy = classifyProductTaxonomy({
+      title: record.title ?? candidate.sourceProposal?.title ?? "",
+      description: record.description ?? "",
+      manufacturer: record.manufacturer ?? "",
+      model: record.model ?? candidate.document?.modelName ?? "",
+      suppliedCategory: record.category ?? record.suppliedCategory ?? "",
+    });
+  }
+
   const proposalReport = createCrawlerEvidencePackageProposals({
     intakeReport, sourceRegistry, generatedAt,
   });
@@ -67,6 +81,8 @@ export async function processRoboscopiaCrawlerResults({
       extractedCandidates: intakeReport.counts.extractedCandidates,
       evidenceProposals: proposalReport.proposals.length,
       reviewItemsOpen: reviewQueue.counts.open,
+      taxonomyClassified: intakeReport.candidates.filter(item => item.productTaxonomy?.status === "classified").length,
+      taxonomyReviewRequired: intakeReport.candidates.filter(item => item.productTaxonomy?.status === "review_required").length,
     },
     intakeReport,
     proposalReport,
@@ -77,6 +93,8 @@ export async function processRoboscopiaCrawlerResults({
       sourceRegistryMutated: false,
       canonicalEvidencePackagesMutated: false,
       factualVerificationPerformed: false,
+      taxonomyClassificationPerformed: true,
+      taxonomyCanApprovePublication: false,
       automaticApproval: false,
       publicationEligible: false,
       catalogMutationAllowed: false,

@@ -47,6 +47,10 @@ test("runs a complete safe crawler-to-review pipeline without canonical mutation
   assert.equal(result.reviewQueue.counts.open, result.reviewQueue.counts.total);
   assert.equal(result.reviewQueue.counts.proposalItems, result.proposalReport.proposals.length);
   assert.equal(result.reviewQueue.items[0].reviewRequired, true);
+  assert.equal(result.intakeReport.candidates[0].productTaxonomy.status, "review_required");
+  assert.equal(result.reviewQueue.items[0].productTaxonomy.status, "review_required");
+  assert.equal(result.counts.taxonomyReviewRequired, 1);
+  assert.equal(result.policy.taxonomyCanApprovePublication, false);
   assert.equal(result.policy.persistencePerformed, false);
   assert.equal(result.policy.catalogMutationAllowed, false);
   assert.deepEqual(base.sourceRegistry, registryBefore);
@@ -86,4 +90,20 @@ test("robots authorization must bind to the exact URL and an unexpired policy wi
   });
   assert.equal(mismatch.proposalReport.proposals.length, 0);
   assert.ok(mismatch.reviewQueue.items[0].blockerCodes.includes("ROBOTS_NOT_CLEARED"));
+});
+
+
+test("classifies crawler product candidates and exposes multi-label taxonomy in the review queue", async () => {
+  const result = await processRoboscopiaCrawlerResults({
+    ...base,
+    records: [{ ...base.records[0], title: "Industrial COBOT" }],
+    authorizeRobots: async ({ url }) => ({ url, allowed: true, checkedAt: "2026-12-05T11:59:00Z", expiresAt: "2026-12-06T11:59:00Z" }),
+  });
+  const taxonomy = result.intakeReport.candidates[0].productTaxonomy;
+  assert.equal(taxonomy.status, "classified");
+  assert.deepEqual(taxonomy.categories.map(item => item.id), ["robotics.collaborative_robot"]);
+  assert.deepEqual(result.reviewQueue.items[0].productTaxonomy.categories.map(item => item.id), ["robotics.collaborative_robot"]);
+  assert.equal(result.counts.taxonomyClassified, 1);
+  assert.equal(result.policy.catalogMutationAllowed, false);
+  assert.equal(result.policy.publicationEligible, false);
 });
