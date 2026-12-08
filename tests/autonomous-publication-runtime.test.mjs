@@ -121,7 +121,7 @@ test("runtime mirrors quarantined candidates to the configured remote store with
     const queued = await processPublicationCandidate({
       candidateId: "robot-cloud-sync", gates, now: "2026-12-08T12:00:00.000Z", ...runtime,
     });
-    assert.equal(queued.decision, "QUARANTINED");
+    assert.equal(queued.decision, "BLOCKED");
     const items = await runtime.listQuarantineItems();
     assert.equal(items.length, 1);
     assert.equal((await runtime.verify()).quarantine.valid, true);

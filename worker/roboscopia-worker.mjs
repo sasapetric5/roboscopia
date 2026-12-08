@@ -209,7 +209,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
       return json({
-        service: "roboscopia-worker",
+        service: "roboscopia-spider-worker",
         status: "scaffolded",
         spiderLedgerBindingPresent: Boolean(env.ROBO_SPIDER_LEDGER),
         quarantineStoreBindingPresent: Boolean(env.ROBO_QUARANTINE_STORE),
