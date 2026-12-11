@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-engine.mjs";
 import { runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
+import { buildParol6PdfReproducibilityReport } from "../scripts/parol6-pdf-reproducibility.mjs";
 
 const NOW = "2026-12-04T10:00:00.000Z";
 const sha256 = "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f";
@@ -13,6 +14,7 @@ function pageText(rows) {
 
 function parol6Text() {
   const pages = Array.from({ length: 402 }, () => "");
+  pages[7] = pageText(["PAROL6 Robot Manual", "Applies to PAROL6 control board v2.0"]);
   pages[52] = pageText([
     "PAROL6 Robot Manual — PAROL6 release 1",
     "Degrees of freedom      6 revolute joints",
@@ -103,6 +105,34 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.reviewQueue.policy.automaticApproval, false);
   assert.equal(result.reviewQueue.policy.catalogMutated, false);
   assert.equal(result.policy.catalogMutationAllowed, false);
+});
+
+test("reproduces all 21 registered PDF locators with exact PAROL6 configuration context", async () => {
+  const { evidencePackage } = await fixtures();
+  const extractionReport = extractEvidenceCandidates({
+    text: parol6Text(),
+    documentContentType: "application/pdf",
+    documentSha256: sha256,
+    documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
+    sourceUrl: evidencePackage.document.sourceUrl,
+    sourceId: evidencePackage.document.sourceId,
+    modelId: "parol6",
+    modelName: "PAROL6",
+    manufacturerId: "source-robotics",
+    configurationId: "control board v2.0",
+    documentRevision: evidencePackage.document.revision,
+    documentDate: evidencePackage.document.publishedDate,
+  });
+  const report = buildParol6PdfReproducibilityReport({ evidencePackage, extractionReport });
+  assert.equal(report.status, "REPRODUCIBLE_LOCATORS_PRESENT_REVIEW_PENDING");
+  assert.equal(report.counts.expectedCandidates, 21);
+  assert.equal(report.counts.candidatesAtRegisteredLocators, 21);
+  assert.equal(report.counts.missingAtRegisteredLocators, 0);
+  assert.equal(report.context.configurationMentionStatus, "mention_found");
+  assert.equal(report.policy.catalogMutation, false);
+  assert.equal(report.policy.automaticApproval, false);
+  assert.equal(report.policy.factualVerificationPerformed, false);
 });
 
 test("rejects caller-supplied rights that differ from the canonical Source Registry", async () => {
