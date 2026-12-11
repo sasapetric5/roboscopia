@@ -103,6 +103,8 @@ jobs:
           node scripts/evidence-matching-review-engine.mjs --json --source-report artifacts/phase1/parol6-source-verification-report.json --evidence artifacts/phase1/parol6-evidence-candidates.json > artifacts/phase1/evidence-matching-report.json
           node scripts/parol6-matching-review-queue.mjs --matching-report artifacts/phase1/evidence-matching-report.json --output artifacts/phase1/parol6-matching-review-queue.json
           node scripts/run-automated-verification.mjs --json > artifacts/phase1/automated-verification-report.json
+      - name: Record original-PDF reproducibility boundary
+        run: node scripts/parol6-pdf-reproducibility.mjs --ci-status --output artifacts/phase1/parol6-pdf-reproducibility.json
       - name: Calculate explicit Phase 1 readiness status
         run: |
           python - <<'PY'
@@ -172,7 +174,7 @@ jobs:
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
               "parol6-source-verification-report.json","parol6-evidence-candidates.json","evidence-matching-report.json",
-              "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json"
+              "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json","parol6-pdf-reproducibility.json"
             ]
           }
           (root/"phase1-readiness.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
