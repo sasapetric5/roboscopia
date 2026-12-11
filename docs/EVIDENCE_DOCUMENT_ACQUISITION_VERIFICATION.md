@@ -23,7 +23,7 @@ A registered URL is a source lead, not proof that a file is currently reachable,
 2. Confirm the exact model, document revision, publication date and configuration.
 3. Confirm whether local downloading and processing are permitted by the source terms or an applicable permission.
 4. Save the file locally under a reviewer-controlled directory. Do not commit the original PDF to the public repository unless redistribution rights are explicitly established.
-5. Record the reviewer, basis for processing permission, redistribution status and date.
+5. Record the reviewer, basis for processing permission, redistribution status and date in the canonical Source Registry. The CLI reads that reviewed registry decision; command-line text cannot grant or override rights.
 6. Run the local processor below. It does not download URLs or follow links.
 
 Unknown or unreviewed rights must remain blocked. A permission to process locally does not imply permission to redistribute the PDF.
@@ -43,9 +43,6 @@ node scripts/evidence-document-acquisition.mjs \
   --source-id ur20-user-manual-sw5-26 \
   --file "./private-evidence/UR20_User_Manual.pdf" \
   --processing-permitted yes \
-  --rights-reviewer "Reviewer name" \
-  --rights-note "Local processing permission confirmed from applicable manufacturer terms" \
-  --redistribution not_permitted \
   --model-name "UR20" \
   --output "./private-evidence/ur20-evidence-report.json"
 ```
