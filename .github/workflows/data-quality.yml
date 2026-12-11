@@ -173,7 +173,7 @@ jobs:
             },
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
-              "parol6-source-verification-report.json","parol6-evidence-candidates.json","evidence-matching-report.json",
+              "parol6-source-verification-report.json","parol6-evidence-candidates.json","evidence-matching-report.json","parol6-review-workstreams.json",
               "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json","parol6-pdf-reproducibility.json"
             ]
           }
