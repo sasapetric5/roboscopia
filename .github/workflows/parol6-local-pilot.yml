@@ -10,6 +10,7 @@ on:
       - "scripts/parol6-evidence-pipeline.mjs"
       - "scripts/technical-evidence-extraction-engine.mjs"
       - "scripts/evidence-matching-review-engine.mjs"
+      - "tests/technical-evidence-extraction-engine.test.mjs"
       - "scripts/evidence-matching-review-queue.mjs"
       - "scripts/evidence-package-rights-adapter.mjs"
       - "data/evidence-packages/source-robotics-parol6-release1-2026-a.json"
