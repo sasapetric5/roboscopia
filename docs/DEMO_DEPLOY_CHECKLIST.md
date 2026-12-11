@@ -9,6 +9,8 @@
 - [ ] Confirm the Cloudflare Pages project and production branch settings with the owner.
 - [ ] Record the currently published production commit and compare it with `main`.
 - [ ] Confirm the preview URL and custom-domain behavior without changing DNS.
+- [ ] Check response headers on one unique preview URL and on `roboscopia.com` plus `roboscopia-dpw.pages.dev`: preview should carry Cloudflare's default `X-Robots-Tag: noindex`; production hostnames must not inherit that directive.
+- [ ] Do not add a global `noindex` header or Pages Function unless the live response check proves the platform default is absent or overridden.
 
 ## Cloudflare Pages settings to verify
 
