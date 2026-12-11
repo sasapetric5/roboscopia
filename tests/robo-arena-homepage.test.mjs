@@ -38,3 +38,10 @@ test("concept artwork is explicitly not represented as a manufacturer product ph
   assert.match(docs, /not a real commercially available robot/);
   assert.match(docs, /must not be attached to a product profile/);
 });
+
+
+test("comparison UI labels configuration and measurement-condition mismatches", () => {
+  const html = read("knowledge-base.html");
+  assert.match(html, /configuration_mismatch:lang===\"en\"\?\"Configuration mismatch\":\"Različita konfiguracija\"/);
+  assert.match(html, /measurement_conditions_mismatch:lang===\"en\"\?\"Measurement conditions differ\":\"Različiti uslovi merenja\"/);
+});
