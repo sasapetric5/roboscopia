@@ -95,7 +95,7 @@ jobs:
               print(("PASS " if passed else "FAIL ")+name)
           if not all(checks.values()):
               raise SystemExit("PAROL6 locator reproducibility validation failed.")
-          (root/"parol6-pdf-reproducibility.json").write_text(json.dumps(repro,indent=2)+"\\n",encoding="utf-8")
+          (root/"parol6-pdf-reproducibility.json").write_text(json.dumps(repro,indent=2)+"\n",encoding="utf-8")
           print(json.dumps({"status":repro.get("status"),"counts":counts,"policy":policy},indent=2))
           PY
       - name: Generate synthetic PDF fixture
