@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { extractEvidenceCandidates } from "./technical-evidence-extraction-engine.mjs";
 import { runParol6EvidencePipeline } from "./parol6-evidence-pipeline.mjs";
+import { buildParol6PdfReproducibilityReport } from "./parol6-pdf-reproducibility.mjs";
 
 const execFileAsync = promisify(execFile);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -100,8 +101,30 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     },
   };
   const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport });
+  // Keep configuration identity out of the catalog matcher (the canonical record has no
+  // normalized configuration entity yet), but independently verify it for PDF locators.
+  const reproducibilityExtractionReport = extractEvidenceCandidates({
+    text: stdout,
+    documentContentType: "application/pdf",
+    documentSha256: actualSha,
+    documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
+    sourceUrl: evidencePackage.document.sourceUrl,
+    sourceId: evidencePackage.document.sourceId,
+    modelId: modelRecord.id,
+    modelName: modelRecord.model,
+    manufacturerId: modelRecord.manufacturerId,
+    configurationId: "control board v2.0",
+    documentRevision: evidencePackage.document.revision,
+    documentDate: evidencePackage.document.publishedDate,
+  });
+  const reproducibilityReport = buildParol6PdfReproducibilityReport({
+    evidencePackage,
+    extractionReport: reproducibilityExtractionReport,
+  });
   const report = {
     ...result,
+    reproducibilityReport,
     extractionDiagnostics: {
       actualPdfSha256: actualSha,
       actualPdfBytes: bytes.length,
