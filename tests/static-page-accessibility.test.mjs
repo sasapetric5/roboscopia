@@ -49,3 +49,11 @@ for (const page of pages) {
     }
   });
 }
+
+
+test("robot dossier validates external source URLs before creating links", async () => {
+  const html = await readFile(new URL('../robot-profile.html', import.meta.url), 'utf8');
+  assert.match(html, /const specs=r\\.specifications\\.map\\(s=>\\{const sourceUrl=safeHttps\\(s\\.source\\);/);
+  assert.match(html, /const sources=r\\.sources\\.map\\(s=>\\{const sourceUrl=safeHttps\\(s\\.url\\);/);
+  assert.doesNotMatch(html, /href=\\"'\\+esc\\(s\\.(?:source|url)\\)/);
+});
