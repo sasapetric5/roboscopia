@@ -6,7 +6,7 @@
 - **Data status:** 60 specification claims are source-linked but remain `source_linked_unverified`; linked sources have not been checked claim by claim.
 - **What is planned:** verified technical records, rights-cleared media galleries, expanded intelligence and a marketplace.
 - **Public demo:** [roboscopia.com](https://roboscopia.com) · [Cloudflare Pages preview](https://roboscopia-dpw.pages.dev/index.html).
-- **CI status:** use the live badge above and [the `main` workflow runs](https://github.com/sasapetric5/roboscopia/actions/workflows/data-quality.yml?query=branch%3Amain); as of 2026-12-11, the latest checked main run is [#905](https://github.com/sasapetric5/roboscopia/actions/runs/48854092008), successful for commit 614c404. This confirms CI only, not production deployment or browser acceptance testing.
+- **CI status:** use the live badge above and [the `main` workflow runs](https://github.com/sasapetric5/roboscopia/actions/workflows/data-quality.yml?query=branch%3Amain); as of 2026-12-11, the latest checked main run is [#906](https://github.com/sasapetric5/roboscopia/actions/runs/48854746053), successful for commit b227386. This confirms CI only, not production deployment or browser acceptance testing.
 
 [Technical Data Source Standard](docs/TECHNICAL_DATA_SOURCE_STANDARD.md) · [Phase 1 source inventory assessment](docs/PHASE_1_SOURCE_INVENTORY_ASSESSMENT.md) · [Spot manufacturer source review pilot](docs/PHASE_1_SPOT_SOURCE_REVIEW.md) · [Engineering rules](docs/ENGINEERING_RULES.md) · [Phase 2 product requirements](docs/PRODUCT_REQUIREMENTS_PHASE_2.md) · [Phase 1 exit criteria](docs/PHASE_1_EXIT_CRITERIA.md) · [Demo deployment checklist](docs/DEMO_DEPLOY_CHECKLIST.md) · [Verification log](docs/VERIFICATION_LOG.md)
 
