@@ -83,7 +83,7 @@ test("rejects non-HTTPS, credentialed and malformed source URLs", () => {
 
 test("matches configuration identifiers containing punctuation without accepting a different version", () => {
   const exact = extractEvidenceCandidates({
-    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.0\\nPayload: 1 kg",
+    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.0\nPayload: 1 kg",
     modelName: "PAROL6",
     configurationId: "control board v2.0",
   });
@@ -91,7 +91,7 @@ test("matches configuration identifiers containing punctuation without accepting
   assert.equal(exact.candidates[0].configurationMentionStatus, "mention_found");
 
   const differentVersion = extractEvidenceCandidates({
-    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.01\\nPayload: 1 kg",
+    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.01\nPayload: 1 kg",
     modelName: "PAROL6",
     configurationId: "control board v2.0",
   });
