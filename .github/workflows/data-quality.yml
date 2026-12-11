@@ -98,6 +98,8 @@ jobs:
           (root/"parol6-pdf-reproducibility.json").write_text(json.dumps(repro,indent=2)+"\n",encoding="utf-8")
           print(json.dumps({"status":repro.get("status"),"counts":counts,"policy":policy},indent=2))
           PY
+      - name: Generate structured PAROL6 technical claim review
+        run: node scripts/parol6-technical-claim-review.mjs --input artifacts/phase1/parol6-local-evidence-report.json --output artifacts/phase1/parol6-technical-claim-review.json
       - name: Generate synthetic PDF fixture
         run: python scripts/create-parser-benchmark-fixtures.py "$RUNNER_TEMP/parser-fixtures"
       - name: Run actual parser benchmark
@@ -213,7 +215,7 @@ jobs:
             },
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
-              "parol6-source-verification-report.json","parol6-evidence-candidates.json","parol6-local-evidence-report.json","evidence-matching-report.json","parol6-review-workstreams.json",
+              "parol6-source-verification-report.json","parol6-evidence-candidates.json","parol6-local-evidence-report.json","evidence-matching-report.json","parol6-review-workstreams.json","parol6-technical-claim-review.json",
               "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json","parol6-pdf-reproducibility.json"
             ]
           }
