@@ -66,6 +66,20 @@ Korišćene su dve lokalne tekstualne ekstrakcije: PyMuPDF i `pdftotext -layout 
 5. Podatak „nema kočnica; ruka pada kada motori izgube napajanje“ je važna bezbednosna napomena i mora ostati vidljiva u svakom budućem profilu.
 6. Ovaj pilot nije nezavisna provera tehničke ispravnosti, bezbednosna sertifikacija, niti odobrenje za javno preuzimanje originalnog PDF-a.
 
+## Dodatna provera lokatora izvora — 2026-12-11
+
+Izvorni PDF iz korisničke biblioteke ponovo je pregledan na stranicama 8, 53–55, 72 i 215. Identitet dokumenta na PDF strani 8 odgovara registru: SR-1002, PAROL6 release 1, revizija 2026.A, objavljen 2026-11-03. SHA-256 dokumenta ostaje `e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f`.
+
+**Rezultat poređenja sa CI #913:**
+- 21/21 kandidata ima lokator koji vodi do odgovarajućeg dela izvornog PDF-a.
+- 14 kandidata imaju determinističko poklapanje vrednosti; status ostaje `value_match_unverified`.
+- 7 kandidata zahtevaju tumačenje uslova i konteksta; status ostaje `non_scalar_review`: doseg, nosivost, ponovljivost, potrošnja energije, radna temperatura, opsezi zglobova i ograničenja brzine.
+- Za nosivost je važna dopuna na PDF strani 215: alat je uključen u vrednost; 1 kg važi blizu baze, a 0,5 kg pri punom dohvatu.
+- Brzine na stranama 54–55 moraju ostati razdvojene po Python API i Commander režimu. Ne svoditi ih na jednu maksimalnu brzinu.
+- Strana 72 izričito razlikuje mikrokorak od stvarne rezolucije pod opterećenjem; ne koristiti je kao zamenu za deklarisanu ponovljivost od 0,1 mm.
+
+Ova provera potvrđuje poreklo i lokatore kandidata, ali **ne menja** njihove statuse u evidencionom sistemu: `factualVerification: not_performed`, 21 stavka ostaje otvorena za formalnu odluku, a ljudsko odobrenje tvrdnji nije evidentirano. Nije izvršena izmena kataloga, automatsko odobrenje ili objavljivanje.
+
 ## Status u Roboscopiji
 
 - Izvor dodat kao `src-0020`; dokument dodat u evidencioni registar kao pilot-only zapis.
