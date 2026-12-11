@@ -2,11 +2,11 @@
 ### Global Robotics & CNC Intelligence Platform
 
 - **What it is:** an independent, bilingual knowledge and intelligence platform for robotics and CNC technology.
-- **What works today:** a 7-model catalog, provenance-aware data model, read-only audit, human review queue, source-verification, evidence-extraction and matching engines.
-- **Data status:** 39 specification claims are source-linked but remain `source_linked_unverified`; linked sources have not been checked claim by claim.
+- **What works today:** an 8-profile catalog, provenance-aware data model, read-only audit, human review queue, source-verification, evidence-extraction and matching engines.
+- **Data status:** 60 specification claims are source-linked but remain `source_linked_unverified`; linked sources have not been checked claim by claim.
 - **What is planned:** verified technical records, rights-cleared media galleries, expanded intelligence and a marketplace.
 - **Public demo:** [roboscopia.com](https://roboscopia.com) · [Cloudflare Pages preview](https://roboscopia-dpw.pages.dev/index.html).
-- **CI status:** use the live badge above and [the `main` workflow runs](https://github.com/sasapetric5/roboscopia/actions/workflows/data-quality.yml?query=branch%3Amain); the previously observed successful run predates the Phase 0 edits.
+- **CI status:** use the live badge above and [the `main` workflow runs](https://github.com/sasapetric5/roboscopia/actions/workflows/data-quality.yml?query=branch%3Amain); as of 2026-12-11, the latest checked main run is [#905](https://github.com/sasapetric5/roboscopia/actions/runs/48854092008), successful for commit 614c404. This confirms CI only, not production deployment or browser acceptance testing.
 
 [Technical Data Source Standard](docs/TECHNICAL_DATA_SOURCE_STANDARD.md) · [Phase 1 source inventory assessment](docs/PHASE_1_SOURCE_INVENTORY_ASSESSMENT.md) · [Spot manufacturer source review pilot](docs/PHASE_1_SPOT_SOURCE_REVIEW.md) · [Engineering rules](docs/ENGINEERING_RULES.md) · [Phase 2 product requirements](docs/PRODUCT_REQUIREMENTS_PHASE_2.md) · [Phase 1 exit criteria](docs/PHASE_1_EXIT_CRITERIA.md) · [Demo deployment checklist](docs/DEMO_DEPLOY_CHECKLIST.md) · [Verification log](docs/VERIFICATION_LOG.md)
 
@@ -138,7 +138,7 @@ Kvalitetna i proverljiva baza podataka predstavlja temelj platforme. Marketplace
 
 ### Trenutna isporučena celina — Knowledge Base
 
-- Početni katalog sadrži 7 profila: Boston Dynamics Spot, Unitree Go2, Unitree H1, Universal Robots UR5e, Universal Robots UR20-1750, ABB GoFa 5 i KUKA KR 6 R700 sixx C.
+- Početni katalog sadrži 8 profila: Boston Dynamics Spot, Unitree Go2, Unitree H1, Universal Robots UR5e, Universal Robots UR20-1750, ABB GoFa 5, KUKA KR 6 R700 sixx C i PAROL6.
 - Dostupni su pretraga, filteri po kategoriji, sortiranje, SR/EN promena jezika i poređenje do tri modela.
 - Svaki profil vodi do izvora proizvođača. Prikazane vrednosti su odabrane specifikacije, a ne potpuna tehnička dokumentacija.
 - Grafički prikazi su originalne SVG ilustracije interfejsa, ne fotografije stvarnih proizvoda.
@@ -148,7 +148,7 @@ Kvalitetna i proverljiva baza podataka predstavlja temelj platforme. Marketplace
 
 - Canonical data schema is `2.1.0`.
 - A normalized `sources[]` registry assigns stable IDs to the 15 currently recorded source URLs.
-- The 39 existing specification values now carry field-level provenance references and the explicit status `source_linked_unverified`; source URLs have not yet been independently checked against each exact claim.
+- The 60 current specification values now carry field-level provenance references and the explicit status `source_linked_unverified`; source URLs have not yet been independently checked against each exact claim.
 - Media entries carry `permission_not_confirmed` unless reuse rights are documented.
 - Quality statuses and conservative duplicate-handling rules are documented in [docs/DATA_ENGINE.md](docs/DATA_ENGINE.md).
 - No scraping, automated crawling, database provisioning or media copying was activated.
@@ -159,7 +159,7 @@ Kvalitetna i proverljiva baza podataka predstavlja temelj platforme. Marketplace
 - Audit behavior and commands are documented in [docs/DATA_QUALITY_AUDIT.md](docs/DATA_QUALITY_AUDIT.md). Seven focused audit tests are included in the same automated Node.js test suite. Their latest pass status must be read from the corresponding workflow run, not inferred from the presence of the tests.
 
 
-- [x] GitHub Actions workflow `.github/workflows/data-quality.yml` is configured to run the complete `tests/*.test.mjs` Node.js suite, the read-only data audit, review-queue generation, source verification and evidence reports on pushes to `main`. Previous run reference: [workflow run 44807571168](https://github.com/sasapetric5/roboscopia/actions/runs/44807571168). This run was checked: its automated-test, audit and review-queue steps completed with `success`. It predates the latest commits, so it does not certify the current HEAD.
+- [x] GitHub Actions workflow `.github/workflows/data-quality.yml` is configured to run the complete `tests/*.test.mjs` Node.js suite, the read-only data audit, review-queue generation, source verification and evidence reports on pushes to `main`. Latest checked run: [workflow run #905](https://github.com/sasapetric5/roboscopia/actions/runs/48854092008), successful for main commit 614c404 on 2026-12-11. CI success does not establish browser acceptance or production deployment.
 
 
 ## Source Verification Engine
@@ -187,7 +187,7 @@ The initial evidence extractor is implemented at `scripts/technical-evidence-ext
 
 ## Evidence Matching & Review Engine
 
-The deterministic, read-only matcher at `scripts/evidence-matching-review-engine.mjs` connects the Data Quality Audit, Source Verification Engine and Technical Evidence Extraction Engine. It compares extracted evidence candidates with the 39 catalog specification claims and reports value/unit, model, configuration and possible staleness mismatches. Each result preserves the exact evidence quote, document hash and page/line/section locator.
+The deterministic, read-only matcher at `scripts/evidence-matching-review-engine.mjs` connects the Data Quality Audit, Source Verification Engine and Technical Evidence Extraction Engine. It compares extracted evidence candidates with the 60 current catalog specification claims and reports value/unit, model, configuration and possible staleness mismatches. Each result preserves the exact evidence quote, document hash and page/line/section locator.
 
 - Generate a local source report: `node scripts/source-verification-engine.mjs --json > data/source-verification-report.json`.
 - Supply locally extracted, rights-cleared evidence JSON: `node scripts/evidence-matching-review-engine.mjs --evidence ./evidence/spot-manual.json --json`.
