@@ -16,11 +16,11 @@ const FIELD_ALIASES = new Map([
   ["joint ranges", "joint_ranges"], ["speed limits", "speed_limits"],
 ]);
 const normalize = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
-  .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+  .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 function locatorPages(locator) {
   if (locator && typeof locator === "object" && Number.isInteger(locator.page)) return [locator.page];
   const pages = new Set();
-  for (const match of String(locator ?? "").matchAll(/p{1,2}\\.\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?/gi)) {
+  for (const match of String(locator ?? "").matchAll(/p{1,2}\.\s*(\d+)(?:\s*[–-]\s*(\d+))?/gi)) {
     const end = Math.min(Number(match[2] ?? match[1]), Number(match[1]) + 20);
     for (let page = Number(match[1]); page <= end; page++) pages.add(page);
   }
@@ -103,11 +103,11 @@ async function main() {
   try { repro = JSON.parse(await readFile(resolve(reproPath), "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
   const report = buildParol6ReviewWorkstreams(queue, repro);
-  const json = JSON.stringify(report, null, 2) + "\\n";
+  const json = JSON.stringify(report, null, 2) + "\n";
   const output = resolve(option("--output", "artifacts/phase1/parol6-review-workstreams.json"));
   await writeFile(output, json);
-  process.stdout.write(JSON.stringify({ status: "REVIEW_WORKSTREAMS_READY", ...report.counts, output, catalogMutation: false, automaticApproval: false }, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify({ status: "REVIEW_WORKSTREAMS_READY", ...report.counts, output, catalogMutation: false, automaticApproval: false }, null, 2) + "\n");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error) => { process.stderr.write("PAROL6 review workstreams failed: " + error.message + "\\n"); process.exitCode = 2; });
+  main().catch((error) => { process.stderr.write("PAROL6 review workstreams failed: " + error.message + "\n"); process.exitCode = 2; });
 }
