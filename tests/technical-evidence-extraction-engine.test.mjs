@@ -81,6 +81,23 @@ test("rejects non-HTTPS, credentialed and malformed source URLs", () => {
   }
 });
 
+test("matches configuration identifiers containing punctuation without accepting a different version", () => {
+  const exact = extractEvidenceCandidates({
+    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.0\\nPayload: 1 kg",
+    modelName: "PAROL6",
+    configurationId: "control board v2.0",
+  });
+  assert.equal(exact.context.configurationMentionStatus, "mention_found");
+  assert.equal(exact.candidates[0].configurationMentionStatus, "mention_found");
+
+  const differentVersion = extractEvidenceCandidates({
+    text: "PAROL6 Robot Manual applies to PAROL6 control board v2.01\\nPayload: 1 kg",
+    modelName: "PAROL6",
+    configurationId: "control board v2.0",
+  });
+  assert.equal(differentVersion.context.configurationMentionStatus, "not_found");
+});
+
 test("does not invent model or configuration matches", () => {
   const report = extractEvidenceCandidates({
     text: "Payload: 10 kg",
