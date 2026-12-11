@@ -105,6 +105,8 @@ jobs:
           node scripts/run-automated-verification.mjs --json > artifacts/phase1/automated-verification-report.json
       - name: Record original-PDF reproducibility boundary
         run: node scripts/parol6-pdf-reproducibility.mjs --ci-status --output artifacts/phase1/parol6-pdf-reproducibility.json
+      - name: Split PAROL6 review workstreams
+        run: node scripts/parol6-review-workstreams.mjs --queue artifacts/phase1/parol6-matching-review-queue.json --reproducibility-report artifacts/phase1/parol6-pdf-reproducibility.json --output artifacts/phase1/parol6-review-workstreams.json
       - name: Calculate explicit Phase 1 readiness status
         run: |
           python - <<'PY'
