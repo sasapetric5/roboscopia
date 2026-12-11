@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Acquire and process manufacturer-primary documents for the 39 existing robot catalog claims. This workflow creates traceable evidence packages; it does not approve evidence or mutate catalog data.
+Acquire and process rights-cleared source documents for the current 60 specification claims across 8 robot records. This count reflects the Phase 1 audit generated on 2026-12-11; it supersedes the earlier 39-claim baseline. This workflow creates traceable evidence packages; it does not approve evidence or mutate catalog data.
 
 ## Registered sources
 
-The controlled source inventory is `data/evidence-document-registry.json`. It currently registers seven model-source records:
+The controlled source inventory is `data/evidence-document-registry.json`. It currently registers 10 document records: seven primary model-document entries plus three supplementary Spot/PAROL6 entries:
 - Boston Dynamics Spot current-production specification page (HTML); the current Product Safety page lists Spot 5.2 Instructions for Use
 - Unitree Go2 official specification page (HTML)
 - Unitree H1 official specification page (HTML)
@@ -77,7 +77,7 @@ For Unitree Go2 and H1, the reviewer must lawfully create/obtain a local page ca
 
 ## Completion criteria
 
-The phase is complete only when all 39 claims have:
+The phase is complete only when all 60 current claims have:
 1. a source record and acquisition/rights status;
 2. a source file hash or captured official-page revision/access record;
 3. a model/configuration identity assessment;
@@ -87,4 +87,4 @@ The phase is complete only when all 39 claims have:
 
 ## Current limitations
 
-The model-source registry has been created, but no source PDF or HTML capture has yet been lawfully acquired and processed for the live catalogue. The local acquisition script supports both PDF and HTML inputs behind the canonical rights gate; an automated positive-path test now exercises HTML extraction using a synthetic, rights-approved test fixture. That test does not assert real-world permission and does not provide evidence for any catalogue claim. No live source SHA-256 values or extracted evidence candidates are claimed here. This is not a deployment task.
+The current registry contains 10 document records. The PAROL6 manual is the one document marked processed under its scoped CC BY-SA 4.0 license; the other 9 records remain not acquired. The PAROL6 pilot produced 21 extraction candidates, but factual verification and claim approval have not been performed. The pilot does not establish verification for the other 7 robot records or authorize catalog mutation. The local acquisition script supports PDF and HTML inputs behind the canonical rights gate; an automated positive-path test also exercises HTML extraction using a synthetic, rights-approved test fixture. That test does not assert real-world permission or provide evidence for any catalog claim. This is not a deployment task.
