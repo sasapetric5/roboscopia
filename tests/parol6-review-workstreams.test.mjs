@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildParol6ReviewWorkstreams } from "../scripts/parol6-review-workstreams.mjs";
 const queue = { modelId: "parol6", documentId: "source-robotics-parol6-manual-release1-2026-a", counts: { total: 21 },
   items: Array.from({ length: 21 }, (_, i) => ({
-    matchId: "match-" + i, field: i < 14 ? "mass" : ["reach","payload","repeatability","power","operating_temperature","joint_ranges","speed_limits"][i-14],
+    matchId: "match-" + i, field: i < 14 ? (i === 0 ? "mass" : "scalar-" + i) : ["reach","payload","repeatability","power","operating_temperature","joint_ranges","speed_limits"][i-14],
     matchingStatus: i < 14 ? "value_match_unverified" : "non_scalar_review",
     evidenceLocator: "PDF p." + (i < 14 ? 53 : [53,53,53,53,54,54,54][i-14]),
     catalogMutationAllowed: false, automaticApproval: false,
