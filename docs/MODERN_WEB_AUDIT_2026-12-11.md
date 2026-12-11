@@ -8,8 +8,8 @@ This was a source/repository inspection. The Modern Web Guidance CLI was **not i
 
 ## Current verified baseline
 
-- Latest checked main commit at audit time: 614c40458e60d6c19300b232344cfd3a65afebb4.
-- GitHub Actions workflow #905 completed with success: https://github.com/sasapetric5/roboscopia/actions/runs/48854092008
+- Latest checked main commit at audit time: 6203279ec82417ec35fed5a0401d9d37794bc62f (README CI-status correction; the audited application source is unchanged).
+- GitHub Actions workflow #906 completed with success for parent commit b2273861978b07907badb661ab3384039e0fb416: https://github.com/sasapetric5/roboscopia/actions/runs/48854746053
 - Static accessibility tests exist for the three primary HTML pages. They cover source-level requirements such as landmarks, skip links, focus visibility, reduced motion, labels and image alternatives. They do not prove real keyboard or screen-reader behavior.
 - All three inspected pages include a viewport declaration, focus-visible styling and reduced-motion handling.
 - The current data/robots.json contains 8 profiles and 60 specification claims. All 60 claims are source_linked_unverified; this is not claim-level evidence verification.
@@ -17,13 +17,19 @@ This was a source/repository inspection. The Modern Web Guidance CLI was **not i
 
 ## Findings requiring follow-up
 
-### 1. Preview indexing protection is not established
+### 1. Preview indexing protection — platform default identified, live response still unverified
 
 The repository root currently has no _headers, robots.txt, or sitemap.xml. The three primary HTML pages do not contain canonical or robots meta tags.
 
-The SEO audit workflow rejects preview hosts, so it does not validate preview deployments. Cloudflare Pages response headers and branch-specific behavior have not been inspected from the dashboard.
+Cloudflare's current Pages documentation states that **preview deployments receive an `X-Robots-Tag: noindex` response header by default**. It distinguishes unique hash/branch preview URLs from the project hostname (for this project, `roboscopia-dpw.pages.dev`) and custom production domains. This means a custom Pages Function or global `_headers` rule is not justified merely to add preview noindex protection.
 
-Do not add a global X-Robots-Tag: noindex rule: it could also suppress production indexing. Preview-only protection needs a host/environment-aware solution verified against the actual Pages configuration.
+Official platform references:
+- Preview deployments and default preview `X-Robots-Tag: noindex`: https://developers.cloudflare.com/pages/configuration/preview-deployments/
+- Middleware behavior, if a future project-specific rule is genuinely needed: https://developers.cloudflare.com/pages/functions/middleware/
+
+**Still required:** verify the actual response headers on one current unique preview URL and on both production hostnames (`roboscopia.com` and `roboscopia-dpw.pages.dev`). Expected result: preview has `X-Robots-Tag: noindex`; production does not inherit that directive. This requires a live HTTP-header check and confirmation of the current Pages deployment/branch configuration. No Cloudflare dashboard access or live header check was available during this repository-only pass.
+
+Do not add a global `X-Robots-Tag: noindex` rule or a Pages Function until the live check demonstrates a real gap; either would add unnecessary risk and complexity.
 
 ### 2. Canonical URL strategy is not implemented
 
