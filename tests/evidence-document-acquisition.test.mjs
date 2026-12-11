@@ -101,9 +101,6 @@ test("CLI flags cannot override missing canonical source rights approval", () =>
     "--source-id", "ur20-user-manual-sw5-26",
     "--file", "does-not-exist.pdf",
     "--processing-permitted", "yes",
-    "--rights-reviewer", "self-asserted-reviewer",
-    "--rights-note", "self-asserted permission",
-    "--redistribution", "unknown",
     "--output", "unused-report.json"
   ], { encoding: "utf8" });
   assert.notEqual(result.status, 0);
@@ -179,9 +176,6 @@ test("authorized local HTML evidence is processed with provenance and without ca
       "--source-id", "unitree-go2-product-page",
       "--file", htmlPath,
       "--processing-permitted", "yes",
-      "--rights-reviewer", "synthetic test fixture",
-      "--rights-note", "synthetic fixture only",
-      "--redistribution", "unknown",
       "--model-name", "Go2",
       "--capture-timestamp", "2026-11-22T05:00:00.000Z",
       "--capture-method", "other_authorized_copy",
