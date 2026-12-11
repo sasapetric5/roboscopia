@@ -8,8 +8,8 @@ const HASH="e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f";
 const MODEL_ID="parol6",MODEL_NAME="PAROL6",MANUFACTURER_ID="source-robotics",CONFIGURATION_ID="control board v2.0";
 const FIELDS={"degrees of freedom":["degrees_of_freedom"],reach:["reach"],payload:["payload"],repeatability:["repeatability"],weight:["mass"],material:["material"],motors:["motors"],gearing:["gearing"],"position reference":["position_reference"],brakes:["brakes"],"power supply":["power_supply"],"power consumption":["power"],controller:["control"],"pc connection":["pc_connection"],"inputs and outputs":["inputs_outputs"],buses:["buses"],"tool connections":["tool_connections"],mounting:["mounting"],"operating temperature":["operating_temperature"],"joint ranges":["joint_ranges"],"speed limits":["tool_speed_limits","joint_speed_limits"]};
 const digest=b=>createHash("sha256").update(b).digest("hex");
-const norm=s=>String(s??"").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu," ").trim().replace(/\\s+/g," ");
-function pages(locator){const out=new Set();for(const m of String(locator).matchAll(/p{1,2}\\.\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?/gi)){for(let p=+m[1];p<=Math.min(+(m[2]??m[1]),+m[1]+20);p++)out.add(p);}return out;}
+const norm=s=>String(s??"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
+function pages(locator){const out=new Set();for(const m of String(locator).matchAll(/p{1,2}\.\s*(\d+)(?:\s*[–-]\s*(\d+))?/gi)){for(let p=+m[1];p<=Math.min(+(m[2]??m[1]),+m[1]+20);p++)out.add(p);}return out;}
 export function buildParol6PdfReproducibilityReport({evidencePackage,extractionReport}){
  const d=evidencePackage?.document, claims=evidencePackage?.extraction?.claims;
  if(!d||!Array.isArray(claims)||!extractionReport?.document||!Array.isArray(extractionReport.candidates))throw Error("Missing PAROL6 package or extraction metadata.");
@@ -31,10 +31,10 @@ async function pdfText(path){
 }
 async function main(){
  const a=process.argv.slice(2),opt=k=>{const i=a.indexOf(k);return i<0?undefined:a[i+1];};
- if(a.includes("--help")){console.log("node scripts/parol6-pdf-reproducibility.mjs --pdf <local-original.pdf> [--output report.json]\\nnode scripts/parol6-pdf-reproducibility.mjs --ci-status --output report.json\\nOriginal PDF stays outside Git; local mode requires exact SHA-256 and Poppler pdftotext.");return;}
+ if(a.includes("--help")){console.log("node scripts/parol6-pdf-reproducibility.mjs --pdf <local-original.pdf> [--output report.json]\nnode scripts/parol6-pdf-reproducibility.mjs --ci-status --output report.json\nOriginal PDF stays outside Git; local mode requires exact SHA-256 and Poppler pdftotext.");return;}
  const pkg=JSON.parse(await readFile(resolve(opt("--package")??"data/evidence-packages/source-robotics-parol6-release1-2026-a.json"),"utf8"));let report;
  if(a.includes("--ci-status"))report={schemaVersion:"1.0.0",status:"NOT_RUN_SOURCE_NOT_IN_REPOSITORY",generatedAt:new Date().toISOString(),document:{documentId:pkg.id,documentNumber:pkg.document.documentNumber,revision:pkg.document.revision,sha256:pkg.document.sha256,pageCount:pkg.document.pageCount},counts:{expectedCandidates:pkg.extraction.claims.length,candidatesAtRegisteredLocators:null},policy:{readOnly:true,catalogMutation:false,automaticApproval:false,factualVerificationPerformed:false,originalPdfCommittedToRepository:false},reason:"CI excludes the original licensed PDF. Run local --pdf mode with the exact source file."};
  else{const path=opt("--pdf");if(!path)throw Error("Provide --pdf or --ci-status.");const{bytes,text}=await pdfText(resolve(path));const extractionReport=extractEvidenceCandidates({text,documentSha256:digest(bytes),documentName:"483727036.pdf",documentContentType:"application/pdf",sourceUrl:pkg.document.sourceUrl,sourceId:pkg.document.sourceId,modelId:MODEL_ID,modelName:MODEL_NAME,manufacturerId:MANUFACTURER_ID,configurationId:CONFIGURATION_ID,documentRevision:pkg.document.revision,documentDate:pkg.document.publishedDate});report=buildParol6PdfReproducibilityReport({evidencePackage:pkg,extractionReport});}
- const json=JSON.stringify(report,null,2)+"\\n";if(opt("--output"))await writeFile(resolve(opt("--output")),json);process.stdout.write(json);
+ const json=JSON.stringify(report,null,2)+"\n";if(opt("--output"))await writeFile(resolve(opt("--output")),json);process.stdout.write(json);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)main().catch(e=>{console.error("PAROL6 PDF reproducibility failed: "+e.message);process.exitCode=2;});
