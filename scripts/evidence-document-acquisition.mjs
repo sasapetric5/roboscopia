@@ -99,6 +99,7 @@ async function main() {
     documentContentType: contentType,
     documentSha256: digest,
     documentName: filePath.split(/[\\/]/).pop(),
+    documentId: source.id,
     sourceUrl: canonicalSource.url,
     sourceId: canonicalSource.id,
     relatedSourceIds: source.relatedSourceIds ?? [],
