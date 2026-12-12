@@ -20,6 +20,7 @@ export function bindAcquisitionToExtraction({ acquisitionReport, extractionRepor
   if (!SHA256.test(String(local.sha256 ?? ""))) reasons.push("LOCAL_DOCUMENT_HASH_INVALID");
   if (verification.catalogMutation !== false || verification.factualVerification !== "not_performed") reasons.push("ACQUISITION_POLICY_FLAGS_INVALID");
   if (!extraction || !Array.isArray(extraction.candidates)) reasons.push("EXTRACTION_REPORT_MISSING");
+  else if (extraction.candidates.length === 0) reasons.push("NO_EXTRACTION_CANDIDATES");
   if (!document.documentId || document.documentId !== source.evidenceDocumentId) reasons.push("DOCUMENT_ID_MISMATCH");
   if (!document.sourceId || document.sourceId !== source.sourceId) reasons.push("SOURCE_ID_MISMATCH");
   if (!SHA256.test(String(document.sha256 ?? "")) || String(document.sha256).toLowerCase() !== String(local.sha256 ?? "").toLowerCase()) reasons.push("DOCUMENT_HASH_MISMATCH");
