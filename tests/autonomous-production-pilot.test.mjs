@@ -149,7 +149,7 @@ test("processing rights cannot be attached to a different candidate document", a
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   item.canonicalSource = db.sources.find(source => source.id === "src-0020");
 
-  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
+  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1, generatedAt: "2026-12-12T08:00:00.000Z" });
   const result = report.candidates[0];
   assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
   assert.equal(result.rightsAssessment.candidateBinding.status, "mismatch");
