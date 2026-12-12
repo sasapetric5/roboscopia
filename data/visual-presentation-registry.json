@@ -1,0 +1,462 @@
+{
+  "schemaVersion": "1.0.0",
+  "title": "Roboscopia Visual Intelligence Presentation Registry",
+  "status": "design_registry",
+  "principles": [
+    "Visualizations are generated from structured, provenance-linked data; they do not create or verify technical facts.",
+    "Every displayed claim retains its source, verification status, configuration applicability and unit.",
+    "Unverified, conflicting or configuration-ambiguous values are visibly marked and must not be drawn as confirmed measurements.",
+    "Generated diagrams and charts are preferred over unlicensed manufacturer artwork when a visual can be recreated from verified data.",
+    "Third-party images, video, CAD and drawings must pass the Universal Acquisition Rights Gate before acquisition and operation-specific rights checks before display."
+  ],
+  "families": [
+    {
+      "id": "technical-data",
+      "title": "Technical data visualizations",
+      "formats": [
+        {
+          "id": "specification-dashboard",
+          "title": "Specification dashboard",
+          "purpose": "Summarize key specifications with units, source links and verification state.",
+          "data": [
+            "specifications",
+            "configurationId",
+            "sourceId",
+            "verificationStatus"
+          ],
+          "renderer": "responsive HTML/CSS cards and accessible SVG"
+        },
+        {
+          "id": "radar-profile",
+          "title": "Radar / capability profile",
+          "purpose": "Compare normalized capability dimensions only when units and methodology are compatible.",
+          "data": [
+            "normalizedMetrics",
+            "normalizationMethod",
+            "sourceId"
+          ],
+          "renderer": "SVG radar chart",
+          "guard": "Never combine unlike physical quantities or hide normalization method."
+        },
+        {
+          "id": "comparison-matrix",
+          "title": "Comparison matrix",
+          "purpose": "Compare up to three products field-by-field.",
+          "data": [
+            "specifications",
+            "configurationId",
+            "sourceId"
+          ],
+          "renderer": "HTML table with responsive mobile layout"
+        },
+        {
+          "id": "performance-curves",
+          "title": "Performance curves",
+          "purpose": "Plot measured or manufacturer-published performance across operating ranges.",
+          "data": [
+            "series",
+            "xUnit",
+            "yUnit",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG line/scatter chart",
+          "guard": "Must retain operating conditions, range and source for every series."
+        },
+        {
+          "id": "tolerance-envelope",
+          "title": "Tolerance-and-accuracy plot",
+          "purpose": "Show accuracy, repeatability, tolerances and uncertainty.",
+          "data": [
+            "metric",
+            "tolerance",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG interval plot",
+          "guard": "Do not conflate accuracy, repeatability and resolution."
+        },
+        {
+          "id": "performance-heatmap",
+          "title": "Performance heatmap",
+          "purpose": "Show performance variation across operating conditions, payload, speed or process parameters.",
+          "data": [
+            "matrix",
+            "xUnit",
+            "yUnit",
+            "valueUnit",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG heatmap",
+          "guard": "Every axis, unit, sample and operating condition must be explicit."
+        },
+        {
+          "id": "statistical-distribution",
+          "title": "Statistical distribution plot",
+          "purpose": "Show distribution, spread and outliers of measured performance or quality data.",
+          "data": [
+            "samples",
+            "metric",
+            "unit",
+            "sampleMethod",
+            "conditions"
+          ],
+          "renderer": "SVG histogram / box plot",
+          "guard": "Do not imply statistical significance without sample size and method."
+        },
+        {
+          "id": "pareto-analysis",
+          "title": "Pareto analysis",
+          "purpose": "Prioritize documented defect, downtime or failure categories.",
+          "data": [
+            "categories",
+            "counts",
+            "period",
+            "collectionMethod"
+          ],
+          "renderer": "SVG Pareto chart",
+          "guard": "Requires actual measured data and disclosed sampling period."
+        }
+      ]
+    },
+    {
+      "id": "mechanical-engineering",
+      "title": "Mechanical and kinematic diagrams",
+      "formats": [
+        {
+          "id": "exploded-view",
+          "title": "Exploded assembly view",
+          "purpose": "Explain components and assembly relationships.",
+          "data": [
+            "licensedCADOrOriginalVector",
+            "partsList",
+            "componentLabels"
+          ],
+          "renderer": "SVG/Canvas or licensed 3D model",
+          "guard": "Third-party CAD/images require explicit display and derivative rights."
+        },
+        {
+          "id": "cutaway-section",
+          "title": "Cutaway and cross-section",
+          "purpose": "Reveal internal components and functional relationships.",
+          "data": [
+            "licensedCADOrOriginalVector",
+            "componentLabels"
+          ],
+          "renderer": "SVG/Canvas",
+          "guard": "Clearly distinguish illustrative reconstruction from manufacturer engineering drawing."
+        },
+        {
+          "id": "workspace-envelope",
+          "title": "Workspace and reach envelope",
+          "purpose": "Show robot reach, axis limits, tool centre point and keep-out zones.",
+          "data": [
+            "jointLimits",
+            "linkGeometry",
+            "toolFrame",
+            "configurationId"
+          ],
+          "renderer": "SVG or WebGL",
+          "guard": "Use exact configuration and validated kinematic model; label illustrative simulations."
+        },
+        {
+          "id": "kinematic-chain",
+          "title": "Kinematic chain",
+          "purpose": "Explain axes, joints, degrees of freedom and coordinate frames.",
+          "data": [
+            "jointTypes",
+            "axisCount",
+            "coordinateFrames",
+            "configurationId"
+          ],
+          "renderer": "SVG/Canvas"
+        }
+      ]
+    },
+    {
+      "id": "system-architecture",
+      "title": "System architecture and process",
+      "formats": [
+        {
+          "id": "system-block-diagram",
+          "title": "System block diagram",
+          "purpose": "Map controllers, sensors, actuators, networks and peripherals.",
+          "data": [
+            "components",
+            "interfaces",
+            "protocols",
+            "sourceId"
+          ],
+          "renderer": "Generated SVG"
+        },
+        {
+          "id": "signal-flow",
+          "title": "Signal and data-flow diagram",
+          "purpose": "Show command, feedback, safety and data paths.",
+          "data": [
+            "signals",
+            "interfaces",
+            "direction",
+            "sourceId"
+          ],
+          "renderer": "Generated SVG"
+        },
+        {
+          "id": "workflow-process",
+          "title": "Process workflow",
+          "purpose": "Explain production steps, inputs, outputs and decision points.",
+          "data": [
+            "steps",
+            "inputs",
+            "outputs",
+            "conditions"
+          ],
+          "renderer": "Generated SVG or accessible HTML"
+        },
+        {
+          "id": "safety-zones",
+          "title": "Safety-zone layout",
+          "purpose": "Communicate documented safety boundaries and operating zones.",
+          "data": [
+            "manufacturerSafetyDocs",
+            "zoneGeometry",
+            "configurationId"
+          ],
+          "renderer": "SVG/Canvas",
+          "guard": "Not a substitute for a risk assessment or certified safety documentation."
+        },
+        {
+          "id": "network-topology",
+          "title": "Network topology map",
+          "purpose": "Map controllers, PLCs, robots, CNCs, gateways and industrial network segments.",
+          "data": [
+            "nodes",
+            "links",
+            "protocols",
+            "zones",
+            "sourceId"
+          ],
+          "renderer": "Interactive SVG graph",
+          "guard": "Do not expose sensitive network addresses or credentials."
+        },
+        {
+          "id": "state-machine",
+          "title": "State machine diagram",
+          "purpose": "Explain machine, robot or cell operating states and transitions.",
+          "data": [
+            "states",
+            "transitions",
+            "guards",
+            "events",
+            "sourceId"
+          ],
+          "renderer": "SVG state diagram"
+        },
+        {
+          "id": "sankey-flow",
+          "title": "Sankey material / energy flow",
+          "purpose": "Visualize material, energy or information flows and their relative quantities.",
+          "data": [
+            "nodes",
+            "flows",
+            "quantity",
+            "unit",
+            "measurementBasis"
+          ],
+          "renderer": "SVG Sankey",
+          "guard": "Flow widths require compatible units and a disclosed measurement basis."
+        },
+        {
+          "id": "decision-tree",
+          "title": "Decision tree",
+          "purpose": "Explain documented configuration, maintenance or process selection logic.",
+          "data": [
+            "decisions",
+            "branches",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG tree",
+          "guard": "Never present generated recommendations as manufacturer instructions without evidence."
+        }
+      ]
+    },
+    {
+      "id": "manufacturing-cnc",
+      "title": "CNC and manufacturing visuals",
+      "formats": [
+        {
+          "id": "machine-axis-map",
+          "title": "Machine axes and travel",
+          "purpose": "Map X/Y/Z and rotary axes, strokes and machine envelope.",
+          "data": [
+            "axisNames",
+            "travel",
+            "axisDirections",
+            "configurationId"
+          ],
+          "renderer": "SVG/Canvas"
+        },
+        {
+          "id": "tool-magazine-map",
+          "title": "Tool magazine and spindle map",
+          "purpose": "Explain tool capacity, spindle and tool-change relationships.",
+          "data": [
+            "spindle",
+            "toolMagazine",
+            "toolInterface",
+            "configurationId"
+          ],
+          "renderer": "SVG/Canvas"
+        },
+        {
+          "id": "machining-process",
+          "title": "Machining process sequence",
+          "purpose": "Show setup, toolpath stages, workholding and inspection.",
+          "data": [
+            "processSteps",
+            "tooling",
+            "workholding",
+            "sourceId"
+          ],
+          "renderer": "Generated SVG"
+        },
+        {
+          "id": "surface-finish-comparison",
+          "title": "Surface-finish reference",
+          "purpose": "Explain roughness metrics and process outcomes.",
+          "data": [
+            "roughnessMetric",
+            "unit",
+            "measurementConditions",
+            "sourceId"
+          ],
+          "renderer": "SVG scale and chart",
+          "guard": "Do not imply sample images are actual machine output unless sourced."
+        }
+      ]
+    },
+    {
+      "id": "media-and-context",
+      "title": "Media, application and lifecycle",
+      "formats": [
+        {
+          "id": "application-map",
+          "title": "Industry application map",
+          "purpose": "Map verified applications to industries and tasks.",
+          "data": [
+            "industryTaxonomy",
+            "applicationEvidence",
+            "sourceId"
+          ],
+          "renderer": "SVG or interactive HTML"
+        },
+        {
+          "id": "lifecycle-timeline",
+          "title": "Lifecycle and maintenance timeline",
+          "purpose": "Present documented maintenance intervals, service events and lifecycle stages.",
+          "data": [
+            "maintenanceSchedule",
+            "serviceEvidence",
+            "configurationId"
+          ],
+          "renderer": "HTML timeline / SVG"
+        },
+        {
+          "id": "media-storyboard",
+          "title": "Image and video storyboard",
+          "purpose": "Curate rights-cleared media with attribution and context.",
+          "data": [
+            "assetId",
+            "sha256",
+            "license",
+            "attribution",
+            "operationPermissions"
+          ],
+          "renderer": "Responsive media gallery",
+          "guard": "No acquisition/display until exact-asset rights gate passes."
+        },
+        {
+          "id": "digital-twin",
+          "title": "Interactive digital twin",
+          "purpose": "Explore geometry, motion and operating envelopes.",
+          "data": [
+            "validatedGeometry",
+            "kinematicModel",
+            "simulationAssumptions",
+            "configurationId"
+          ],
+          "renderer": "WebGL / glTF",
+          "guard": "Clearly mark simulation, assumptions and model version; not a safety certification."
+        },
+        {
+          "id": "maintenance-roadmap",
+          "title": "Maintenance roadmap / Gantt",
+          "purpose": "Show scheduled service windows, dependencies and lifecycle milestones.",
+          "data": [
+            "tasks",
+            "start",
+            "end",
+            "dependencies",
+            "configurationId"
+          ],
+          "renderer": "Accessible HTML timeline / SVG",
+          "guard": "Dates and intervals must be source-backed and configuration-specific."
+        },
+        {
+          "id": "geospatial-application-map",
+          "title": "Geospatial application map",
+          "purpose": "Show regional distribution of installations, suppliers or service coverage.",
+          "data": [
+            "geographicRecords",
+            "locationPrecision",
+            "sourceId"
+          ],
+          "renderer": "Map tiles / SVG",
+          "guard": "Only publish locations with permission and appropriate privacy precision."
+        },
+        {
+          "id": "reliability-curve",
+          "title": "Reliability and lifecycle curve",
+          "purpose": "Present documented failure rates, uptime, MTBF or lifecycle behaviour.",
+          "data": [
+            "timeSeries",
+            "metric",
+            "unit",
+            "population",
+            "method",
+            "sourceId"
+          ],
+          "renderer": "SVG line chart",
+          "guard": "Do not infer reliability from marketing claims or mix populations and test methods."
+        }
+      ]
+    }
+  ],
+  "universalMetadata": [
+    "visualizationId",
+    "productId",
+    "configurationId",
+    "generatedAt",
+    "dataSnapshotHash",
+    "sourceReferences",
+    "claimVerificationStates",
+    "units",
+    "assumptions",
+    "rendererVersion",
+    "rightsDecisionRefs"
+  ],
+  "publicationRules": {
+    "noInventedValues": true,
+    "noSilentUnitConversion": true,
+    "preserveConflicts": true,
+    "unverifiedValuesMustBeMarked": true,
+    "configurationMismatchBlocksPublication": true,
+    "rightsGateForExternalAssets": true,
+    "chartsMustBeAccessible": true,
+    "mobileResponsive": true,
+    "svgPreferredForGeneratedDiagrams": true,
+    "rasterArtworkNotRequiredForDataCharts": true
+  }
+}

@@ -33,7 +33,7 @@ async function main() {
       "This tool never downloads source URLs. A reviewer must lawfully obtain the file and confirm processing permission.",
       'Usage: node scripts/evidence-document-acquisition.mjs --source-id <registry-id> --file "<local.pdf>" --processing-permitted yes --output "<report.json>"',
       "Optional: --model-name <exact-model-name> --configuration-id <configuration> --document-date YYYY-MM-DD",
-      "Optional provenance: --capture-timestamp <ISO-8601> --capture-method manufacturer_provided_download|written_permission_export|other_authorized_copy",
+      "Optional provenance: --capture-timestamp <ISO-8601> --capture-method user_supplied_library_copy|manufacturer_provided_download|written_permission_export|other_authorized_copy",
       ""
     ].join("\n"));
     return;
@@ -43,7 +43,7 @@ async function main() {
   for (const key of required) if (!args[key]) throw new Error("Required argument missing: --" + key);
   if (args["processing-permitted"] !== "yes") throw new Error("Processing is blocked until a reviewer explicitly confirms lawful processing permission.");
   if (args["capture-timestamp"] && !Number.isFinite(Date.parse(args["capture-timestamp"]))) throw new Error("--capture-timestamp must be a valid ISO-8601 date/time.");
-  const captureMethods = ["manufacturer_provided_download", "written_permission_export", "other_authorized_copy"];
+  const captureMethods = ["user_supplied_library_copy", "manufacturer_provided_download", "written_permission_export", "other_authorized_copy"];
   if (args["capture-method"] && !captureMethods.includes(args["capture-method"])) throw new Error("--capture-method must identify an authorized source copy method.");
   if (args["capture-method"] && !args["capture-timestamp"]) throw new Error("--capture-method requires --capture-timestamp.");
 
@@ -99,6 +99,7 @@ async function main() {
     documentContentType: contentType,
     documentSha256: digest,
     documentName: filePath.split(/[\\/]/).pop(),
+    documentId: source.id,
     sourceUrl: canonicalSource.url,
     sourceId: canonicalSource.id,
     relatedSourceIds: source.relatedSourceIds ?? [],
