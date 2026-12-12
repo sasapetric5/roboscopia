@@ -172,6 +172,47 @@ test("reports scoped processing rights without granting download or publication 
   assert.equal(result.publicationActionPerformed, false);
 });
 
+test("quarantined acquisition provenance blocks processing eligibility and facts/provenance gates", async () => {
+  const item = eligibleCandidate();
+  item.candidateRecord.mediaAssets = [];
+  item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
+  item.candidateRecord.sourceId = item.evidencePackage.document.sourceId;
+  item.candidateRecord.documentSha256 = item.evidencePackage.document.sha256;
+  const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
+  item.canonicalSource = db.sources.find(source => source.id === "src-0020");
+  item.acquisitionReport = {
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: {
+      sourceId: "wrong-source",
+      evidenceDocumentId: "source-robotics-parol6-manual-release1-2026-a",
+      sourcePageUrl: item.evidencePackage.document.sourceUrl
+    },
+    localDocument: { sha256: item.evidencePackage.document.sha256 },
+    rightsReview: { processingPermitted: true },
+    verification: { factualVerification: "not_performed", catalogMutation: false },
+    extraction: {
+      document: {
+        sourceId: "wrong-source",
+        documentId: "source-robotics-parol6-manual-release1-2026-a",
+        sha256: item.evidencePackage.document.sha256,
+        sourceUrl: item.evidencePackage.document.sourceUrl
+      },
+      policy: {
+        pdfDownloaded: false, sourcePageFetched: false, catalogMutated: false,
+        factualVerificationPerformed: false, automaticApproval: false
+      },
+      candidates: []
+    }
+  };
+  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
+  const result = report.candidates[0];
+  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  assert.equal(result.acquisitionBinding.status, "quarantined");
+  assert.equal(result.processingEligible, false);
+  assert.equal(result.readiness.gates.find(gate => gate.name === "facts").status, "needs_verification");
+  assert.equal(result.readiness.gates.find(gate => gate.name === "provenance").status, "needs_verification");
+});
+
 test("processing rights cannot be attached to a different candidate document", async () => {
   const item = eligibleCandidate();
   item.candidateRecord.mediaAssets = [];
