@@ -79,17 +79,19 @@ test("every catalog specification resolves to one canonical source and matching 
   assert.equal(checked, 60);
 });
 
-test("source-reference audit detects conflicting top-level and provenance IDs", () => {
-  const damaged = clone(database);
-  const spec = damaged.records[0].specifications[0];
-  spec.provenance.sourceId = "src-0020";
-  assert.notEqual(spec.provenance.sourceId, spec.sourceId,
-    "fixture must contain a deliberate conflicting reference");
-  const sourceById = new Map(damaged.sources.map(source => [source.id, source]));
-  assert.ok(sourceById.has(spec.sourceId));
-  assert.ok(sourceById.has(spec.provenance.sourceId));
-  assert.notEqual(sourceById.get(spec.sourceId).url, sourceById.get(spec.provenance.sourceId).url,
-    "conflicting IDs must resolve to different source URLs");
+test("source-reference audit fails closed on conflicting, unknown and mismatched references", () => {
+  const conflicting = clone(database);
+  conflicting.records[0].specifications[0].provenance.sourceId = "src-0020";
+  assert.throws(() => buildSourceRightsReviewQueue(conflicting), /conflicting source IDs/i);
+
+  const unknown = clone(database);
+  unknown.records[0].specifications[0].sourceId = "src-9999";
+  unknown.records[0].specifications[0].provenance.sourceId = "src-9999";
+  assert.throws(() => buildSourceRightsReviewQueue(unknown), /unregistered or missing source ID/i);
+
+  const mismatchedUrl = clone(database);
+  mismatchedUrl.records[0].specifications[0].source = "https://example.invalid/wrong-document.pdf";
+  assert.throws(() => buildSourceRightsReviewQueue(mismatchedUrl), /source URL does not match canonical registry/i);
 });
 
 test("invalid database and source records fail closed", () => {
