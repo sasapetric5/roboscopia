@@ -148,3 +148,14 @@ test("rejects an existing audit-file symlink that resolves into the public root"
     }), /PILOT_AUDIT_FILE_SYMLINK_VIOLATION/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("recovery inspection also rejects audit logs under the public Pages root", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-pilot-runtime-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    const auditPath = path.join(publicRoot, "pilot.jsonl");
+    await assert.rejects(inspectAutonomousProductionPilotRun({
+      auditPath, publicRoot, runId: "pilot-run-001"
+    }), /PILOT_AUDIT_MUST_BE_OUTSIDE_PUBLIC_ROOT/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
