@@ -209,6 +209,21 @@ export async function downloadApprovedPdf(candidate, {
     sourceRegistry, documentRegistry, now: new Date(now()).toISOString()
   });
   const url = publicHttps(candidate.url);
+  // Never trust a caller-supplied robotsAllowed flag as the final access check.
+  // Re-fetch the source policy immediately before the document request.
+  let liveRobots;
+  try {
+    const robotsResult = await boundedFetch(new URL("/robots.txt", url.origin).toString(), {
+      fetchImpl, maxBytes: MAX_ROBOTS_BYTES, timeoutMs: 10000,
+      headers: { "user-agent": DEFAULT_UA }, redirectHost: url.hostname
+    });
+    liveRobots = robotsResult.bytes.toString("utf8");
+  } catch {
+    throw new Error("ROBOTS_UNAVAILABLE_FAIL_CLOSED");
+  }
+  if (!robotsAllows(liveRobots, url.pathname, DEFAULT_UA)) {
+    throw new Error("ROBOTS_DISALLOWED_AT_DOWNLOAD_TIME");
+  }
   const last = lastRequestByHost.get(url.hostname) ?? 0;
   const wait = minIntervalMs - (now() - last);
   if (wait > 0) throw new Error("HOST_RATE_LIMITED_RETRY_AFTER_" + wait + "MS");
