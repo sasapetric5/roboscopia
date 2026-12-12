@@ -75,11 +75,25 @@ export function evaluateAutonomousProductionPilot({
         throw new TypeError("CANDIDATE_RECORD_INVALID");
       }
       if (input.evidencePackage || input.canonicalSource) {
-        rightsAssessment = evaluateEvidencePackageRightsMatrix({
+        const matrix = evaluateEvidencePackageRightsMatrix({
           evidencePackage: input.evidencePackage,
           canonicalSource: input.canonicalSource,
           now: generatedAt
         });
+        const packageDocument = input.evidencePackage?.document ?? {};
+        const candidateBindingMatches =
+          typeof record.sourceId === "string" &&
+          record.sourceId === packageDocument.sourceId &&
+          typeof record.documentSha256 === "string" &&
+          /^[a-f0-9]{64}$/i.test(record.documentSha256) &&
+          record.documentSha256.toLowerCase() === String(packageDocument.sha256 ?? "").toLowerCase();
+        rightsAssessment = {
+          ...matrix,
+          candidateBinding: {
+            status: candidateBindingMatches ? "matched" : "mismatch",
+            reasonCodes: candidateBindingMatches ? [] : ["CANDIDATE_DOCUMENT_BINDING_MISMATCH"]
+          }
+        };
       }
       const reports = {
         sourceVerificationReport: input.sourceVerificationReport,
@@ -127,7 +141,7 @@ export function evaluateAutonomousProductionPilot({
       readiness,
       contradictionRegister,
       rightsAssessment,
-      processingEligible: rightsAssessment?.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED") ?? false,
+      processingEligible: rightsAssessment?.candidateBinding?.status === "matched" && rightsAssessment.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED"),
       publicationActionPerformed: false
     };
   });
