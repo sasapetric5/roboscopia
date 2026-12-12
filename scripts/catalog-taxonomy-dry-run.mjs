@@ -72,5 +72,5 @@ export async function runCatalogTaxonomyDryRun() {
 
 if (process.argv[1] && new URL(import.meta.url).pathname === new URL(`file://${process.argv[1]}`).pathname) {
   const report = await runCatalogTaxonomyDryRun();
-  process.stdout.write(JSON.stringify(report, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 }

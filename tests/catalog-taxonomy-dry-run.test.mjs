@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { buildCatalogTaxonomyDryRun } from "../scripts/catalog-taxonomy-dry-run.mjs";
@@ -42,4 +43,23 @@ test("dry-run preserves uncertain products as review-required", () => {
   });
   assert.equal(report.records[0].status, "review_required");
   assert.equal(report.records[0].taxonomyClassifications.length, 0);
+});
+
+
+test("CLI emits valid JSON for all 11 current catalog records", () => {
+  const output = execFileSync(process.execPath, [
+    new URL("../scripts/catalog-taxonomy-dry-run.mjs", import.meta.url).pathname
+  ], { encoding: "utf8" });
+  const report = JSON.parse(output);
+  assert.equal(report.mode, "read_only_catalog_dry_run");
+  assert.deepEqual({
+    records: report.counts.records,
+    roboticsRecords: report.counts.roboticsRecords,
+    cncRecords: report.counts.cncRecords
+  }, { records: 11, roboticsRecords: 8, cncRecords: 3 });
+  assert.equal(report.records.length, 11);
+  assert.equal(report.policy.catalogMutationAllowed, false);
+  assert.equal(report.policy.catalogPersistencePerformed, false);
+  assert.equal(report.policy.technicalVerificationPerformed, false);
+  assert.equal(report.policy.publicationEligibilityChanged, false);
 });
