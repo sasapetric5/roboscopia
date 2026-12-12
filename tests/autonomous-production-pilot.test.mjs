@@ -123,12 +123,45 @@ test("reports scoped processing rights without granting download or publication 
   item.candidateRecord.documentSha256 = item.evidencePackage.document.sha256;
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   item.canonicalSource = db.sources.find(source => source.id === "src-0020");
+  const documentId = "source-robotics-parol6-manual-release1-2026-a";
+  const documentHash = item.evidencePackage.document.sha256;
+  item.acquisitionReport = {
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: {
+      sourceId: item.evidencePackage.document.sourceId,
+      evidenceDocumentId: documentId,
+      sourcePageUrl: item.evidencePackage.document.sourceUrl
+    },
+    localDocument: { sha256: documentHash },
+    rightsReview: { processingPermitted: true },
+    verification: { factualVerification: "not_performed", catalogMutation: false },
+    extraction: {
+      document: {
+        sourceId: item.evidencePackage.document.sourceId,
+        documentId,
+        sha256: documentHash,
+        sourceUrl: item.evidencePackage.document.sourceUrl
+      },
+      policy: {
+        pdfDownloaded: false, sourcePageFetched: false, catalogMutated: false,
+        factualVerificationPerformed: false, automaticApproval: false
+      },
+      candidates: [{
+        candidateId: "parol6-candidate-1", sourceId: item.evidencePackage.document.sourceId,
+        documentId, documentSha256: documentHash, evidenceQuote: "Payload: 1 kg",
+        evidenceLocator: { page: 53, line: 12 }, reviewStatus: "extracted_unverified",
+        factualVerification: "not_performed"
+      }]
+    }
+  };
 
   const report = evaluateAutonomousProductionPilot({
     candidates: [item], expectedCount: 1, generatedAt: "2026-12-12T08:00:00.000Z"
   });
   const result = report.candidates[0];
   assert.equal(result.processingEligible, true);
+  assert.equal(result.acquisitionBinding.status, "bound_for_review");
+  assert.equal(result.acquisitionBinding.policy.publicationEligible, false);
   assert.equal(result.rightsAssessment.counts.approved, 1);
   assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
   for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD", "PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE", "COMMERCIAL_USE"]) {
