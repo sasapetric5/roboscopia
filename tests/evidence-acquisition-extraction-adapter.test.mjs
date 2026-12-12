@@ -50,7 +50,7 @@ test("missing receipt, PROCESS permission or extraction fails closed", () => {
 test("wrong source, document ID, or document hash is quarantined", () => {
   for (const field of ["sourceId", "documentId", "documentSha256"]) {
     const { acquisitionReport, extractionReport } = fixture();
-    extractionReport.document[field] = field === "documentSha256" ? "b".repeat(64) : "other";
+    extractionReport.document[field === "documentSha256" ? "sha256" : field] = field === "documentSha256" ? "b".repeat(64) : "other";
     const result = bindAcquisitionToExtraction({ acquisitionReport, extractionReport });
     assert.equal(result.status, "quarantined", field);
   }
