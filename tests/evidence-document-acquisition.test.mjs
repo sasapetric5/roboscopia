@@ -190,6 +190,11 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.localDocument.sourceCaptureMethod, "other_authorized_copy");
     assert.ok(Number.isFinite(Date.parse(report.localDocument.processedAt)));
     assert.equal(report.source.sourceId, "src-0003");
+    assert.equal(report.source.evidenceDocumentId, "unitree-go2-product-page");
+    assert.equal(report.extraction.document.sourceId, report.source.sourceId);
+    assert.equal(report.extraction.document.documentId, report.source.evidenceDocumentId);
+    assert.equal(report.extraction.document.sha256, report.localDocument.sha256);
+    assert.ok(report.extraction.candidates.every((candidate) => candidate.documentId === report.source.evidenceDocumentId));
     assert.equal(report.rightsReview.processingPermitted, true);
     assert.equal(report.rightsReview.redistribution, "unknown");
     assert.equal(report.verification.factualVerification, "not_performed");
