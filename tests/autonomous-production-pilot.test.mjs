@@ -119,6 +119,8 @@ test("reports scoped processing rights without granting download or publication 
   item.candidateRecord.mediaAssets = [];
   item.qualityGates = { ...qualityGates, publication_rights: { status: "needs_verification", reasonCodes: ["PUBLICATION_RIGHTS_NOT_APPROVED"] } };
   item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
+  item.candidateRecord.sourceId = item.evidencePackage.document.sourceId;
+  item.candidateRecord.documentSha256 = item.evidencePackage.document.sha256;
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   item.canonicalSource = db.sources.find(source => source.id === "src-0020");
 
@@ -135,6 +137,23 @@ test("reports scoped processing rights without granting download or publication 
   assert.equal(result.readiness.decision, "needs_verification");
   assert.equal(result.readiness.gates.find(gate => gate.name === "publication_rights").status, "needs_verification");
   assert.equal(result.publicationActionPerformed, false);
+});
+
+test("processing rights cannot be attached to a different candidate document", async () => {
+  const item = eligibleCandidate();
+  item.candidateRecord.mediaAssets = [];
+  item.qualityGates = { ...qualityGates, publication_rights: { status: "needs_verification", reasonCodes: ["PUBLICATION_RIGHTS_NOT_APPROVED"] } };
+  item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
+  item.candidateRecord.sourceId = item.evidencePackage.document.sourceId;
+  item.candidateRecord.documentSha256 = "0".repeat(64);
+  const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
+  item.canonicalSource = db.sources.find(source => source.id === "src-0020");
+
+  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
+  const result = report.candidates[0];
+  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  assert.equal(result.rightsAssessment.candidateBinding.status, "mismatch");
+  assert.equal(result.processingEligible, false);
 });
 
 test("a partial rights-package input is reported fail-closed without granting processing", async () => {
