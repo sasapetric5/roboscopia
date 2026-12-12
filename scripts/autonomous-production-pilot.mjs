@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { buildAutonomousProductionBatch } from "./autonomous-production-batch.mjs";
 import { buildContradictionRegister } from "./contradiction-register.mjs";
 import { buildAutonomousPublicationGates } from "./autonomous-publication-gate-adapter.mjs";
@@ -99,7 +100,9 @@ export function evaluateAutonomousProductionPilot({
     }
 
     const readiness = evaluatePublicationReadiness({
-      pageId: batchItem.id,
+      // External candidate IDs may contain DOI separators (":" and "/").
+      // Derive a stable, URL-safe page identity without changing candidate identity.
+      pageId: `pilot-${createHash("sha256").update(batchItem.id).digest("hex").slice(0, 32)}`,
       gates: gates.gates,
       now: generatedAt,
       policyVersion
