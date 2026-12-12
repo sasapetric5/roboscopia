@@ -35,7 +35,7 @@ export function evaluateAutonomousProductionPilot({
     throw new TypeError("POLICY_VERSION_REQUIRED");
   }
 
-  const inputById = new Map(candidates.map(item => [item.id.trim(), item]));
+  const inputById = new Map(candidates.map(item => [String(item.id ?? item.proposalId).trim(), item]));
   const results = batch.candidates.map(batchItem => {
     if (batchItem.status === "duplicate") {
       return {
