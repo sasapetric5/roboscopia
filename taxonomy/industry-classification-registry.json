@@ -1,0 +1,1406 @@
+{
+  "schemaVersion": "1.0.0",
+  "taxonomyVersion": "2.0.0",
+  "language": [
+    "sr",
+    "en"
+  ],
+  "policy": {
+    "multiLabel": true,
+    "unknownStatus": "review_required",
+    "axes": [
+      "product_type",
+      "machining_process",
+      "axis_configuration",
+      "component_family",
+      "application"
+    ],
+    "categoryIsNotEvidence": true,
+    "categoryDoesNotProveSpecification": true,
+    "categoryDoesNotProveCertification": true,
+    "sourceNote": "Sources identify the classification basis, not product-specific facts. Internal categories are Roboscopia vocabulary unless an external scheme/code is explicitly named."
+  },
+  "sources": [
+    {
+      "id": "iso-8373",
+      "publisher": "ISO",
+      "title": "ISO 8373:2021 Robotics — Vocabulary",
+      "url": "https://www.iso.org/standard/75539.html",
+      "scope": "Robotics vocabulary and terminology"
+    },
+    {
+      "id": "ifr-standardisation",
+      "publisher": "International Federation of Robotics",
+      "title": "Standardisation",
+      "url": "https://ifr.org/standardisation",
+      "scope": "Industrial robot types and terminology"
+    },
+    {
+      "id": "ifr-service-robots",
+      "publisher": "International Federation of Robotics",
+      "title": "Definition of Service Robots",
+      "url": "https://ifr.org/img/worldrobotics/Definition_Service_Robots_2026.pdf",
+      "scope": "Service robot application categories"
+    },
+    {
+      "id": "iso-ics-25",
+      "publisher": "ISO",
+      "title": "ICS 25 — Manufacturing engineering",
+      "url": "https://www.iso.org/ics/25/x/",
+      "scope": "Machine-tool and manufacturing classification context"
+    },
+    {
+      "id": "un-cpc-4421",
+      "publisher": "United Nations Statistics Division",
+      "title": "CPC 4421 — Machine tools",
+      "url": "https://unstats.un.org/unsd/classifications/Econ/Detail/EN/1074/4421",
+      "scope": "Machine tools for working metal and related processes"
+    }
+  ],
+  "categories": [
+    {
+      "id": "robotics",
+      "parentId": null,
+      "names": {
+        "sr": "Robotika",
+        "en": "Robotics"
+      },
+      "aliases": [
+        "robot",
+        "robotics",
+        "robotika"
+      ],
+      "axis": "domain",
+      "sourceRefs": [
+        "iso-8373",
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "cnc",
+      "parentId": null,
+      "names": {
+        "sr": "CNC mašine i alatne mašine",
+        "en": "CNC and machine tools"
+      },
+      "aliases": [
+        "cnc",
+        "machine tools",
+        "alatne mašine"
+      ],
+      "axis": "domain",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components",
+      "parentId": null,
+      "names": {
+        "sr": "Komponente",
+        "en": "Components"
+      },
+      "aliases": [
+        "components",
+        "komponente"
+      ],
+      "axis": "domain",
+      "sourceRefs": [
+        "iso-8373",
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "robotics.industrial",
+      "parentId": "robotics",
+      "names": {
+        "sr": "Industrijski roboti",
+        "en": "Industrial robots"
+      },
+      "aliases": [
+        "industrial robot",
+        "industrijski robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373",
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.articulated",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Zglobni roboti",
+        "en": "Articulated robots"
+      },
+      "aliases": [
+        "articulated robot",
+        "jointed arm robot",
+        "zglobni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.scara",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "SCARA roboti",
+        "en": "SCARA robots"
+      },
+      "aliases": [
+        "scara",
+        "scara robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.cartesian",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Kartezijanski / linearni / portalni roboti",
+        "en": "Cartesian / linear / gantry robots"
+      },
+      "aliases": [
+        "cartesian robot",
+        "linear robot",
+        "gantry robot",
+        "kartezijanski robot",
+        "portalni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.cylindrical",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Cilindrični roboti",
+        "en": "Cylindrical robots"
+      },
+      "aliases": [
+        "cylindrical robot",
+        "cilindrični robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.spherical",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Sferni / polarni roboti",
+        "en": "Spherical / polar robots"
+      },
+      "aliases": [
+        "spherical robot",
+        "polar robot",
+        "sferni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.industrial.parallel",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Paralelni / delta roboti",
+        "en": "Parallel / delta robots"
+      },
+      "aliases": [
+        "parallel robot",
+        "delta robot",
+        "delta picker"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.collaborative",
+      "parentId": "robotics.industrial",
+      "names": {
+        "sr": "Kolaborativni roboti (kobotovi)",
+        "en": "Collaborative robots (cobots)"
+      },
+      "aliases": [
+        "cobot",
+        "cobots",
+        "collaborative robot",
+        "kolaborativni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373",
+        "ifr-standardisation"
+      ]
+    },
+    {
+      "id": "robotics.mobile",
+      "parentId": "robotics",
+      "names": {
+        "sr": "Mobilni roboti",
+        "en": "Mobile robots"
+      },
+      "aliases": [
+        "mobile robot",
+        "mobilni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373",
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.mobile.amr",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Autonomni mobilni roboti",
+        "en": "Autonomous mobile robots"
+      },
+      "aliases": [
+        "amr",
+        "autonomous mobile robot",
+        "autonomni mobilni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.mobile.agv",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Automatski vođena vozila",
+        "en": "Automated guided vehicles"
+      },
+      "aliases": [
+        "agv",
+        "automated guided vehicle",
+        "automatski vođeno vozilo"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.mobile.wheeled",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Roboti sa točkovima",
+        "en": "Wheeled robots"
+      },
+      "aliases": [
+        "wheeled robot",
+        "differential drive robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "robotics.mobile.tracked",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Roboti sa gusenicama",
+        "en": "Tracked robots"
+      },
+      "aliases": [
+        "tracked robot",
+        "gusenični robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "robotics.mobile.quadruped",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Četvoronožni roboti",
+        "en": "Quadruped robots"
+      },
+      "aliases": [
+        "quadruped",
+        "quadruped robot",
+        "four-legged robot",
+        "četvoronožni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "robotics.mobile.hexapod",
+      "parentId": "robotics.mobile",
+      "names": {
+        "sr": "Šestonožni roboti",
+        "en": "Hexapod robots"
+      },
+      "aliases": [
+        "hexapod robot",
+        "six-legged robot",
+        "šestonožni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "robotics.humanoid",
+      "parentId": "robotics",
+      "names": {
+        "sr": "Humanoidni i bipedalni roboti",
+        "en": "Humanoid and bipedal robots"
+      },
+      "aliases": [
+        "humanoid robot",
+        "biped robot",
+        "humanoidni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "robotics.service",
+      "parentId": "robotics",
+      "names": {
+        "sr": "Servisni roboti",
+        "en": "Service robots"
+      },
+      "aliases": [
+        "service robot",
+        "servisni robot"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.medical",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Medicinski i hirurški roboti",
+        "en": "Medical and surgical robots"
+      },
+      "aliases": [
+        "medical robot",
+        "surgical robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.rehabilitation",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Rehabilitacioni i asistivni roboti",
+        "en": "Rehabilitation and assistive robots"
+      },
+      "aliases": [
+        "rehabilitation robot",
+        "assistive robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.agriculture",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Poljoprivredni roboti",
+        "en": "Agricultural robots"
+      },
+      "aliases": [
+        "agricultural robot",
+        "farm robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.logistics",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Logistički i dostavni roboti",
+        "en": "Logistics and delivery robots"
+      },
+      "aliases": [
+        "logistics robot",
+        "delivery robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.inspection",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Inspekcijski i servisni roboti",
+        "en": "Inspection and maintenance robots"
+      },
+      "aliases": [
+        "inspection robot",
+        "maintenance robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.cleaning",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Roboti za čišćenje i dezinfekciju",
+        "en": "Cleaning and disinfection robots"
+      },
+      "aliases": [
+        "cleaning robot",
+        "disinfection robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.construction",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Građevinski i rudarski roboti",
+        "en": "Construction and mining robots"
+      },
+      "aliases": [
+        "construction robot",
+        "mining robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.underwater",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Podvodni roboti (ROV/AUV)",
+        "en": "Underwater robots (ROV/AUV)"
+      },
+      "aliases": [
+        "rov",
+        "auv",
+        "underwater robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "robotics.service.aerial",
+      "parentId": "robotics.service",
+      "names": {
+        "sr": "Bespilotni vazdušni sistemi / dronovi",
+        "en": "Uncrewed aerial systems / drones"
+      },
+      "aliases": [
+        "uav",
+        "drone",
+        "aerial robot"
+      ],
+      "axis": "application",
+      "sourceRefs": [
+        "ifr-service-robots"
+      ]
+    },
+    {
+      "id": "cnc.milling",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Glodalice i glodački obradni centri",
+        "en": "Milling machines and machining centres"
+      },
+      "aliases": [
+        "milling machine",
+        "milling center",
+        "milling centre",
+        "glodalica",
+        "glodački centar"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ],
+      "externalCode": "ISO ICS 25.080.20 (boring and milling machines)"
+    },
+    {
+      "id": "cnc.turning",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Strugovi i tokarski centri",
+        "en": "Lathes and turning centres"
+      },
+      "aliases": [
+        "lathe",
+        "turning center",
+        "turning centre",
+        "strug",
+        "tokarski centar"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ],
+      "externalCode": "ISO ICS 25.080.10 (lathes)"
+    },
+    {
+      "id": "cnc.drilling",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Bušilice",
+        "en": "Drilling machines"
+      },
+      "aliases": [
+        "drilling machine",
+        "bušilica"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ],
+      "externalCode": "ISO ICS 25.080.40 (drilling machines)"
+    },
+    {
+      "id": "cnc.boring",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Mašine za bušenje / razvrtanje",
+        "en": "Boring machines"
+      },
+      "aliases": [
+        "boring machine",
+        "boring mill",
+        "razvrtanje"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "cnc.grinding",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Brusilice",
+        "en": "Grinding machines"
+      },
+      "aliases": [
+        "grinding machine",
+        "grinder",
+        "brusilica"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ],
+      "externalCode": "ISO ICS 25.080.50 (grinding and polishing machines)"
+    },
+    {
+      "id": "cnc.edm",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Mašine za elektroerozivnu obradu",
+        "en": "Electrical discharge machining machines"
+      },
+      "aliases": [
+        "edm",
+        "wire edm",
+        "sinker edm",
+        "electrical discharge machining",
+        "erozimat"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "cnc.sawing",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Testere za obradu materijala",
+        "en": "Sawing machines"
+      },
+      "aliases": [
+        "sawing machine",
+        "bandsaw",
+        "circular saw",
+        "testera"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "cnc.gear",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Mašine za izradu zupčanika",
+        "en": "Gear cutting machines"
+      },
+      "aliases": [
+        "gear cutting machine",
+        "gear hobbing",
+        "gear grinding"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "cnc.laser",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Laserske mašine za sečenje",
+        "en": "Laser cutting machines"
+      },
+      "aliases": [
+        "laser cutting machine",
+        "laser cutter"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "cnc.plasma",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Plazma mašine za sečenje",
+        "en": "Plasma cutting machines"
+      },
+      "aliases": [
+        "plasma cutting machine",
+        "plasma cutter"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "cnc.waterjet",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Mašine za sečenje vodenim mlazom",
+        "en": "Waterjet cutting machines"
+      },
+      "aliases": [
+        "waterjet",
+        "water jet cutting"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "cnc.punching",
+      "parentId": "cnc",
+      "names": {
+        "sr": "CNC probijačice",
+        "en": "CNC punching machines"
+      },
+      "aliases": [
+        "cnc punching machine",
+        "turret punch"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "cnc.bending",
+      "parentId": "cnc",
+      "names": {
+        "sr": "CNC savijačice i prese",
+        "en": "CNC bending machines and presses"
+      },
+      "aliases": [
+        "press brake",
+        "cnc bending machine",
+        "cnc press"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "cnc.additive",
+      "parentId": "cnc",
+      "names": {
+        "sr": "Mašine za aditivnu proizvodnju",
+        "en": "Additive manufacturing machines"
+      },
+      "aliases": [
+        "3d printer",
+        "additive manufacturing machine",
+        "3d štampač"
+      ],
+      "axis": "product_type",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "process",
+      "parentId": null,
+      "names": {
+        "sr": "Procesi obrade",
+        "en": "Machining processes"
+      },
+      "aliases": [
+        "machining process",
+        "proces obrade"
+      ],
+      "axis": "domain",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.milling",
+      "parentId": "process",
+      "names": {
+        "sr": "Glodanje",
+        "en": "Milling"
+      },
+      "aliases": [
+        "milling",
+        "glodanje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.turning",
+      "parentId": "process",
+      "names": {
+        "sr": "Struganje",
+        "en": "Turning"
+      },
+      "aliases": [
+        "turning",
+        "lathe turning",
+        "struganje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.drilling",
+      "parentId": "process",
+      "names": {
+        "sr": "Bušenje",
+        "en": "Drilling"
+      },
+      "aliases": [
+        "drilling",
+        "bušenje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.boring",
+      "parentId": "process",
+      "names": {
+        "sr": "Razvrtanje",
+        "en": "Boring"
+      },
+      "aliases": [
+        "boring",
+        "razvrtanje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.grinding",
+      "parentId": "process",
+      "names": {
+        "sr": "Brušenje",
+        "en": "Grinding"
+      },
+      "aliases": [
+        "grinding",
+        "brušenje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.edm_wire",
+      "parentId": "process",
+      "names": {
+        "sr": "Elektroerozija žicom",
+        "en": "Wire EDM"
+      },
+      "aliases": [
+        "wire edm"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.edm_sinker",
+      "parentId": "process",
+      "names": {
+        "sr": "Elektroerozija potapanjem",
+        "en": "Sinker EDM"
+      },
+      "aliases": [
+        "sinker edm"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.laser_cutting",
+      "parentId": "process",
+      "names": {
+        "sr": "Lasersko sečenje",
+        "en": "Laser cutting"
+      },
+      "aliases": [
+        "laser cutting"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.plasma_cutting",
+      "parentId": "process",
+      "names": {
+        "sr": "Plazma sečenje",
+        "en": "Plasma cutting"
+      },
+      "aliases": [
+        "plasma cutting"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.waterjet_cutting",
+      "parentId": "process",
+      "names": {
+        "sr": "Sečenje vodenim mlazom",
+        "en": "Waterjet cutting"
+      },
+      "aliases": [
+        "waterjet cutting"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.bending",
+      "parentId": "process",
+      "names": {
+        "sr": "Savijanje",
+        "en": "Bending"
+      },
+      "aliases": [
+        "bending",
+        "savijanje"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "process.additive",
+      "parentId": "process",
+      "names": {
+        "sr": "Aditivna proizvodnja",
+        "en": "Additive manufacturing"
+      },
+      "aliases": [
+        "additive manufacturing"
+      ],
+      "axis": "machining_process",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "axis_configuration",
+      "parentId": null,
+      "names": {
+        "sr": "Konfiguracije osa",
+        "en": "Axis configurations"
+      },
+      "aliases": [
+        "axis count",
+        "number of axes",
+        "broj osa"
+      ],
+      "axis": "domain",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "axis_configuration.2",
+      "parentId": "axis_configuration",
+      "names": {
+        "sr": "Dvoosna konfiguracija",
+        "en": "2-axis configuration"
+      },
+      "aliases": [
+        "2 axis",
+        "2-axis",
+        "2 osa"
+      ],
+      "axis": "axis_configuration",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "axis_configuration.3",
+      "parentId": "axis_configuration",
+      "names": {
+        "sr": "Troosna konfiguracija",
+        "en": "3-axis configuration"
+      },
+      "aliases": [
+        "3 axis",
+        "3-axis",
+        "3 osa"
+      ],
+      "axis": "axis_configuration",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "axis_configuration.4",
+      "parentId": "axis_configuration",
+      "names": {
+        "sr": "Četvoroosna konfiguracija",
+        "en": "4-axis configuration"
+      },
+      "aliases": [
+        "4 axis",
+        "4-axis",
+        "4 osa"
+      ],
+      "axis": "axis_configuration",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "axis_configuration.5",
+      "parentId": "axis_configuration",
+      "names": {
+        "sr": "Petоosna konfiguracija",
+        "en": "5-axis configuration"
+      },
+      "aliases": [
+        "5 axis",
+        "5-axis",
+        "five axis",
+        "petoosna"
+      ],
+      "axis": "axis_configuration",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "axis_configuration.6",
+      "parentId": "axis_configuration",
+      "names": {
+        "sr": "Šestoosna konfiguracija",
+        "en": "6-axis configuration"
+      },
+      "aliases": [
+        "6 axis",
+        "6-axis",
+        "6 osa"
+      ],
+      "axis": "axis_configuration",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "components.robot",
+      "parentId": "components",
+      "names": {
+        "sr": "Komponente robota",
+        "en": "Robot components"
+      },
+      "aliases": [
+        "robot component",
+        "robot part",
+        "robot spare part"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.grippers",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Hvataljke i završni alati",
+        "en": "Grippers and end effectors"
+      },
+      "aliases": [
+        "robot gripper",
+        "end effector",
+        "hvataljka"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.actuators",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Aktuatori i servo pogoni",
+        "en": "Actuators and servo drives"
+      },
+      "aliases": [
+        "robot actuator",
+        "servo drive",
+        "aktuator"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.reducers",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Reduktori i prenosnici",
+        "en": "Reducers and gearboxes"
+      },
+      "aliases": [
+        "harmonic drive",
+        "cycloidal reducer",
+        "robot gearbox"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.sensors",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Senzori i enkoderi",
+        "en": "Sensors and encoders"
+      },
+      "aliases": [
+        "robot sensor",
+        "joint encoder",
+        "force torque sensor"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.controllers",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Kontroleri i upravljačka elektronika",
+        "en": "Controllers and control electronics"
+      },
+      "aliases": [
+        "robot controller",
+        "control cabinet"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.cables",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Kablovi i energetski lanci",
+        "en": "Cables and dress packs"
+      },
+      "aliases": [
+        "robot cable",
+        "dress pack"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.robot.safety",
+      "parentId": "components.robot",
+      "names": {
+        "sr": "Bezbednosne komponente",
+        "en": "Safety components"
+      },
+      "aliases": [
+        "safety scanner",
+        "safety relay",
+        "safety controller"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-8373"
+      ]
+    },
+    {
+      "id": "components.cnc",
+      "parentId": "components",
+      "names": {
+        "sr": "Komponente CNC mašina",
+        "en": "CNC machine components"
+      },
+      "aliases": [
+        "cnc component",
+        "cnc spare part"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25"
+      ]
+    },
+    {
+      "id": "components.cnc.spindles",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Glavna vretena",
+        "en": "Spindles"
+      },
+      "aliases": [
+        "cnc spindle",
+        "machine tool spindle"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.controllers",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "CNC upravljačke jedinice",
+        "en": "CNC controllers"
+      },
+      "aliases": [
+        "cnc controller",
+        "cnc control"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.drives",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Servo pogoni",
+        "en": "Servo drives"
+      },
+      "aliases": [
+        "cnc servo drive",
+        "servo amplifier"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.motors",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Motori",
+        "en": "Motors"
+      },
+      "aliases": [
+        "cnc motor",
+        "servo motor"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.tooling",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Alati i držači alata",
+        "en": "Tooling and tool holders"
+      },
+      "aliases": [
+        "cutting tool",
+        "tool holder"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.workholding",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Stezne naprave",
+        "en": "Workholding"
+      },
+      "aliases": [
+        "workholding",
+        "machine vise",
+        "fixture"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.linear_motion",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Linearna kretanja i vođice",
+        "en": "Linear motion and guides"
+      },
+      "aliases": [
+        "linear guide",
+        "ball screw"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    },
+    {
+      "id": "components.cnc.coolant",
+      "parentId": "components.cnc",
+      "names": {
+        "sr": "Rashladni i podmazni sistemi",
+        "en": "Coolant and lubrication systems"
+      },
+      "aliases": [
+        "coolant system",
+        "lubrication system"
+      ],
+      "axis": "component_family",
+      "sourceRefs": [
+        "iso-ics-25",
+        "un-cpc-4421"
+      ]
+    }
+  ]
+}
