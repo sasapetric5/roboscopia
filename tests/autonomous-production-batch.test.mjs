@@ -26,7 +26,7 @@ test("builds an exact 100-candidate dry-run manifest with deterministic checksum
 
 test("deduplicates by normalized URL, DOI, document ID and content hash while retaining every candidate", () => {
   const candidates = pilotFixture();
-  candidates[1].canonicalUrl = "https://DOCS.example.org/manual-001.pdf/?utm_source=mail#page=2";
+  candidates[1].canonicalUrl = "https://DOCS.example.org/manual-1.pdf/?utm_source=mail#page=2";
   candidates[2].doi = "https://doi.org/10.1234/ROBO.2026";
   candidates[3].doi = "doi:10.1234/robo.2026";
   candidates[4].documentId = "DOC-42";
