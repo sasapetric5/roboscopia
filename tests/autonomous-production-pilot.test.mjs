@@ -163,7 +163,7 @@ test("reports scoped processing rights without granting download or publication 
   assert.equal(result.acquisitionBinding.status, "bound_for_review");
   assert.equal(result.acquisitionBinding.policy.publicationEligible, false);
   assert.equal(result.rightsAssessment.counts.approved, 1);
-  assert.notEqual(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
   for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD", "PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE", "COMMERCIAL_USE"]) {
     assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === operation).status, "QUARANTINED", operation);
   }
@@ -206,7 +206,7 @@ test("quarantined acquisition provenance blocks processing eligibility and facts
   };
   const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
   const result = report.candidates[0];
-  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  assert.notEqual(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
   assert.equal(result.acquisitionBinding.status, "quarantined");
   assert.equal(result.processingEligible, false);
   assert.equal(result.readiness.gates.find(gate => gate.name === "facts").status, "needs_verification");
