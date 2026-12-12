@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, realpath } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { createPublicationAuditStore, verifyPublicationAuditLog } from "./publication-audit-store.mjs";
 import { evaluateAutonomousProductionPilot } from "./autonomous-production-pilot.mjs";
@@ -30,6 +30,15 @@ async function assertPrivateAuditPath(auditPath, publicRoot) {
   ]);
   if (isWithin(realRoot, realAuditDir)) {
     throw new Error("PILOT_AUDIT_PRIVATE_PATH_VIOLATION");
+  }
+  try {
+    await lstat(audit);
+    const realAuditFile = await realpath(audit);
+    if (isWithin(realRoot, realAuditFile)) {
+      throw new Error("PILOT_AUDIT_FILE_SYMLINK_VIOLATION");
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
   }
 }
 const stableDecisionId = (runId, candidateId) =>
