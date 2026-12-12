@@ -17,6 +17,8 @@ The main blockers are composition and operational infrastructure, not a need to 
 4. Evidence matching and source verification exist as separate reports/engines; the orchestration seam accepts these reports but does not itself create or reconcile them.
 5. Rights decisions are operation- and document-scoped. A metadata licence URL is not permission evidence.
 6. Publication readiness is fail-closed and requires all eleven independent gates. Missing or malformed gates cannot pass.
+
+The pilot now exposes a separate `rightsAssessment` matrix when an Evidence Package and canonical source record are supplied. `processingEligible` is true only when that exact package/source pair returns an `APPROVED` `PROCESS` decision. This assessment does not grant `AUTOMATED_ACCESS`, `DOWNLOAD`, `PUBLIC_DISPLAY`, `REDISTRIBUTE`, `DERIVATIVE` or `COMMERCIAL_USE`, and it does not replace claim verification or any publication gate. A candidate may therefore be eligible for a narrowly scoped internal processing operation while remaining ineligible for public publication.
 7. The publication runtime is file-backed and single-writer. The current Cloudflare spider queue/ledger/Worker bindings are documented as unprovisioned; the Worker health state keeps crawl execution disabled.
 8. Recovery is per-job. A scheduled stale-job scanner and provider-status reconciliation are not implemented.
 9. No verified run has yet processed 100 newly discovered candidates end to end.
@@ -110,7 +112,7 @@ The run must produce:
 - Connect acquisition receipts, document hashes, extraction candidates, source verification and matching decisions.
 - Preserve claim-to-locator traceability.
 - Add explicit contradiction detection and resolution states.
-- Evaluate operation-scoped rights before any processing/display action.
+- Evaluate operation-scoped rights independently for each operation. A scoped `PROCESS` approval may permit the authorized local processing of the exact acquired document, but never implies download, automated access, public display or redistribution. Public media remains subject to its own exact-asset rights gate.
 
 **Exit:** every accepted claim is traceable to an exact document and locator; unknowns are blocked.
 
