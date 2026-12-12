@@ -36,12 +36,6 @@ export function normalizeCandidateUrl(value) {
   }
 }
 
-function addKey(indexByKey, key, index) {
-  if (!key) return;
-  const previous = indexByKey.get(key);
-  if (previous === undefined) indexByKey.set(key, index);
-}
-
 function union(parent, left, right) {
   let a = left;
   let b = right;
@@ -102,21 +96,20 @@ export function buildAutonomousProductionBatch({
 
   const parent = normalized.map((_, index) => index);
   const keyOwners = new Map();
-  const keyKinds = new Map();
   const keysFor = item => [
     ["sha256", item.sha256],
     ["doi", item.doi],
     ["documentId", item.documentId],
     ["url", item.url]
   ];
-  for (const item of normalized) {
+  // Quarantined candidates must never become canonical owners or suppress valid records.
+  for (const item of normalized.filter(candidate => candidate.issues.length === 0)) {
     for (const [kind, value] of keysFor(item)) {
       if (!value) continue;
       const key = kind + ":" + value;
       const owner = keyOwners.get(key);
       if (owner === undefined) {
         keyOwners.set(key, item.index);
-        keyKinds.set(key, kind);
       } else {
         union(parent, owner, item.index);
       }
@@ -125,16 +118,17 @@ export function buildAutonomousProductionBatch({
 
   const groups = new Map();
   for (const item of normalized) {
-    const root = rootOf(parent, item.index);
+    const root = item.issues.length ? item.index : rootOf(parent, item.index);
     if (!groups.has(root)) groups.set(root, []);
     groups.get(root).push(item);
   }
 
   const records = normalized.map(item => {
-    const group = groups.get(rootOf(parent, item.index));
+    const groupRoot = item.issues.length ? item.index : rootOf(parent, item.index);
+    const group = groups.get(groupRoot);
     const canonical = group[0];
     const matchedBy = item.index === canonical.index ? [] : keysFor(item)
-      .filter(([kind, value]) => value && group.slice(0, group.indexOf(item)).some(previous =>
+      .filter(([kind, value]) => value && group.some(previous => previous.index !== item.index &&
         keysFor(previous).some(([previousKind, previousValue]) => previousKind === kind && previousValue === value)
       )).map(([kind]) => kind);
     const status = item.issues.length ? "quarantined" : item.index === canonical.index ? "unique" : "duplicate";
