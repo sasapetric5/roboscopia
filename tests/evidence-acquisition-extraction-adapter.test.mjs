@@ -76,3 +76,44 @@ test("changed review state cannot be treated as extracted-unverified evidence", 
   assert.equal(result.candidates[0].status, "quarantined");
   assert.ok(result.candidates[0].reasonCodes.includes("CANDIDATE_REVIEW_STATE_INVALID"));
 });
+
+
+test("production extraction engine output binds to the acquisition receipt contract", async () => {
+  const { extractEvidenceCandidates } = await import("../scripts/technical-evidence-extraction-engine.mjs");
+  const sourceId = "src-test";
+  const documentId = "doc-test";
+  const sourceUrl = "https://manufacturer.example/manual";
+  const text = [
+    "Example industrial robot manual",
+    "Payload: 8 kg",
+    "Repeatability: ±0.02 mm",
+    "Maximum speed: 1.5 m/s"
+  ].join("\\n");
+  const extractionReport = extractEvidenceCandidates({
+    text,
+    documentContentType: "application/pdf",
+    documentSha256: hash,
+    documentName: "example-manual.pdf",
+    documentId,
+    sourceUrl,
+    sourceId
+  });
+  const acquisitionReport = {
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: { sourceId, evidenceDocumentId: documentId, sourcePageUrl: sourceUrl },
+    localDocument: { sha256: hash },
+    rightsReview: { processingPermitted: true },
+    verification: { factualVerification: "not_performed", catalogMutation: false },
+    extraction: extractionReport
+  };
+
+  assert.ok(extractionReport.candidates.length >= 3);
+  assert.equal(extractionReport.document.pageCount, 1);
+  const result = bindAcquisitionToExtraction({ acquisitionReport });
+  assert.equal(result.status, "bound_for_review");
+  assert.equal(result.candidateCounts.received, extractionReport.candidates.length);
+  assert.equal(result.candidateCounts.boundForReview, extractionReport.candidates.length);
+  assert.equal(result.candidateCounts.quarantined, 0);
+  assert.equal(result.policy.publicationEligible, false);
+  assert.ok(result.candidates.every((candidate) => candidate.status === "bound_for_review"));
+});
