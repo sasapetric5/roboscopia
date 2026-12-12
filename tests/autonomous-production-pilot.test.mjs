@@ -175,3 +175,110 @@ test("missing upstream reports fail closed for every candidate", () => {
   assert.equal(report.candidates[0].readiness.counts.needsVerification, 11);
   assert.equal(report.candidates[0].publicationActionPerformed, false);
 });
+
+
+test("reconciles a mixed 100-candidate batch across duplicate, quarantine, evidence, rights and conflict states", () => {
+  const candidates = Array.from({ length: 100 }, (_, index) => {
+    const item = eligibleCandidate("mixed-" + String(index + 1).padStart(3, "0"));
+    item.canonicalUrl = "https://manufacturer.example/mixed/" + (index + 1) + ".pdf";
+    item.candidateRecord.id = item.id;
+    return item;
+  });
+
+  // Ten duplicates remain linked to their original canonical candidates.
+  for (let index = 10; index < 20; index++) {
+    candidates[index].canonicalUrl = candidates[index - 10].canonicalUrl;
+  }
+
+  // Five candidates with credential-bearing URLs are quarantined before evaluation.
+  for (let index = 95; index < 100; index++) {
+    candidates[index].canonicalUrl += "?token=must-not-be-retained";
+  }
+
+  // Five incomplete evidence records fail closed.
+  for (let index = 20; index < 25; index++) {
+    delete candidates[index].sourceVerificationReport;
+  }
+
+  // Five candidates contain unresolved conflicting technical values.
+  for (let index = 25; index < 30; index++) {
+    const item = candidates[index];
+    item.candidateRecord.claims.push({
+      claimId: "conflict-" + index,
+      modelId: "robot-1",
+      sourceId: "source-conflict-" + index,
+      sourceUrl: "https://other.example/conflict-" + index + ".pdf",
+      specification: "maximum payload",
+      configurationId: "rev-A",
+      value: 12,
+      unit: "kg"
+    });
+    item.sourceVerificationReport.claims.push({
+      claimId: "conflict-" + index,
+      sourceId: "source-conflict-" + index,
+      outcome: "supported",
+      evidenceLocator: "page 8",
+      reviewedBy: "reviewer",
+      reviewedAt: "2026-12-12T08:00:00.000Z"
+    });
+    item.sourceVerificationReport.sources.push({
+      sourceId: "source-conflict-" + index,
+      sourceReviewStatus: "verified"
+    });
+    item.matchingReport.matches.push({
+      claimId: "conflict-" + index,
+      status: "value_match_unverified",
+      valueComparison: "equal",
+      identity: { sameModel: true, sameSourceId: true },
+      evidence: {
+        exactMatch: true,
+        modelId: "robot-1",
+        sourceId: "source-conflict-" + index,
+        documentSha256: "b".repeat(64),
+        evidenceQuote: "Maximum payload 12 kg",
+        evidenceLocator: "page 8"
+      }
+    });
+  }
+
+  // Five otherwise complete candidates lack explicit publication-rights approval.
+  for (let index = 30; index < 35; index++) {
+    candidates[index].qualityGates = {
+      ...qualityGates,
+      publication_rights: {
+        status: "needs_verification",
+        reasonCodes: ["PUBLICATION_RIGHTS_NOT_APPROVED"]
+      }
+    };
+  }
+
+  const report = evaluateAutonomousProductionPilot({
+    candidates,
+    generatedAt: "2026-12-12T08:00:00.000Z"
+  });
+
+  assert.deepEqual(report.summary, {
+    expected: 100,
+    received: 100,
+    reconciled: 100,
+    uniqueCandidates: 85,
+    duplicates: 10,
+    inputQuarantined: 5,
+    readyDryRun: 70,
+    needsVerification: 15,
+    quarantinedAfterEvaluation: 0,
+    terminalStates: 100
+  });
+  assert.equal(report.candidates.filter(item => item.status === "duplicate").length, 10);
+  assert.equal(report.candidates.filter(item => item.status === "quarantined").length, 5);
+  assert.equal(report.candidates.filter(item => item.status === "needs_verification").length, 15);
+  assert.equal(report.candidates.filter(item => item.status === "ready_dry_run").length, 70);
+  assert.ok(report.candidates.filter(item => item.status === "duplicate")
+    .every(item => item.canonicalCandidateId && item.publicationActionPerformed === false));
+  assert.ok(report.candidates.every(item => item.publicationActionPerformed === false));
+  assert.equal(JSON.stringify(report).includes("must-not-be-retained"), false);
+  assert.equal(report.policy.networkAccessAllowed, false);
+  assert.equal(report.policy.documentDownloadAllowed, false);
+  assert.equal(report.policy.catalogMutationAllowed, false);
+  assert.equal(report.policy.publicationAllowed, false);
+});
