@@ -7,11 +7,15 @@ function response(body, headers = {}, status = 200) {
   return new Response(bytes, { status, headers: { "content-length": String(bytes.length), ...headers } });
 }
 function registryFixture() {
-  const source = { id: "src-test-001", authorityTier: "manufacturer_primary", reviewStatus: "verified",
+  const source = { id: "src-test-001", url: "https://maker.example/", authorityTier: "manufacturer_primary", reviewStatus: "verified",
     rights: { processingPermitted: true, automatedAccessPermitted: true, redistributionPermitted: "not_permitted",
-      reviewedBy: "rights-reviewer", reviewedAt: "2026-12-01T10:00:00.000Z", basis: "Documented permission for this exact document" } };
+      reviewedBy: "rights-reviewer", reviewedAt: "2026-12-01T10:00:00.000Z", basis: "Documented permission for this exact document",
+      accessTermsReview: { status: "verified", automatedDownloadPermitted: true, sourceUrl: "https://maker.example/",
+        evidenceUrl: "https://maker.example/legal/terms", evidenceSha256: "b".repeat(64),
+        locator: "Terms section 4", reviewer: "rights-reviewer",
+        basis: "Terms explicitly permit automated download", reviewedAt: "2026-12-01T10:00:00.000Z" } } };
   const url = "https://maker.example/a.pdf";
-  const documentRecord = { id: "doc-test-001", canonicalSourceId: source.id, downloadUrl: url, officialHost: "maker.example",
+  const documentRecord = { id: "doc-test-001", canonicalSourceId: source.id, downloadUrl: url, canonicalUrl: url, officialHost: "maker.example",
     rightsEvidence: { documentId: "doc-test-001", documentUrl: url, url: "https://maker.example/legal/license",
       sha256: "a".repeat(64), locator: "License notice, section 2", evidenceKind: "official_license_text",
       licenseId: "CC-BY-4.0", permissions: { download: true } } };
