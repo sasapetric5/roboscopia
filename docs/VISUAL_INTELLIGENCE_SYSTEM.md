@@ -1,40 +1,72 @@
 # Roboscopia Visual Intelligence System
 
-**Status:** visual format registry added on staging. This defines supported presentation contracts; it does not claim that every renderer is already implemented in the frontend.
+**Status:** canonical taxonomy and output-channel contracts are defined on staging. This is a design/data contract, not a claim that all generators or frontend renderers are implemented.
 
-## Why more than infographics
+## Architecture: 18 presentation types + 5 content channels
 
-A robotics and CNC knowledge platform needs several distinct forms of visual explanation. A single static infographic cannot responsibly represent a machine's specifications, kinematics, internal structure, control architecture, performance envelope and lifecycle.
+Roboscopia separates *how technical information is explained* from *the media/content form in which it is delivered*.
 
-The canonical registry is `data/visual-presentation-registry.json`. It groups formats into five families:
+### 18 canonical presentation types
 
-1. Technical data: specification dashboards, capability/radar profiles, comparison matrices, performance curves and tolerance plots.
-2. Mechanical engineering: exploded views, cutaways, workspace envelopes and kinematic chains.
-3. System architecture: block diagrams, signal/data flows, process workflows and safety-zone layouts.
-4. CNC/manufacturing: machine-axis maps, tool/spindle maps, machining sequences and surface-finish references.
-5. Media and context: industry application maps, maintenance/lifecycle timelines, rights-cleared storyboards and interactive digital twins.
+The canonical taxonomy is stored in `data/visual-presentation-types.json`. It groups all 31 lower-level formats in `data/visual-presentation-registry.json` into exactly 18 types:
 
-## Rendering strategy
+1. Technical specification dashboard
+2. Product and configuration comparison
+3. Capability profile
+4. Performance and reliability analysis
+5. Precision, tolerance and surface quality
+6. Mechanical assembly and internal structure
+7. Kinematic structure
+8. Workspace and reach
+9. System architecture
+10. Connectivity and signal flow
+11. Process workflow
+12. Safety and control logic
+13. CNC machine layout
+14. Industry applications
+15. Lifecycle and maintenance
+16. Media storyboard
+17. Interactive digital twin
+18. Resource-flow analysis
 
-- Prefer generated SVG, HTML and CSS for diagrams, dashboards, timelines and charts. This avoids unnecessary image licensing and supports crisp zoom on mobile.
-- Use WebGL/glTF only when 3D interaction materially adds value; provide a static accessible fallback.
-- Use manufacturer CAD, drawings, photographs and videos only when the exact asset has cleared the Universal Acquisition Rights Gate for the specific operation (download, storage, display, derivative, redistribution or commercial use).
-- Label an original reconstruction as an explanatory illustration, never as an official manufacturer drawing.
-- Use the same canonical structured data and source references as the Knowledge Base and Competitive Comparison; do not create a second, independently maintained specification dataset.
+The 31 registered formats remain available as subformats; the canonical taxonomy maps every registered format exactly once.
 
-## Evidence integrity
+### Five independent content channels
 
-Every visual carries machine-readable provenance: product and configuration identity, data snapshot hash, source references, claim verification states, units, assumptions, renderer version and rights-decision references.
+- **Text:** technical descriptions, summaries, structured facts and explanations.
+- **Images:** rights-cleared photographs, drawings, diagrams and galleries.
+- **Video:** demonstrations, operating sequences and tutorials.
+- **PDF:** original manuals, datasheets, catalogs, certificates and generated reports.
+- **Infographics:** generated visual summaries based on sourced data.
 
-Unverified claims remain visibly unverified. Conflicting values remain separate with their source and configuration context. No graph may silently normalize incompatible units or merge measurements from different generations/configurations. Missing configuration identity blocks claims that depend on model generation or hardware/software variant.
+An object can use multiple presentation types and multiple content channels at the same time. For example, a CNC machine profile can combine a specification dashboard, axis layout, tool-magazine map, text explanation, licensed photographs, an authorized demonstration video, source PDFs and a generated infographic.
 
-## Rollout order
+## Automatic selection and generation
 
-1. Responsive specification dashboard and comparison matrix.
-2. Workspace/axis maps and kinematic diagrams using configuration-bound values.
-3. System block diagrams and workflow/process diagrams.
-4. Performance curves and tolerance plots after data quality and units checks.
-5. CNC machine-axis, spindle/tool and machining-sequence diagrams.
-6. Rights-cleared media storyboards and 3D/digital-twin viewers.
+The target pipeline is:
 
-Each renderer needs schema validation, unit validation, provenance tests, mobile/accessibility checks and visual regression tests. The registry is a design/data contract, not evidence that these renderers have shipped.
+1. Identify the object: robot, CNC machine, component, tooling, accessory or system.
+2. Classify its parts, configuration, available data and source assets.
+3. Validate evidence, units, configuration applicability and verification status.
+4. Evaluate rights separately for retrieval, storage, display, transformation, redistribution and commercial use.
+5. Select all presentation types whose data requirements are met and which add distinct value.
+6. Select permitted content channels and invoke the appropriate generators/renderers.
+7. Store provenance, source references, evidence state, configuration, units, rights decisions and output hashes with each generated artifact.
+
+The selector must not invent missing specifications, measurements, geometry, images or videos. Unverified and conflicting claims remain visibly labelled. If data is insufficient, the system provides a narrower truthful output or reports what is missing.
+
+## Rights and evidence safeguards
+
+- A permission to process text does not automatically grant automated download, public display, derivative, redistribution or commercial rights.
+- Third-party image, video, CAD and PDF assets must pass the Universal Acquisition Rights Gate for the exact intended operation.
+- Generated infographics and diagrams must use source-linked data; embedded third-party assets require their own clearance.
+- Original reconstructions must be labelled explanatory, not represented as official manufacturer drawings.
+- Ambiguous evidence, configuration mismatch and unclear rights trigger human review.
+
+## Implementation status
+
+The taxonomy, mapping and selection contract are being added first. The existing visual registry describes format contracts, not shipped renderers. The automatic selector, production renderers and end-to-end text/image/video/PDF/infographic pipelines remain separate implementation work and must be tested before being described as operational.
+
+## Renderer strategy
+
+Prefer generated SVG, HTML and CSS for diagrams, dashboards, timelines and charts. Use WebGL/glTF only when 3D interaction materially adds value, with an accessible static fallback. All outputs must be responsive, accessible and traceable to the same canonical Knowledge Base data.
