@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const TRACKING_PARAMS = /^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid)$/i;
-const SENSITIVE_QUERY_PARAMS = /^(token|access_token|refresh_token|api[_-]?key|key|secret|password|passwd|session|auth|authorization|signature|sig|credential|x-amz-signature|x-goog-signature)$/i;
+const SENSITIVE_QUERY_PARAMS = /^(token|access[_-]?token|refresh[_-]?token|api[_-]?key|key|client[_-]?secret|secret|password|passwd|session|auth|authorization|code|signature|sig|credential|x-amz-(signature|credential|security-token)|x-goog-(signature|credential))$/i;
 
 function hasSensitiveQuery(value) {
   if (typeof value !== "string") return false;
