@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateAutonomousProductionPilot } from "../scripts/autonomous-production-pilot.mjs";
+
+const qualityGates = Object.fromEntries([
+  "content", "publication_rights", "seo", "internal_links",
+  "external_sources", "security", "duplicates", "freshness"
+].map(name => [name, { status: "passed" }]));
+
+function eligibleCandidate(id = "candidate-001") {
+  const hash = "a".repeat(64);
+  return {
+    id,
+    discoveryProvider: "manufacturer-sitemap",
+    canonicalUrl: "https://manufacturer.example/robot/specification.pdf",
+    candidateRecord: {
+      id,
+      claims: [{
+        claimId: "claim-1", modelId: "robot-1", sourceId: "source-1",
+        sourceUrl: "https://manufacturer.example/robot/specification.pdf",
+        specification: "payload", configurationId: "rev-A", value: 10, unit: "kg"
+      }],
+      mediaAssets: [{
+        id: "asset-1", documentId: "document-1", sha256: hash, sourceId: "source-1"
+      }]
+    },
+    sourceVerificationReport: {
+      claims: [{
+        claimId: "claim-1", sourceId: "source-1", outcome: "supported",
+        evidenceLocator: "page 4, Payload", reviewedBy: "reviewer",
+        reviewedAt: "2026-12-12T08:00:00.000Z"
+      }],
+      sources: [{ sourceId: "source-1", sourceReviewStatus: "verified" }]
+    },
+    matchingReport: {
+      policy: { catalogMutated: false, automaticApproval: false },
+      matches: [{
+        claimId: "claim-1", status: "value_match_unverified", valueComparison: "equal",
+        identity: { sameModel: true, sameSourceId: true },
+        evidence: {
+          exactMatch: true, modelId: "robot-1", sourceId: "source-1",
+          documentSha256: hash, evidenceQuote: "Payload 10 kg",
+          evidenceLocator: "page 4, Payload"
+        }
+      }]
+    },
+    rightsDecisions: [{
+      assetId: "asset-1", operation: "PUBLIC_DISPLAY",
+      decision: {
+        status: "APPROVED", operation: "PUBLIC_DISPLAY",
+        evidence: { assetId: "asset-1", documentId: "document-1", evidenceSha256: hash }
+      }
+    }],
+    qualityGates
+  };
+}
+
+test("reconciles an exact 100-candidate manifest and never publishes", () => {
+  const candidates = Array.from({ length: 100 }, (_, i) => {
+    const item = eligibleCandidate("candidate-" + String(i + 1).padStart(3, "0"));
+    item.canonicalUrl = "https://manufacturer.example/docs/" + (i + 1) + ".pdf";
+    item.candidateRecord.id = item.id;
+    return item;
+  });
+  const report = evaluateAutonomousProductionPilot({
+    candidates, generatedAt: "2026-12-12T08:00:00.000Z"
+  });
+  assert.equal(report.summary.reconciled, 100);
+  assert.equal(report.summary.terminalStates, 100);
+  assert.equal(report.summary.readyDryRun, 100);
+  assert.equal(report.candidates[0].readiness.counts.required, 11);
+  assert.equal(report.policy.publicationAllowed, false);
+  assert.equal(report.policy.publicationActionPerformed, false);
+});
+
+test("deduplicates candidates before gate evaluation and retains the duplicate link", () => {
+  const first = eligibleCandidate("candidate-001");
+  const second = eligibleCandidate("candidate-002");
+  second.canonicalUrl = first.canonicalUrl;
+  const report = evaluateAutonomousProductionPilot({
+    candidates: [first, second], expectedCount: 2
+  });
+  assert.equal(report.candidates[0].status, "ready_dry_run");
+  assert.equal(report.candidates[1].status, "duplicate");
+  assert.equal(report.candidates[1].canonicalCandidateId, "candidate-001");
+  assert.equal(report.summary.reconciled, 2);
+});
+
+test("unresolved technical contradictions prevent dry-run readiness", () => {
+  const item = eligibleCandidate();
+  item.candidateRecord.claims.push({
+    claimId: "claim-2", modelId: "robot-1", sourceId: "source-2",
+    sourceUrl: "https://other.example/spec.pdf",
+    specification: "maximum payload", configurationId: "rev-A", value: 12, unit: "kg"
+  });
+  item.sourceVerificationReport.claims.push({
+    claimId: "claim-2", sourceId: "source-2", outcome: "supported",
+    evidenceLocator: "page 8", reviewedBy: "reviewer",
+    reviewedAt: "2026-12-12T08:00:00.000Z"
+  });
+  item.sourceVerificationReport.sources.push({ sourceId: "source-2", sourceReviewStatus: "verified" });
+  item.matchingReport.matches.push({
+    claimId: "claim-2", status: "value_match_unverified", valueComparison: "equal",
+    identity: { sameModel: true, sameSourceId: true },
+    evidence: {
+      exactMatch: true, modelId: "robot-1", sourceId: "source-2",
+      documentSha256: "b".repeat(64), evidenceQuote: "Maximum payload 12 kg",
+      evidenceLocator: "page 8"
+    }
+  });
+  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
+  assert.equal(report.candidates[0].status, "needs_verification");
+  assert.ok(report.candidates[0].readiness.reasonCodes.includes("FACTS_TECHNICAL_CONTRADICTION_REQUIRES_RESOLUTION"));
+});
+
+test("missing upstream reports fail closed for every candidate", () => {
+  const item = eligibleCandidate();
+  delete item.sourceVerificationReport;
+  const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
+  assert.equal(report.candidates[0].status, "needs_verification");
+  assert.equal(report.candidates[0].readiness.counts.needsVerification, 11);
+  assert.equal(report.candidates[0].publicationActionPerformed, false);
+});
