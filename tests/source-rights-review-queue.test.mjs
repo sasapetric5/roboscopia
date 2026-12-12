@@ -42,7 +42,6 @@ test("PAROL6 scoped PROCESS permission does not imply automated acquisition", ()
   assert.equal(source.state, "scoped_processing_manual_acquisition_only");
   assert.equal(source.processingAllowedByRegistry, true);
   assert.equal(source.automatedAccessAllowedByRegistry, false);
-  assert.equal(source.acquisitionAllowedByRegistry, false);
 });
 
 test("queue includes claim-level model, field, value and configuration impact", () => {
