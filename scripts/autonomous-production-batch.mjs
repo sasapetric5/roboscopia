@@ -2,6 +2,17 @@ import { createHash } from "node:crypto";
 
 const SHA256 = /^[a-f0-9]{64}$/i;
 const TRACKING_PARAMS = /^(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid)$/i;
+const SENSITIVE_QUERY_PARAMS = /^(token|access_token|refresh_token|api[_-]?key|key|secret|password|passwd|session|auth|authorization|signature|sig|credential|x-amz-signature|x-goog-signature)$/i;
+
+function hasSensitiveQuery(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value.trim());
+    return [...url.searchParams.keys()].some(key => SENSITIVE_QUERY_PARAMS.test(key));
+  } catch {
+    return false;
+  }
+}
 
 function stableJson(value) {
   if (Array.isArray(value)) return "[" + value.map(stableJson).join(",") + "]";
@@ -81,7 +92,9 @@ export function buildAutonomousProductionBatch({
 
     const provider = typeof candidate.discoveryProvider === "string"
       ? candidate.discoveryProvider.trim().toLowerCase() : "";
-    const url = normalizeCandidateUrl(candidate.canonicalUrl ?? candidate.url);
+    const rawUrl = candidate.canonicalUrl ?? candidate.url;
+    const sensitiveUrlQuery = hasSensitiveQuery(rawUrl);
+    const url = sensitiveUrlQuery ? null : normalizeCandidateUrl(rawUrl);
     const doi = normalizeDoi(candidate.doi);
     const documentId = typeof candidate.documentId === "string" && candidate.documentId.trim()
       ? candidate.documentId.trim().toLowerCase() : null;
@@ -89,6 +102,7 @@ export function buildAutonomousProductionBatch({
       ? candidate.sha256.toLowerCase() : null;
     const issues = [];
     if (!provider) issues.push("DISCOVERY_PROVIDER_REQUIRED");
+    if (sensitiveUrlQuery) issues.push("SENSITIVE_URL_QUERY_PARAMETER");
     if (!url && !doi && !documentId && !sha256) issues.push("NO_VALID_DEDUPLICATION_IDENTIFIER");
     if (candidate.sha256 && !sha256) issues.push("INVALID_SHA256");
     return { id, provider: provider || null, url, doi, documentId, sha256, issues, index };
