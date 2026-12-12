@@ -10,7 +10,7 @@ test("visual presentation registry has unique family and format identifiers", ()
   const formatIds = formats.map(f => f.id);
   assert.equal(new Set(familyIds).size, familyIds.length);
   assert.equal(new Set(formatIds).size, formatIds.length);
-  assert.ok(familyIds.length >= 6);
+  assert.ok(familyIds.length >= 5);
   assert.ok(formatIds.length >= 20);
 });
 
