@@ -75,6 +75,48 @@
           ],
           "renderer": "SVG interval plot",
           "guard": "Do not conflate accuracy, repeatability and resolution."
+        },
+        {
+          "id": "performance-heatmap",
+          "title": "Performance heatmap",
+          "purpose": "Show performance variation across operating conditions, payload, speed or process parameters.",
+          "data": [
+            "matrix",
+            "xUnit",
+            "yUnit",
+            "valueUnit",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG heatmap",
+          "guard": "Every axis, unit, sample and operating condition must be explicit."
+        },
+        {
+          "id": "statistical-distribution",
+          "title": "Statistical distribution plot",
+          "purpose": "Show distribution, spread and outliers of measured performance or quality data.",
+          "data": [
+            "samples",
+            "metric",
+            "unit",
+            "sampleMethod",
+            "conditions"
+          ],
+          "renderer": "SVG histogram / box plot",
+          "guard": "Do not imply statistical significance without sample size and method."
+        },
+        {
+          "id": "pareto-analysis",
+          "title": "Pareto analysis",
+          "purpose": "Prioritize documented defect, downtime or failure categories.",
+          "data": [
+            "categories",
+            "counts",
+            "period",
+            "collectionMethod"
+          ],
+          "renderer": "SVG Pareto chart",
+          "guard": "Requires actual measured data and disclosed sampling period."
         }
       ]
     },
@@ -183,6 +225,60 @@
           ],
           "renderer": "SVG/Canvas",
           "guard": "Not a substitute for a risk assessment or certified safety documentation."
+        },
+        {
+          "id": "network-topology",
+          "title": "Network topology map",
+          "purpose": "Map controllers, PLCs, robots, CNCs, gateways and industrial network segments.",
+          "data": [
+            "nodes",
+            "links",
+            "protocols",
+            "zones",
+            "sourceId"
+          ],
+          "renderer": "Interactive SVG graph",
+          "guard": "Do not expose sensitive network addresses or credentials."
+        },
+        {
+          "id": "state-machine",
+          "title": "State machine diagram",
+          "purpose": "Explain machine, robot or cell operating states and transitions.",
+          "data": [
+            "states",
+            "transitions",
+            "guards",
+            "events",
+            "sourceId"
+          ],
+          "renderer": "SVG state diagram"
+        },
+        {
+          "id": "sankey-flow",
+          "title": "Sankey material / energy flow",
+          "purpose": "Visualize material, energy or information flows and their relative quantities.",
+          "data": [
+            "nodes",
+            "flows",
+            "quantity",
+            "unit",
+            "measurementBasis"
+          ],
+          "renderer": "SVG Sankey",
+          "guard": "Flow widths require compatible units and a disclosed measurement basis."
+        },
+        {
+          "id": "decision-tree",
+          "title": "Decision tree",
+          "purpose": "Explain documented configuration, maintenance or process selection logic.",
+          "data": [
+            "decisions",
+            "branches",
+            "conditions",
+            "sourceId"
+          ],
+          "renderer": "SVG tree",
+          "guard": "Never present generated recommendations as manufacturer instructions without evidence."
         }
       ]
     },
@@ -293,6 +389,47 @@
           ],
           "renderer": "WebGL / glTF",
           "guard": "Clearly mark simulation, assumptions and model version; not a safety certification."
+        },
+        {
+          "id": "maintenance-roadmap",
+          "title": "Maintenance roadmap / Gantt",
+          "purpose": "Show scheduled service windows, dependencies and lifecycle milestones.",
+          "data": [
+            "tasks",
+            "start",
+            "end",
+            "dependencies",
+            "configurationId"
+          ],
+          "renderer": "Accessible HTML timeline / SVG",
+          "guard": "Dates and intervals must be source-backed and configuration-specific."
+        },
+        {
+          "id": "geospatial-application-map",
+          "title": "Geospatial application map",
+          "purpose": "Show regional distribution of installations, suppliers or service coverage.",
+          "data": [
+            "geographicRecords",
+            "locationPrecision",
+            "sourceId"
+          ],
+          "renderer": "Map tiles / SVG",
+          "guard": "Only publish locations with permission and appropriate privacy precision."
+        },
+        {
+          "id": "reliability-curve",
+          "title": "Reliability and lifecycle curve",
+          "purpose": "Present documented failure rates, uptime, MTBF or lifecycle behaviour.",
+          "data": [
+            "timeSeries",
+            "metric",
+            "unit",
+            "population",
+            "method",
+            "sourceId"
+          ],
+          "renderer": "SVG line chart",
+          "guard": "Do not infer reliability from marketing claims or mix populations and test methods."
         }
       ]
     }
