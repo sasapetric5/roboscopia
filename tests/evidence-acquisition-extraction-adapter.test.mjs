@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bindAcquisitionToExtraction } from "../scripts/evidence-acquisition-extraction-adapter.mjs";
+
+const hash = "a".repeat(64);
+function fixture() {
+  const candidate = {
+    candidateId: "candidate-1", sourceId: "src-test", documentId: "doc-test",
+    documentSha256: hash, evidenceQuote: "Payload: 8 kg",
+    evidenceLocator: { page: 2, line: 14 }, reviewStatus: "extracted_unverified",
+    factualVerification: "not_performed"
+  };
+  const extraction = {
+    document: { sourceId: "src-test", documentId: "doc-test", sha256: hash, sourceUrl: "https://manufacturer.example/manual" },
+    policy: { pdfDownloaded: false, sourcePageFetched: false, catalogMutated: false, factualVerificationPerformed: false, automaticApproval: false },
+    candidates: [candidate]
+  };
+  const acquisitionReport = {
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: { sourceId: "src-test", evidenceDocumentId: "doc-test", sourcePageUrl: "https://manufacturer.example/manual" },
+    localDocument: { sha256: hash },
+    rightsReview: { processingPermitted: true },
+    verification: { factualVerification: "not_performed", catalogMutation: false },
+    extraction
+  };
+  return { acquisitionReport, extractionReport: extraction };
+}
+
+test("exact local acquisition receipt binds extraction candidates for review only", () => {
+  const result = bindAcquisitionToExtraction(fixture());
+  assert.equal(result.status, "bound_for_review");
+  assert.deepEqual(result.candidateCounts, { received: 1, boundForReview: 1, quarantined: 0 });
+  assert.equal(result.policy.publicationEligible, false);
+  assert.equal(result.policy.automaticApproval, false);
+});
+
+test("missing receipt, PROCESS permission or extraction fails closed", () => {
+  const { acquisitionReport, extractionReport } = fixture();
+  for (const input of [
+    { extractionReport },
+    { acquisitionReport: { ...acquisitionReport, rightsReview: { processingPermitted: false } }, extractionReport },
+    { acquisitionReport, extractionReport: null }
+  ]) {
+    const result = bindAcquisitionToExtraction(input);
+    assert.equal(result.status, "quarantined");
+    assert.equal(result.policy.publicationEligible, false);
+  }
+});
+
+test("wrong source, document ID, or document hash is quarantined", () => {
+  for (const field of ["sourceId", "documentId", "documentSha256"]) {
+    const { acquisitionReport, extractionReport } = fixture();
+    extractionReport.document[field] = field === "documentSha256" ? "b".repeat(64) : "other";
+    const result = bindAcquisitionToExtraction({ acquisitionReport, extractionReport });
+    assert.equal(result.status, "quarantined", field);
+  }
+});
+
+test("candidate locator and identity mismatches quarantine only the affected candidate", () => {
+  const { acquisitionReport, extractionReport } = fixture();
+  extractionReport.candidates.push({
+    ...extractionReport.candidates[0], candidateId: "candidate-bad",
+    documentId: "wrong-doc", evidenceLocator: null
+  });
+  const result = bindAcquisitionToExtraction({ acquisitionReport, extractionReport });
+  assert.equal(result.status, "quarantined");
+  assert.deepEqual(result.candidateCounts, { received: 2, boundForReview: 1, quarantined: 1 });
+  assert.ok(result.candidates[1].reasonCodes.includes("CANDIDATE_DOCUMENT_ID_MISMATCH"));
+  assert.ok(result.candidates[1].reasonCodes.includes("CANDIDATE_LOCATOR_OR_QUOTE_MISSING"));
+});
+
+test("changed review state cannot be treated as extracted-unverified evidence", () => {
+  const { acquisitionReport, extractionReport } = fixture();
+  extractionReport.candidates[0].reviewStatus = "verified";
+  const result = bindAcquisitionToExtraction({ acquisitionReport, extractionReport });
+  assert.equal(result.candidates[0].status, "quarantined");
+  assert.ok(result.candidates[0].reasonCodes.includes("CANDIDATE_REVIEW_STATE_INVALID"));
+});
