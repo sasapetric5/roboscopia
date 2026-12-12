@@ -4,6 +4,7 @@ import { buildContradictionRegister } from "./contradiction-register.mjs";
 import { buildAutonomousPublicationGates } from "./autonomous-publication-gate-adapter.mjs";
 import { evaluatePublicationReadiness } from "./publication-readiness-engine.mjs";
 import { evaluateEvidencePackageRightsMatrix } from "./evidence-package-rights-adapter.mjs";
+import { bindAcquisitionToExtraction } from "./evidence-acquisition-extraction-adapter.mjs";
 
 const REQUIRED_GATES = [
   "content", "facts", "provenance", "publication_rights", "media_rights",
@@ -67,12 +68,19 @@ export function evaluateAutonomousProductionPilot({
     let gates;
     let contradictionRegister = null;
     let rightsAssessment = null;
+    let acquisitionBinding = null;
     let upstreamError = null;
 
     try {
       if (!record || record.id !== batchItem.id ||
           !Array.isArray(record.claims) || !Array.isArray(record.mediaAssets)) {
         throw new TypeError("CANDIDATE_RECORD_INVALID");
+      }
+      if (input.acquisitionReport || input.extractionReport) {
+        acquisitionBinding = bindAcquisitionToExtraction({
+          acquisitionReport: input.acquisitionReport,
+          extractionReport: input.extractionReport
+        });
       }
       if (input.evidencePackage || input.canonicalSource) {
         const matrix = evaluateEvidencePackageRightsMatrix({
@@ -110,6 +118,15 @@ export function evaluateAutonomousProductionPilot({
         claims: record.claims,
         generatedAt
       });
+      if (acquisitionBinding?.status === "quarantined") {
+        for (const gateName of ["facts", "provenance"]) {
+          gates.gates[gateName] = {
+            status: "needs_verification",
+            reasonCodes: ["ACQUISITION_EXTRACTION_BINDING_QUARANTINED"],
+            details: "Acquisition receipt and extraction provenance did not bind exactly."
+          };
+        }
+      }
       if (contradictionRegister.groups.length > 0 && gates.gates.facts.status === "passed") {
         gates.gates.facts = {
           status: "needs_verification",
@@ -141,7 +158,8 @@ export function evaluateAutonomousProductionPilot({
       readiness,
       contradictionRegister,
       rightsAssessment,
-      processingEligible: rightsAssessment?.candidateBinding?.status === "matched" && rightsAssessment.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED"),
+      acquisitionBinding,
+      processingEligible: acquisitionBinding?.status === "bound_for_review" && rightsAssessment?.candidateBinding?.status === "matched" && rightsAssessment.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED"),
       publicationActionPerformed: false
     };
   });
