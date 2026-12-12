@@ -28,6 +28,7 @@ test("resumes a partially audited run idempotently and completes the remaining c
   const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-pilot-runtime-"));
   try {
     const auditPath = path.join(dir, "private", "pilot.jsonl");
+    const publicRoot = path.join(dir, "public");
     const input = candidates();
     const generatedAt = "2026-12-12T10:00:00.000Z";
     const policyVersion = "1.0.0";
@@ -58,12 +59,12 @@ test("resumes a partially audited run idempotently and completes the remaining c
 
     const resumed = await runAutonomousProductionPilotWithAudit({
       candidates: input, expectedCount: 2, generatedAt: "2026-12-12T11:00:00.000Z",
-      policyVersion, auditPath
+      policyVersion, auditPath, publicRoot
     });
     assert.equal(resumed.status, "completed");
     assert.ok(resumed.audit.idempotent >= 2);
     assert.equal(resumed.report.generatedAt, generatedAt);
-    const snapshot = await inspectAutonomousProductionPilotRun({ auditPath, runId: report.runId });
+    const snapshot = await inspectAutonomousProductionPilotRun({ auditPath, publicRoot, runId: report.runId });
     assert.equal(snapshot.completed, true);
     assert.equal(snapshot.resumable, false);
     assert.equal(snapshot.evaluatedCount, 2);
@@ -83,14 +84,16 @@ test("refuses to resume when the candidate payload or policy changes under the s
     const input = candidates();
     const first = await runAutonomousProductionPilotWithAudit({
       candidates: input, expectedCount: 2,
-      generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "1.0.0", auditPath
+      generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "1.0.0", auditPath,
+      publicRoot: path.join(dir, "public")
     });
     assert.equal(first.status, "completed");
     const changed = candidates();
     changed[0].title = "Changed input with same discovery identity";
     await assert.rejects(runAutonomousProductionPilotWithAudit({
       candidates: changed, expectedCount: 2,
-      generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "1.0.0", auditPath
+      generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "1.0.0", auditPath,
+      publicRoot: path.join(dir, "public")
     }), /PILOT_RUN_INPUT_CONFLICT/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -100,7 +103,8 @@ test("keeps the Pilot 100 audit lifecycle explicitly dry-run only", async () => 
   try {
     const result = await runAutonomousProductionPilotWithAudit({
       candidates: candidates(), expectedCount: 2,
-      generatedAt: "2026-12-12T10:00:00.000Z", auditPath: path.join(dir, "pilot.jsonl")
+      generatedAt: "2026-12-12T10:00:00.000Z", auditPath: path.join(dir, "private", "pilot.jsonl"),
+      publicRoot: path.join(dir, "public")
     });
     assert.equal(result.status, "completed");
     assert.equal(result.report.mode, "dry_run");
