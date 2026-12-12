@@ -43,6 +43,10 @@ export function evaluateAcquisitionPreflight({
     return fail("PRE_DOWNLOAD", "INTENDED_USE_NOT_DECLARED", "The intended commercial or non-commercial use must be explicitly declared.", mediaType);
   }
 
+  if (source.rights?.automatedAccessPermitted !== true) {
+    return fail("PRE_DOWNLOAD", "SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED",
+      "The registered source does not permit automated access/download; a public URL or processing licence cannot override this restriction.", mediaType);
+  }
   const terms = source.rights?.accessTermsReview;
   if (!terms || terms.status !== "verified" || terms.automatedDownloadPermitted !== true ||
       terms.sourceUrl !== source.url || !https(terms.evidenceUrl) || !HASH.test(terms.evidenceSha256 ?? "") ||
