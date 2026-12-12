@@ -21,7 +21,7 @@ test("every category has a stable ID, bilingual names, aliases, parent and sourc
   const sourceIds = new Set(registry.sources.map(item => item.id));
   assert.equal(ids.size, registry.categories.length, "category IDs must be unique");
   for (const item of registry.categories) {
-    assert.ok(item.id && item.id.includes("."), `invalid stable ID: ${item.id}`);
+    assert.ok(item.id && /^[a-z0-9]+(?:[._][a-z0-9]+)*$/.test(item.id), `invalid stable ID: ${item.id}`);
     assert.ok(item.names?.sr && item.names?.en, `missing bilingual name: ${item.id}`);
     assert.ok(Array.isArray(item.aliases) && item.aliases.length > 0, `missing aliases: ${item.id}`);
     assert.ok(item.axis, `missing classification axis: ${item.id}`);
@@ -57,7 +57,7 @@ test("robotics and CNC taxonomy cover principal industrial families", () => {
   for (const id of [
     "robotics.industrial.articulated", "robotics.industrial.scara",
     "robotics.industrial.cartesian", "robotics.industrial.parallel",
-    "robotics.mobile.amr", "robotics.mobile.agv", "robotics.quadruped",
+    "robotics.mobile.amr", "robotics.mobile.agv", "robotics.mobile.quadruped",
     "robotics.humanoid", "cnc.milling", "cnc.turning", "cnc.edm",
     "cnc.grinding", "cnc.laser", "cnc.waterjet", "cnc.additive",
     "components.robot.grippers", "components.cnc.spindles"
