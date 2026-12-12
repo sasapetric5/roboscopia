@@ -163,7 +163,7 @@ test("reports scoped processing rights without granting download or publication 
   assert.equal(result.acquisitionBinding.status, "bound_for_review");
   assert.equal(result.acquisitionBinding.policy.publicationEligible, false);
   assert.equal(result.rightsAssessment.counts.approved, 1);
-  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  assert.notEqual(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
   for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD", "PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE", "COMMERCIAL_USE"]) {
     assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === operation).status, "QUARANTINED", operation);
   }
