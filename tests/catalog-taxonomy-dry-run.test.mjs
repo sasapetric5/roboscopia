@@ -31,7 +31,7 @@ test("dry-run separates CNC machine type, machining process and axis count", asy
   assert.ok(fiveAxis);
   const ids = new Set(fiveAxis.taxonomyClassifications.map(item => item.id));
   assert.ok(ids.has("cnc.milling"));
-  assert.ok(ids.has("process.milling"));
+  assert.ok(!ids.has("process.milling"), "machine type and axes must not be used to infer a machining process");
   assert.ok(ids.has("axis_configuration.5"));
 });
 
