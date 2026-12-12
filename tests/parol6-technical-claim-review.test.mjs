@@ -11,7 +11,8 @@ const fields = [
   ["operating_temperature", 54, "Room temperature"],
   ...[53,54,55,56,57,58].map((page, i) => ["joint_ranges", 54, "J" + (i + 1) + " range"]),
   ...[54,54,54,55,55,55].map((page, i) => ["joint_speed_limits", page, "J" + (i + 1) + " speed"]),
-  ["tool_speed_limits", 55, "Tool linear and angular speed"],
+  ["tool_speed_limits", 55, "Tool linear speed"],
+  ["tool_speed_limits", 55, "Tool angular speed"],
 ];
 const report = {
   packageId: "source-robotics-parol6-manual-release1-2026-a",
