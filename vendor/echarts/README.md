@@ -20,3 +20,9 @@ Before a renderer is exposed publicly, add an adapter and tests for:
 - disposal/resize lifecycle and reduced-motion preferences.
 
 The upstream license and notice are preserved alongside the distribution. Review transitive/bundled third-party notices before any future replacement or rebuild.
+
+## Current staging use
+
+ECharts is now lazy-loaded by `robot-profile.html` only when the profile contains eligible finite numeric specifications. The adapter `adapters/robot-specification-chart.mjs` groups values by exact unit and configuration identity and carries source/verification metadata. The chart remains supplementary to the accessible specification table/cards; no chart is rendered when eligible numeric data is absent.
+
+This integration is on the staging branch and is not a production deployment. It does not imply that every chart family in the visual taxonomy is implemented.
