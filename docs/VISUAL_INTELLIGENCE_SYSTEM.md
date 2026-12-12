@@ -70,3 +70,12 @@ The taxonomy, mapping and selection contract are being added first. The existing
 ## Renderer strategy
 
 Prefer generated SVG, HTML and CSS for diagrams, dashboards, timelines and charts. Use WebGL/glTF only when 3D interaction materially adds value, with an accessible static fallback. All outputs must be responsive, accessible and traceable to the same canonical Knowledge Base data.
+
+## First dependency-free diagram renderer
+
+```text
+adapters/technical-diagram-svg.mjs
+tests/technical-diagram-svg.test.mjs
+```
+
+A first reusable SVG renderer is now implemented on the staging branch. It accepts an explicit node/edge graph, preserves supplied labels and status values, escapes XML text, rejects malformed references and duplicate IDs, and enforces graph-size limits. It does not infer relationships or missing technical data. It is an adapter-level capability; it is not yet wired into a public Knowledge Base page or an automatic diagram-selection pipeline. The existing ECharts chart remains the first page-integrated visual component.
