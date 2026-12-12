@@ -156,7 +156,9 @@ export function evaluateAutonomousProductionPilot({
     inputQuarantined: batch.summary.quarantined,
     readyDryRun: count("ready_dry_run"),
     needsVerification: count("needs_verification"),
-    quarantinedAfterEvaluation: results.filter(item => item.status === "quarantined").length,
+    quarantinedAfterEvaluation: results.filter((item, index) =>
+      item.status === "quarantined" && batch.candidates[index].status !== "quarantined"
+    ).length,
     terminalStates: results.length
   };
 
