@@ -58,6 +58,15 @@ footer{border-top:1px solid #ffffff15;padding:25px 0;color:#718ba5;font-size:10p
   <p class="source-meta" id="cnc-axis-status" aria-live="polite">Each bar retains its source ID and verification status.</p>
 </section>
 
+
+<section class="section" id="cnc-spindle-profiles" aria-labelledby="cncSpindleTitle" style="border:1px solid #294a63;background:linear-gradient(110deg,#0d263b,#0b1a2b);border-radius:12px;padding:18px;margin:20px 0">
+  <div class="card-top"><span class="category" data-en="CNC MACHINE INTELLIGENCE" data-sr="CNC INTELIGENCIJA MAŠINA">CNC MACHINE INTELLIGENCE</span><span class="source-state" data-en="Independent metrics · review pending" data-sr="Nezavisne metrike · provera na čekanju">Independent metrics · review pending</span></div>
+  <h2 id="cncSpindleTitle" data-en="CNC spindle capability profiles" data-sr="Profili karakteristika CNC vretena">CNC spindle capability profiles</h2>
+  <p class="desc" data-en="Spindle speed, power and torque are displayed as separate metrics. Units, source IDs and verification states remain visible; unlike quantities are never placed on a shared scale." data-sr="Brzina, snaga i obrtni moment vretena prikazani su kao odvojene metrike. Jedinice, ID izvora i status provere ostaju vidljivi; različite fizičke veličine nikada se ne prikazuju na zajedničkoj skali.">Spindle speed, power and torque are displayed as separate metrics. Units, source IDs and verification states remain visible; unlike quantities are never placed on a shared scale.</p>
+  <div id="cnc-spindle-chart" class="technical-diagram-frame" role="region" aria-label="CNC spindle capability profiles"><p class="chart-note">Loading spindle data…</p></div>
+  <p class="source-meta" id="cnc-spindle-status" aria-live="polite">Only finite numeric claims with explicit units are shown.</p>
+</section>
+
 <div class="comparebar" id="comparebar"><div><strong data-en="Comparison workspace" data-sr="Prostor za poređenje">Comparison workspace</strong><small id="compareHint">0 of 3 selected</small></div><div class="compare-actions"><button class="action" id="clearCompare" type="button" data-en="Clear" data-sr="Poništi">Clear</button><button class="action primary" id="showCompare" type="button" data-en="Compare models" data-sr="Uporedi modele">Compare models</button></div></div>
 <section class="compare-panel" id="comparePanel"><h3 data-en="Technical comparison" data-sr="Tehničko poređenje">Technical comparison</h3><div id="compareTable"></div></section>
 </main>
@@ -65,6 +74,7 @@ footer{border-top:1px solid #ffffff15;padding:25px 0;color:#718ba5;font-size:10p
 <script type="module">
 import { createRobotCatalogComparisonRuntime } from "./adapters/robot-catalog-comparison-runtime.mjs";
 import { buildCncAxisTravelSvg } from "./adapters/cnc-axis-travel-svg.mjs";
+import { buildCncSpindleProfileSvg } from "./adapters/cnc-spindle-profile-svg.mjs";
 import { createRobotCatalogSearchRuntime } from "./adapters/robot-catalog-search-runtime.mjs";
 (async()=>{
 "use strict";
@@ -139,6 +149,29 @@ try {
  $("cnc-axis-chart").textContent = lang === "en" ? "CNC visualization is temporarily unavailable." : "CNC vizualizacija trenutno nije dostupna.";
  $("cnc-axis-status").textContent = String(cncError.message || cncError);
  console.error("ROBOSCOPIA CNC visualization:", cncError);
+}
+try {
+ const spindleResponse = await fetch("data/cnc.json", { cache: "no-store" });
+ if (!spindleResponse.ok) throw Error("CNC catalog HTTP " + spindleResponse.status);
+ const spindleCatalog = await spindleResponse.json();
+ const spindleSvg = buildCncSpindleProfileSvg(spindleCatalog);
+ const spindleTarget = $("cnc-spindle-chart");
+ if (spindleSvg) {
+  spindleTarget.innerHTML = spindleSvg;
+  const metricCount = (spindleCatalog.records || []).reduce((total, record) => total +
+   (Array.isArray(record.specifications) ? record.specifications.filter(spec =>
+    ["maximum spindle speed", "spindle speed", "maximum spindle power", "spindle motor power", "maximum spindle torque", "spindle torque"].includes(String(spec.name || "").trim().toLowerCase()) &&
+    typeof spec.value === "number" && Number.isFinite(spec.value) && typeof spec.unit === "string" && spec.unit.trim()
+   ).length : 0), 0);
+  $("cnc-spindle-status").textContent = (lang === "en" ? "Visualized " : "Prikazano: ") + metricCount +
+   (lang === "en" ? " numeric spindle claims. All remain source-linked and unverified." : " numeričkih tvrdnji o vretenu. Sve su povezane sa izvorima i nisu verifikovane.");
+ } else {
+  spindleTarget.textContent = lang === "en" ? "No numeric spindle claims with explicit units are currently available." : "Trenutno nema numeričkih tvrdnji o vretenu sa izričitim jedinicama.";
+ }
+} catch (spindleError) {
+ $("cnc-spindle-chart").textContent = lang === "en" ? "Spindle visualization is temporarily unavailable." : "Vizualizacija vretena trenutno nije dostupna.";
+ $("cnc-spindle-status").textContent = String(spindleError.message || spindleError);
+ console.error("ROBOSCOPIA CNC spindle visualization:", spindleError);
 }
 try{const response=await fetch("data/robots.json",{cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);const payload=await response.json();if(!payload||!Array.isArray(payload.records))throw Error("Invalid data schema");comparisonRuntime=createRobotCatalogComparisonRuntime({database:payload});searchRuntime=createRobotCatalogSearchRuntime({database:payload});records=payload.records.filter(r=>r&&r.id&&r.model&&r.manufacturer&&r.category);sourceCount=Array.isArray(payload.sources)?payload.sources.length:0;if(!records.length)throw Error("No valid records");filters();metrics();render()}catch(error){$("results").innerHTML='<div class="empty">Knowledge base data could not be loaded. Please try again later.</div>';$("count").textContent="Data unavailable";console.error("ROBOSCOPIA:",error)}
 })();
