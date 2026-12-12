@@ -1,7 +1,7 @@
 # Autonomous Production Cycle — Pilot 100
 
 **Status date:** 2026-12-12  
-**Baseline:** `main` at `5524f0a169d872eb53aaa970973a010716fc6d12`  
+**Baseline:** `main` at `10adff0e7a2cd7503cd59e5901f760028cf0ab5d`  
 **Working branch:** `staging/autonomous-production-cycle-pilot-100`  
 **Scope:** integration and proof of one bounded 100-candidate production cycle. This document does not authorize live crawling, document acquisition, catalog mutation, publication, Cloudflare provisioning or deployment.
 
@@ -92,14 +92,14 @@ The run must produce:
 
 ## Work plan and exit gates
 
-### P0 — composition audit (current)
+### P0 — composition audit (complete)
 - Confirm contracts and report schemas for every existing engine.
 - Identify missing adapters, fields and state transitions.
 - Produce a no-side-effect integration test plan.
 
 **Exit:** every pipeline stage maps to an existing module or a named, bounded implementation task.
 
-### P1 — deterministic local batch runner
+### P1 — deterministic local batch runner (implemented; synthetic 100-item acceptance test passes)
 - Accept a fixed manifest of 100 candidate records.
 - Run normalization, cross-source deduplication and state accounting.
 - Invoke only existing local/offline processing adapters.
@@ -108,7 +108,7 @@ The run must produce:
 
 **Exit:** repeatable offline run; same input and policy produce the same decisions; no catalog mutation.
 
-### P2 — evidence and rights composition
+### P2 — evidence and rights composition (in progress)
 - Connect acquisition receipts, document hashes, extraction candidates, source verification and matching decisions.
 - Preserve claim-to-locator traceability.
 - Add explicit contradiction detection and resolution states.
@@ -116,14 +116,14 @@ The run must produce:
 
 **Exit:** every accepted claim is traceable to an exact document and locator; unknowns are blocked.
 
-### P3 — interruption and recovery drills
+### P3 — interruption and recovery drills (not yet complete)
 - Inject termination at queue-send, acquisition, extraction, evidence, rights, audit and publication boundaries.
 - Verify idempotency, retry bounds, DLQ envelopes and no duplicate side effects.
 - Add stale-job scanning and provider-status reconciliation before enabling unattended remote execution.
 
 **Exit:** all defined interruption scenarios recover or quarantine safely, with complete audit continuity.
 
-### P4 — controlled production enablement
+### P4 — controlled production enablement (not started)
 - Provision isolated Roboscopia Queue/DO resources only after infrastructure and cost review.
 - Configure provider adapters, source authorizer, secrets and quotas.
 - Run a non-public canary and verify outputs.
@@ -131,13 +131,24 @@ The run must produce:
 
 **Exit:** a signed/recorded owner approval, all checks green, rollback plan and verified production safeguards.
 
+## Current verification snapshot — CI #990
+
+- Head: `a777a9fb1056d11f454e3c84191323f04f44c340`; workflow run `48949539625` completed successfully.
+- Full Node test suite: 675 tests, 674 passed, 0 failed, 1 skipped.
+- Media-rights regression job: passed.
+- Parser execution fixture: Poppler, OpenDataLoader and Docling all executed successfully on one synthetic PDF fixture. This proves runtime execution, not broad comparative accuracy.
+- PAROL6 exact-hash PDF pilot: 21/21 registered evidence locators reproduced. Matching review queue: 21 open items (14 scalar value/unit, 7 contextual technical); 0 reviews completed.
+- Phase 1 source/evidence audit: 60 catalog claims, 21 evidence candidates, 13 claims without matching evidence, 0 eligible claims and 60 quarantined. Readiness remains `AUTOMATED_QUARANTINE`.
+- Sixteen report files were declared in the readiness manifest and seventeen JSON outputs were checksummed; manifest validation passed. Artifacts were uploaded by CI.
+- This CI run does not prove a live 100-document run. The 100-candidate test is a deterministic synthetic dry-run fixture; acquisition remains local-file/reviewer-authorized, and no catalog or production state was changed.
+
 ## Immediate implementation priorities
 
-1. Build the deterministic 100-item manifest and batch accounting runner in dry-run mode.
-2. Build a cross-provider deduplication report that combines normalized URL, DOI, canonical source/document ID and SHA-256 without deleting source records.
-3. Add a contradiction register over normalized claim identity while preserving raw values and units.
-4. Add an end-to-end composition test using synthetic fixtures for all 100 candidates, including duplicates, missing rights, conflicting claims, malformed locators, parser failures, interrupted jobs and publish retries.
-5. Keep the production writer disabled in this pilot until the above tests and the recovery drills pass.
+1. P2: define and test one strict adapter contract joining acquisition receipts, exact document hashes, extraction candidates, source verification and matching reports for each candidate.
+2. P2: distinguish machine-comparable scalar evidence from contextual/ambiguous claims without turning locator presence or parser confidence into approval.
+3. P2: make rights decisions explicit per document and operation, preserving the exact `PROCESS`-only boundary for the PAROL6 package and separate media-asset decisions.
+4. P3: add interruption/recovery drills for acquisition, extraction, evidence, rights and audit boundaries; keep distributed stale-job scanning blocked until a global job index/reconciliation design exists.
+5. Keep live crawling, automatic download, catalog mutation, publication and production deployment disabled until P2/P3 exit criteria and explicit owner approval are satisfied.
 
 ## Verification statement
 
