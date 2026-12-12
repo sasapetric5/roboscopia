@@ -103,6 +103,7 @@ jobs:
           node scripts/data-quality-audit.mjs --json > artifacts/phase1/data-quality-audit.json
           node scripts/data-quality-review-queue.mjs --json > artifacts/phase1/review-queue.json
           node scripts/source-verification-engine.mjs --json > artifacts/phase1/source-verification-report.json
+          node scripts/source-rights-review-queue.mjs --output artifacts/phase1/source-rights-review-queue.json
           node scripts/evidence-package-matching-adapter.mjs --source-report artifacts/phase1/source-verification-report.json
           node scripts/evidence-matching-review-engine.mjs --json --source-report artifacts/phase1/parol6-source-verification-report.json --evidence artifacts/phase1/parol6-evidence-candidates.json > artifacts/phase1/evidence-matching-report.json
           node scripts/parol6-matching-review-queue.mjs --matching-report artifacts/phase1/evidence-matching-report.json --output artifacts/phase1/parol6-matching-review-queue.json
@@ -119,6 +120,7 @@ jobs:
           audit=read("data-quality-audit.json")
           queue=read("review-queue.json")
           source=read("source-verification-report.json")
+          rights_queue=read("source-rights-review-queue.json")
           matching=read("evidence-matching-report.json")
           matching_queue=read("parol6-matching-review-queue.json")
           parol6_candidates=read("parol6-evidence-candidates.json")
@@ -166,6 +168,8 @@ jobs:
               "automatedEvidencePackages":automated_package_count,
               "pilotEvidencePackages":pilot_package_count,
               "sources":source.get("counts",{}).get("sources"),
+              "sourceRightsReviewHighPriority":rights_queue.get("counts",{}).get("highPrioritySources"),
+              "sourceRightsReviewByStatus":rights_queue.get("counts",{}).get("byReviewStatus",{}),
               "claims":source.get("counts",{}).get("claims"),
               "evidencePackages":package_count,
               "evidenceCandidates":counts.get("candidates",0),
@@ -179,7 +183,7 @@ jobs:
             },
             "reports":[
               "source-registry-audit.json","data-quality-audit.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
-              "parol6-source-verification-report.json","parol6-evidence-candidates.json","parol6-local-evidence-report.json","evidence-matching-report.json","parol6-review-workstreams.json","parol6-technical-claim-review.json",
+              "parol6-source-verification-report.json","parol6-evidence-candidates.json","parol6-local-evidence-report.json","source-rights-review-queue.json","evidence-matching-report.json","parol6-review-workstreams.json","parol6-technical-claim-review.json",
               "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json","parol6-pdf-reproducibility.json"
             ]
           }
