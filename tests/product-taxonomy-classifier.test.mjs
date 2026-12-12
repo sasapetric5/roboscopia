@@ -85,3 +85,29 @@ test("taxonomy IDs are unique and aliases are non-empty", () => {
   assert.equal(new Set(taxonomy.map(item => item.id)).size, taxonomy.length);
   assert.ok(taxonomy.every(item => item.aliases.length > 0));
 });
+
+test("exposes central registry classifications without breaking legacy category IDs", () => {
+  const result = classifyProductTaxonomy({ title: "5-axis CNC milling machine" });
+  assert.equal(result.taxonomyVersion, "2.0.0");
+  assert.equal(result.registrySchemaVersion, "1.0.0");
+  assert.deepEqual(result.categories.map(item => item.id), ["cnc.milling", "cnc.five_axis_machining"]);
+  assert.ok(result.taxonomyClassifications.some(item => item.id === "cnc.milling"));
+  assert.ok(result.taxonomyClassifications.some(item => item.id === "process.milling"));
+  assert.ok(result.taxonomyClassifications.some(item => item.id === "axis_configuration.5"));
+  assert.ok(result.taxonomyClassifications.every(item => item.names.sr && item.names.en && item.sourceRefs.length));
+});
+
+test("central registry returns independent product, process and axis classifications", () => {
+  const result = classifyProductTaxonomy({ title: "5-axis CNC milling machine" });
+  const byId = new Map(result.taxonomyClassifications.map(item => [item.id, item]));
+  assert.equal(byId.get("cnc.milling").axis, "product_type");
+  assert.equal(byId.get("process.milling").axis, "machining_process");
+  assert.equal(byId.get("axis_configuration.5").axis, "axis_configuration");
+});
+
+test("registry matches never establish technical verification or publication permission", () => {
+  const result = classifyProductTaxonomy({ title: "Industrial articulated robot" });
+  assert.equal(result.publicationEligible, false);
+  assert.equal(result.catalogMutationAllowed, false);
+  assert.ok(result.taxonomyClassifications.length > 0);
+});
