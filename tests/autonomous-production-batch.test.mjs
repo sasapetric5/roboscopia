@@ -89,3 +89,18 @@ test("does not mutate the caller's manifest input", () => {
   buildAutonomousProductionBatch({ candidates });
   assert.deepEqual(candidates, before);
 });
+
+test("quarantines credential-bearing URLs without retaining secret query values", () => {
+  const result = buildAutonomousProductionBatch({
+    expectedCount: 1,
+    candidates: [{
+      id: "secret-url",
+      discoveryProvider: "test-provider",
+      canonicalUrl: "https://docs.example.org/manual.pdf?token=super-secret&version=2"
+    }]
+  });
+  assert.equal(result.candidates[0].status, "quarantined");
+  assert.ok(result.candidates[0].reasonCodes.includes("SENSITIVE_URL_QUERY_PARAMETER"));
+  assert.equal(result.candidates[0].normalizedUrl, null);
+  assert.equal(JSON.stringify(result).includes("super-secret"), false);
+});
