@@ -95,6 +95,11 @@ test("refuses to resume when the candidate payload or policy changes under the s
       generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "1.0.0", auditPath,
       publicRoot: path.join(dir, "public")
     }), /PILOT_RUN_INPUT_CONFLICT/);
+    await assert.rejects(runAutonomousProductionPilotWithAudit({
+      candidates: input, expectedCount: 2,
+      generatedAt: "2026-12-12T10:00:00.000Z", policyVersion: "2.0.0", auditPath,
+      publicRoot: path.join(dir, "public")
+    }), /PILOT_RUN_POLICY_CONFLICT/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
@@ -111,5 +116,17 @@ test("keeps the Pilot 100 audit lifecycle explicitly dry-run only", async () => 
     assert.equal(result.report.policy.publicationAllowed, false);
     assert.equal(result.report.policy.catalogMutationAllowed, false);
     assert.ok(result.report.candidates.every(item => item.publicationActionPerformed === false));
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test("rejects audit logs inside the public Pages root", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "roboscopia-pilot-runtime-"));
+  try {
+    const publicRoot = path.join(dir, "public");
+    await assert.rejects(runAutonomousProductionPilotWithAudit({
+      candidates: candidates(), expectedCount: 2,
+      generatedAt: "2026-12-12T10:00:00.000Z",
+      auditPath: path.join(publicRoot, "pilot.jsonl"), publicRoot
+    }), /PILOT_AUDIT_MUST_BE_OUTSIDE_PUBLIC_ROOT/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
