@@ -73,3 +73,17 @@ Do not introduce a React/Vite migration, new backend, R2 bucket, paid API, new d
 ## 7. Verification boundary
 
 This report records repository inspection and a vendored static library only. A successful GitHub file write does not prove browser rendering, performance, accessibility, security or CI success. The ECharts component is accepted for later integration only after a dedicated renderer adapter, fixture-based tests and browser/mobile validation are completed.
+
+## 3. Follow-up implementation decision — workflow diagrams
+
+The existing dependency-free SVG graph renderer is reused for process workflows rather than vendoring Mermaid immediately. A dedicated adapter, `adapters/process-workflow-svg.mjs`, accepts explicit step records and explicit transitions, and delegates safe SVG generation to `technical-diagram-svg.mjs`.
+
+- No automatic transitions are inferred; an empty transition list produces disconnected steps.
+- Each step retains source ID and verification state in its visible label.
+- Unknown transition endpoints, malformed steps and graph-size limits are rejected.
+- Regression coverage is in `tests/process-workflow-svg.test.mjs`.
+- This is a reusable renderer/adapter, not yet a public Knowledge Base workflow UI or an automatic selector.
+
+**Mermaid decision:** keep as an evaluated upstream candidate, not a vendored dependency for now. The native SVG renderer already covers the immediate structured workflow/state-diagram use case without adding a large parser/runtime or introducing diagram-source injection risk. Re-evaluate Mermaid only if sequence-diagram syntax, author-authored diagram text or layout features cannot be met by the native renderer.
+
+**3D decision remains open:** Three.js and PlayCanvas model-viewer are still candidates; no 3D runtime has been vendored. Choose only after comparing real glTF asset support, bundle size, mobile performance, accessibility fallback and licence notices.
