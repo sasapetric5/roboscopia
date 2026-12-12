@@ -17,7 +17,6 @@ function classifySource(source) {
   if (source.reviewStatus === "not_reviewed" || source.reviewStatus === "in_review") {
     return {
       state: "human_rights_review_required",
-      acquisitionAllowedByRegistry: false,
       processingAllowedByRegistry: false,
       automatedAccessAllowedByRegistry: false,
       nextAction: "Complete a documented human rights and source review. Do not infer permission from a public URL or manufacturer domain."
@@ -27,7 +26,6 @@ function classifySource(source) {
   if (source.reviewStatus === REVIEWED_RESTRICTIONS) {
     return {
       state: "restricted_pending_permission_or_alternative",
-      acquisitionAllowedByRegistry: false,
       processingAllowedByRegistry: source.rights?.processingPermitted === true,
       automatedAccessAllowedByRegistry: source.rights?.automatedAccessPermitted === true,
       nextAction: source.rights?.nextAction ??
@@ -42,7 +40,6 @@ function classifySource(source) {
       state: !processing ? "verified_source_processing_not_permitted"
         : automated ? "scoped_processing_and_automated_access_permitted"
           : "scoped_processing_manual_acquisition_only",
-      acquisitionAllowedByRegistry: automated,
       processingAllowedByRegistry: processing,
       automatedAccessAllowedByRegistry: automated,
       nextAction: !processing
@@ -55,7 +52,6 @@ function classifySource(source) {
 
   return {
     state: "human_status_resolution_required",
-    acquisitionAllowedByRegistry: false,
     processingAllowedByRegistry: false,
     automatedAccessAllowedByRegistry: false,
     nextAction: "Resolve the source status with a documented human decision before any operation."
