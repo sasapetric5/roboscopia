@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
+import { evaluateAcquisitionPreflight } from "./universal-acquisition-rights-gate.mjs";
 
 const DEFAULT_UA = "ROBOSCOPIA-ResearchBot/1.0 (+https://roboscopia.com/robots)";
 const MAX_ROBOTS_BYTES = 512 * 1024;
@@ -176,18 +176,21 @@ export function resolveCanonicalAcquisitionAuthorization(candidate, {
   if (candidate.robotsAllowed !== true) throw new Error("ROBOTS_PERMISSION_REQUIRED");
   const url = publicHttps(candidate.url);
   if (!url || url.hostname !== candidate.host) throw new Error("UNSAFE_OR_UNBOUND_CANDIDATE");
-  const decision = evaluateRightsDecision({
+  const acquisitionGate = evaluateAcquisitionPreflight({
     source,
-    document: { id: documentRecord.id, sourceId: source.id, assetId: documentRecord.assetId,
-      url: url.toString(), rightsEvidence: documentRecord.rightsEvidence },
-    operation: "DOWNLOAD",
-    context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
+    document: {
+      id: documentRecord.id, sourceId: source.id, assetId: documentRecord.assetId,
+      url: url.toString(), canonicalUrl: documentRecord.canonicalUrl ?? documentRecord.downloadUrl,
+      mediaType: "pdf", rightsEvidence: documentRecord.rightsEvidence
+    },
+    mediaType: "pdf",
+    context: { robotsAllowed: true, commercialUse: true },
     now
   });
-  if (!["APPROVED", "RESTRICTED"].includes(decision.status)) {
-    throw new Error("RIGHTS_DECISION_DENIED_" + (decision.reasonCodes?.[0] ?? "UNKNOWN"));
+  if (!acquisitionGate.downloadPermitted) {
+    throw new Error("RIGHTS_DECISION_DENIED_" + (acquisitionGate.reasonCodes?.[0] ?? "UNKNOWN"));
   }
-  return { source, documentRecord, decision };
+  return { source, documentRecord, decision: acquisitionGate.rightsDecision, acquisitionGate };
 }
 
 export async function downloadApprovedPdf(candidate, {
