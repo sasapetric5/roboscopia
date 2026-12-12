@@ -117,6 +117,7 @@ test("unresolved technical contradictions prevent dry-run readiness", () => {
 test("reports scoped processing rights without granting download or publication rights", async () => {
   const item = eligibleCandidate();
   item.candidateRecord.mediaAssets = [];
+  item.qualityGates = { ...qualityGates, publication_rights: { status: "needs_verification", reasonCodes: ["PUBLICATION_RIGHTS_NOT_APPROVED"] } };
   item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
   const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
   item.canonicalSource = db.sources.find(source => source.id === "src-0020");
@@ -131,7 +132,8 @@ test("reports scoped processing rights without granting download or publication 
   for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD", "PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE", "COMMERCIAL_USE"]) {
     assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === operation).status, "QUARANTINED", operation);
   }
-  assert.equal(result.readiness.decision, "publish");
+  assert.equal(result.readiness.decision, "needs_verification");
+  assert.equal(result.readiness.gates.find(gate => gate.name === "publication_rights").status, "needs_verification");
   assert.equal(result.publicationActionPerformed, false);
 });
 
