@@ -71,7 +71,7 @@ test("resumes a partially audited run idempotently and completes the remaining c
     assert.deepEqual(snapshot.evaluatedCandidates, ["candidate-001", "candidate-002"]);
 
     const replay = await runAutonomousProductionPilotWithAudit({
-      candidates: input, expectedCount: 2, generatedAt, policyVersion, auditPath
+      candidates: input, expectedCount: 2, generatedAt, policyVersion, auditPath, publicRoot
     });
     assert.equal(replay.status, "already_completed");
   } finally { await rm(dir, { recursive: true, force: true }); }
