@@ -39,7 +39,7 @@ test("missing receipt, PROCESS permission or extraction fails closed", () => {
   for (const input of [
     { extractionReport },
     { acquisitionReport: { ...acquisitionReport, rightsReview: { processingPermitted: false } }, extractionReport },
-    { acquisitionReport, extractionReport: null }
+    { acquisitionReport: { ...acquisitionReport, extraction: undefined }, extractionReport: undefined }
   ]) {
     const result = bindAcquisitionToExtraction(input);
     assert.equal(result.status, "quarantined");
