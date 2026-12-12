@@ -1,3 +1,10 @@
+import { readFile } from "node:fs/promises";
+
+const REGISTRY = JSON.parse(await readFile(
+  new URL("../taxonomy/industry-classification-registry.json", import.meta.url),
+  "utf8"
+));
+
 const TAXONOMY = [
   { id: "robotics.collaborative_robot", domain: "robotics", category: "collaborative_robot", aliases: ["cobot", "cobots", "collaborative robot", "collaborative robots", "kolaborativni robot", "kolaborativni roboti"] },
   { id: "robotics.industrial_robot", domain: "robotics", category: "industrial_robot", aliases: ["industrial robot", "industrial robots", "industrijski robot", "industrijski roboti", "robot arm", "robotic arm"] },
@@ -53,12 +60,26 @@ export function classifyProductTaxonomy({ title = "", description = "", manufact
     matchedAliases: entry.aliases.filter(alias => containsPhrase(text, alias))
   }));
   const domains = [...new Set(matchedCategories.map(item => item.domain))];
+  const registryMatches = REGISTRY.categories
+    .filter(entry => entry.aliases.some(alias => containsPhrase(text, alias)))
+    .map(entry => ({
+      id: entry.id,
+      parentId: entry.parentId,
+      axis: entry.axis,
+      names: { ...entry.names },
+      sourceRefs: [...entry.sourceRefs],
+      matchedAliases: entry.aliases.filter(alias => containsPhrase(text, alias))
+    }));
+  const classificationAxes = [...new Set(registryMatches.map(item => item.axis))];
   const reviewRequired = matchedCategories.length === 0 || domains.length > 1;
   return {
-    taxonomyVersion: "1.1.0",
+    taxonomyVersion: REGISTRY.taxonomyVersion,
+    registrySchemaVersion: REGISTRY.schemaVersion,
     classifier: "deterministic_rules",
     status: reviewRequired ? "review_required" : "classified",
     categories: matchedCategories,
+    taxonomyClassifications: registryMatches,
+    classificationAxes,
     domains,
     matchedTerms: [...new Set(matchedCategories.flatMap(item => item.matchedAliases))],
     reviewReasons: matchedCategories.length === 0
