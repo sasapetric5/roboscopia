@@ -13,6 +13,7 @@ test("chart groups include only finite numeric specifications with explicit unit
     { name: "No unit", value: 5, unit: " " }
   ]);
   assert.deepEqual(groups.map(x => x.unit), ["kg", "m/s"]);
+  assert.equal(groups[0].configurationId, "configuration_unspecified");
   assert.deepEqual(groups[0].items.map(x => x.name), ["Payload"]);
   assert.equal(groups[0].items[0].verificationStatus, "source_linked_unverified");
 });
@@ -35,4 +36,15 @@ test("non-array input and empty specifications return no chart groups", () => {
 test("formatted values preserve the declared unit and never invent missing values", () => {
   assert.equal(formatSpecificationChartValue(14, "kg"), "14 kg");
   assert.equal(formatSpecificationChartValue(null, "kg"), "Not available");
+});
+
+test("different configuration identities are never merged in the same unit group", () => {
+  const groups = buildSpecificationChartGroups([
+    { name: "Payload A", value: 10, unit: "kg", provenance: { configurationId: "air" } },
+    { name: "Payload B", value: 12, unit: "kg", provenance: { configurationId: "pro" } },
+    { name: "Payload unspecified", value: 8, unit: "kg" }
+  ]);
+  assert.equal(groups.length, 3);
+  assert.deepEqual(groups.map(x => x.configurationId), ["air", "configuration_unspecified", "pro"]);
+  assert.ok(groups.every(x => x.items.length === 1));
 });
