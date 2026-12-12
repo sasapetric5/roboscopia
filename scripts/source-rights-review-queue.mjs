@@ -13,6 +13,46 @@ function assertInput(database) {
   }
 }
 
+function assertCanonicalSourceLinks(database) {
+  const sourceById = new Map();
+  for (const [index, source] of database.sources.entries()) {
+    if (!source || typeof source.id !== "string" || !source.id.trim()) {
+      throw new TypeError("Invalid source record at index " + index + ".");
+    }
+    if (sourceById.has(source.id)) {
+      throw new TypeError("Duplicate canonical source ID: " + source.id + ".");
+    }
+    sourceById.set(source.id, source);
+  }
+
+  for (const record of database.records) {
+    if (!record || typeof record !== "object" || Array.isArray(record)) {
+      throw new TypeError("Invalid catalog record.");
+    }
+    if (record.specifications !== undefined && !Array.isArray(record.specifications)) {
+      throw new TypeError("Invalid specifications array for record " + (record.id ?? "unknown") + ".");
+    }
+    for (const spec of record.specifications ?? []) {
+      const topLevelId = spec?.sourceId ?? null;
+      const provenanceId = spec?.provenance?.sourceId ?? null;
+      if (topLevelId && provenanceId && topLevelId !== provenanceId) {
+        throw new TypeError("Conflicting source IDs for " + (record.id ?? "unknown") + "/" +
+          (spec.name ?? "unnamed specification") + ".");
+      }
+      const sourceId = topLevelId ?? provenanceId;
+      if (!sourceId || !sourceById.has(sourceId)) {
+        throw new TypeError("Unregistered or missing source ID for " + (record.id ?? "unknown") + "/" +
+          (spec?.name ?? "unnamed specification") + ".");
+      }
+      const canonicalUrl = sourceById.get(sourceId).url;
+      if (spec.source && canonicalUrl && spec.source !== canonicalUrl) {
+        throw new TypeError("Source URL does not match canonical registry for " +
+          (record.id ?? "unknown") + "/" + (spec.name ?? "unnamed specification") + ".");
+      }
+    }
+  }
+}
+
 function classifySource(source) {
   if (source.reviewStatus === "not_reviewed" || source.reviewStatus === "in_review") {
     return {
@@ -64,6 +104,7 @@ function classifySource(source) {
  */
 export function buildSourceRightsReviewQueue(database, generatedAt = new Date().toISOString()) {
   assertInput(database);
+  assertCanonicalSourceLinks(database);
   const sources = database.sources.map((source, index) => {
     if (!source || typeof source !== "object" || Array.isArray(source) ||
         typeof source.id !== "string" || !source.id.trim()) {
