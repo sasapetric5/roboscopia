@@ -36,7 +36,7 @@ test("escapes XML in titles, labels, statuses and edge labels", () => {
     edges: [{ from: "a", to: "b", label: "x < y" }]
   });
   assert.match(svg, /&lt;script&gt;/);
-  assert.match(svg, /&lt;img src=x onerror=alert\\(1\\)&gt;/);
+  assert.match(svg, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(svg, /A&amp;B/);
   assert.match(svg, /x &lt; y/);
   assert.doesNotMatch(svg, /<script>|<img /);
