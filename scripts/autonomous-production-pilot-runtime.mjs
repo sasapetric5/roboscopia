@@ -207,6 +207,7 @@ export async function inspectAutonomousProductionPilotRun({ auditPath, publicRoo
   if (typeof auditPath !== "string" || !auditPath.trim() || !safeAuditId(runId ?? "")) {
     throw new TypeError("PILOT_AUDIT_PATH_AND_RUN_ID_REQUIRED");
   }
+  await assertPrivateAuditPath(auditPath, publicRoot);
   const entries = await readVerifiedEntries(auditPath);
   const events = entries.filter(item => item.runId === runId);
   const started = events.find(item => item.event === "pilot_run_started");
