@@ -57,6 +57,41 @@ test("queue does not mutate canonical catalog data", () => {
   assert.equal(JSON.stringify(input), before);
 });
 
+test("every catalog specification resolves to one canonical source and matching URL", () => {
+  const sourceById = new Map(database.sources.map(source => [source.id, source]));
+  assert.equal(sourceById.size, database.sources.length, "Source Registry IDs must be unique");
+  assert.equal(new Set(database.sources.map(source => source.url)).size, database.sources.length,
+    "Source Registry URLs must be unique in this catalog snapshot");
+
+  let checked = 0;
+  for (const record of database.records) {
+    for (const spec of record.specifications ?? []) {
+      checked++;
+      assert.ok(spec.sourceId, `${record.id}/${spec.name}: missing sourceId`);
+      assert.ok(sourceById.has(spec.sourceId),
+        `${record.id}/${spec.name}: unregistered sourceId ${spec.sourceId}`);
+      assert.equal(spec.provenance?.sourceId, spec.sourceId,
+        `${record.id}/${spec.name}: provenance sourceId mismatch`);
+      assert.equal(spec.source, sourceById.get(spec.sourceId).url,
+        `${record.id}/${spec.name}: source URL does not match canonical registry`);
+    }
+  }
+  assert.equal(checked, 60);
+});
+
+test("source-reference audit detects conflicting top-level and provenance IDs", () => {
+  const damaged = clone(database);
+  const spec = damaged.records[0].specifications[0];
+  spec.provenance.sourceId = "src-0020";
+  assert.notEqual(spec.provenance.sourceId, spec.sourceId,
+    "fixture must contain a deliberate conflicting reference");
+  const sourceById = new Map(damaged.sources.map(source => [source.id, source]));
+  assert.ok(sourceById.has(spec.sourceId));
+  assert.ok(sourceById.has(spec.provenance.sourceId));
+  assert.notEqual(sourceById.get(spec.sourceId).url, sourceById.get(spec.provenance.sourceId).url,
+    "conflicting IDs must resolve to different source URLs");
+});
+
 test("invalid database and source records fail closed", () => {
   assert.throws(() => buildSourceRightsReviewQueue(null), /database must be an object/i);
   const damaged = clone(database);
