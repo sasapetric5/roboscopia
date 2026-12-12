@@ -40,20 +40,25 @@ export function buildContradictionRegister({ claims, generatedAt = "1970-01-01T0
   if (!Array.isArray(claims)) throw new TypeError("CLAIMS_MUST_BE_ARRAY");
   if (!Number.isFinite(Date.parse(generatedAt))) throw new TypeError("INVALID_GENERATED_AT");
 
+  const seenClaimIds = new Set();
   const normalized = claims.map((claim, index) => {
     if (!claim || typeof claim !== "object" || Array.isArray(claim)) {
       throw new TypeError("INVALID_CLAIM_AT_INDEX:" + index);
     }
     const field = normalizeField(claim.specification ?? claim.field ?? claim.name);
     const modelId = typeof claim.modelId === "string" && claim.modelId.trim() ? claim.modelId.trim() : null;
-    const configurationId = typeof claim.configurationId === "string" && claim.configurationId.trim()
-      ? claim.configurationId.trim() : "model-level";
+    const hasExplicitConfiguration = typeof claim.configurationId === "string" && claim.configurationId.trim().length > 0;
+    const configurationId = hasExplicitConfiguration ? claim.configurationId.trim() : "configuration-unspecified";
     const value = claim.value ?? claim.extractedValue ?? null;
     const unit = typeof claim.unit === "string" ? claim.unit : "";
     const number = scalarValue(value);
     const unitKey = normalizeUnit(unit);
     const valueKey = number === null ? normalizeText(value) : String(number);
     const reasonCodes = [];
+    if (seenClaimIds.has(typeof claim.claimId === "string" ? claim.claimId.trim() : "")) {
+      throw new Error("DUPLICATE_CLAIM_ID:" + claim.claimId);
+    }
+    if (typeof claim.claimId === "string" && claim.claimId.trim()) seenClaimIds.add(claim.claimId.trim());
     if (!modelId) reasonCodes.push("MODEL_ID_MISSING");
     if (!field) reasonCodes.push("SPECIFICATION_FIELD_MISSING");
     if (value === null || value === undefined || String(value).trim() === "") reasonCodes.push("CLAIM_VALUE_MISSING");
@@ -66,6 +71,7 @@ export function buildContradictionRegister({ claims, generatedAt = "1970-01-01T0
       modelId,
       specification: field,
       configurationId,
+      hasExplicitConfiguration,
       value,
       unit,
       number,
@@ -95,7 +101,8 @@ export function buildContradictionRegister({ claims, generatedAt = "1970-01-01T0
     const units = new Set(items.map(item => item.unitKey));
     const allScalar = items.every(item => item.number !== null);
     const sameUnit = units.size === 1;
-    const comparable = allScalar && sameUnit && !items.some(item => item.qualifier);
+    const sameExplicitConfiguration = items.every(item => item.hasExplicitConfiguration);
+    const comparable = allScalar && sameUnit && !items.some(item => item.qualifier) && sameExplicitConfiguration;
     const status = comparable ? "potential_conflict" : "comparison_required";
     const groupId = "conflict-" + sha(key).slice(0, 24);
     groups.push({
@@ -106,7 +113,9 @@ export function buildContradictionRegister({ claims, generatedAt = "1970-01-01T0
       status,
       reasonCodes: comparable
         ? ["SAME_SCOPE_DIFFERENT_SCALAR_VALUES"]
-        : ["VALUES_REQUIRE_UNIT_OR_QUALIFIER_REVIEW"],
+        : !sameExplicitConfiguration
+          ? ["CONFIGURATION_SCOPE_UNSPECIFIED"]
+          : ["VALUES_REQUIRE_UNIT_OR_QUALIFIER_REVIEW"],
       claimCount: items.length,
       values: items.map(item => ({
         claimId: item.id,
