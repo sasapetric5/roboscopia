@@ -3,6 +3,7 @@ import { buildAutonomousProductionBatch } from "./autonomous-production-batch.mj
 import { buildContradictionRegister } from "./contradiction-register.mjs";
 import { buildAutonomousPublicationGates } from "./autonomous-publication-gate-adapter.mjs";
 import { evaluatePublicationReadiness } from "./publication-readiness-engine.mjs";
+import { evaluateEvidencePackageRightsMatrix } from "./evidence-package-rights-adapter.mjs";
 
 const REQUIRED_GATES = [
   "content", "facts", "provenance", "publication_rights", "media_rights",
@@ -65,12 +66,20 @@ export function evaluateAutonomousProductionPilot({
     const record = input?.candidateRecord;
     let gates;
     let contradictionRegister = null;
+    let rightsAssessment = null;
     let upstreamError = null;
 
     try {
       if (!record || record.id !== batchItem.id ||
           !Array.isArray(record.claims) || !Array.isArray(record.mediaAssets)) {
         throw new TypeError("CANDIDATE_RECORD_INVALID");
+      }
+      if (input.evidencePackage || input.canonicalSource) {
+        rightsAssessment = evaluateEvidencePackageRightsMatrix({
+          evidencePackage: input.evidencePackage,
+          canonicalSource: input.canonicalSource,
+          now: generatedAt
+        });
       }
       const reports = {
         sourceVerificationReport: input.sourceVerificationReport,
@@ -117,6 +126,8 @@ export function evaluateAutonomousProductionPilot({
       ...(upstreamError ? { upstreamError } : {}),
       readiness,
       contradictionRegister,
+      rightsAssessment,
+      processingEligible: rightsAssessment?.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED") ?? false,
       publicationActionPerformed: false
     };
   });
