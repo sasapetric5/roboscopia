@@ -85,14 +85,15 @@ export function buildAutonomousProductionBatch({
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
       throw new TypeError("INVALID_CANDIDATE_AT_INDEX:" + index);
     }
-    const id = typeof candidate.id === "string" ? candidate.id.trim() : "";
+    const candidateId = candidate.id ?? candidate.proposalId;
+    const id = typeof candidateId === "string" ? candidateId.trim() : "";
     if (!id) throw new Error("CANDIDATE_ID_REQUIRED_AT_INDEX:" + index);
     if (ids.has(id)) throw new Error("DUPLICATE_CANDIDATE_ID:" + id);
     ids.add(id);
 
     const provider = typeof candidate.discoveryProvider === "string"
       ? candidate.discoveryProvider.trim().toLowerCase() : "";
-    const rawUrl = candidate.canonicalUrl ?? candidate.url;
+    const rawUrl = candidate.canonicalUrl ?? candidate.url ?? candidate.landingUrl;
     const sensitiveUrlQuery = hasSensitiveQuery(rawUrl);
     const url = sensitiveUrlQuery ? null : normalizeCandidateUrl(rawUrl);
     const doi = normalizeDoi(candidate.doi);
