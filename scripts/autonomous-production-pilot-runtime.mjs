@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, realpath } from "node:fs/promises";
+import path from "node:path";
 import { createPublicationAuditStore, verifyPublicationAuditLog } from "./publication-audit-store.mjs";
 import { evaluateAutonomousProductionPilot } from "./autonomous-production-pilot.mjs";
 
@@ -10,6 +11,27 @@ const canonical = value => {
     .map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
   return JSON.stringify(value) ?? "null";
 };
+const isWithin = (root, target) => {
+  const relative = path.relative(root, target);
+  return relative === "" || (!relative.startsWith(".." + path.sep) &&
+    relative !== ".." && !path.isAbsolute(relative));
+};
+async function assertPrivateAuditPath(auditPath, publicRoot) {
+  if (typeof publicRoot !== "string" || !publicRoot.trim()) {
+    throw new TypeError("PILOT_PUBLIC_ROOT_REQUIRED");
+  }
+  const root = path.resolve(publicRoot);
+  const audit = path.resolve(auditPath);
+  if (isWithin(root, audit)) throw new Error("PILOT_AUDIT_MUST_BE_OUTSIDE_PUBLIC_ROOT");
+  await mkdir(root, { recursive: true });
+  await mkdir(path.dirname(audit), { recursive: true });
+  const [realRoot, realAuditDir] = await Promise.all([
+    realpath(root), realpath(path.dirname(audit))
+  ]);
+  if (isWithin(realRoot, realAuditDir)) {
+    throw new Error("PILOT_AUDIT_PRIVATE_PATH_VIOLATION");
+  }
+}
 const stableDecisionId = (runId, candidateId) =>
   "pilot-" + createHash("sha256").update(runId + ":" + candidateId).digest("hex").slice(0, 48);
 
@@ -34,12 +56,14 @@ export async function runAutonomousProductionPilotWithAudit({
   expectedCount = 100,
   generatedAt = "1970-01-01T00:00:00.000Z",
   policyVersion = "1.0.0",
-  auditPath
+  auditPath,
+  publicRoot
 } = {}) {
   if (typeof auditPath !== "string" || !auditPath.trim()) {
     throw new TypeError("PILOT_AUDIT_PATH_REQUIRED");
   }
 
+  await assertPrivateAuditPath(auditPath, publicRoot);
   const initialReport = evaluateAutonomousProductionPilot({
     candidates, expectedCount, generatedAt, policyVersion
   });
@@ -47,6 +71,7 @@ export async function runAutonomousProductionPilotWithAudit({
   const inputSha256 = createHash("sha256").update(canonical(candidates)).digest("hex");
   if (!safeAuditId(runId)) throw new Error("PILOT_RUN_ID_UNSAFE_FOR_AUDIT");
 
+  await assertPrivateAuditPath(auditPath, publicRoot);
   const entries = await readVerifiedEntries(auditPath);
   const priorStart = entries.find(item => item.event === "pilot_run_started" && item.runId === runId);
   if (priorStart && priorStart.manifestSha256 !== initialReport.manifest.sha256) {
@@ -169,7 +194,7 @@ export async function runAutonomousProductionPilotWithAudit({
 }
 
 /** Return a verified recovery snapshot without changing the audit log. */
-export async function inspectAutonomousProductionPilotRun({ auditPath, runId } = {}) {
+export async function inspectAutonomousProductionPilotRun({ auditPath, publicRoot, runId } = {}) {
   if (typeof auditPath !== "string" || !auditPath.trim() || !safeAuditId(runId ?? "")) {
     throw new TypeError("PILOT_AUDIT_PATH_AND_RUN_ID_REQUIRED");
   }
