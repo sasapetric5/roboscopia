@@ -4,6 +4,12 @@ import { createPublicationAuditStore, verifyPublicationAuditLog } from "./public
 import { evaluateAutonomousProductionPilot } from "./autonomous-production-pilot.mjs";
 
 const safeAuditId = value => /^[a-z0-9][a-z0-9._-]{0,119}$/i.test(value);
+const canonical = value => {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort()
+    .map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  return JSON.stringify(value) ?? "null";
+};
 const stableDecisionId = (runId, candidateId) =>
   "pilot-" + createHash("sha256").update(runId + ":" + candidateId).digest("hex").slice(0, 48);
 
@@ -38,12 +44,19 @@ export async function runAutonomousProductionPilotWithAudit({
     candidates, expectedCount, generatedAt, policyVersion
   });
   const runId = initialReport.runId;
+  const inputSha256 = createHash("sha256").update(canonical(candidates)).digest("hex");
   if (!safeAuditId(runId)) throw new Error("PILOT_RUN_ID_UNSAFE_FOR_AUDIT");
 
   const entries = await readVerifiedEntries(auditPath);
   const priorStart = entries.find(item => item.event === "pilot_run_started" && item.runId === runId);
   if (priorStart && priorStart.manifestSha256 !== initialReport.manifest.sha256) {
     throw new Error("PILOT_RUN_MANIFEST_CONFLICT");
+  }
+  if (priorStart && priorStart.inputSha256 !== inputSha256) {
+    throw new Error("PILOT_RUN_INPUT_CONFLICT");
+  }
+  if (priorStart && priorStart.policyVersion !== policyVersion) {
+    throw new Error("PILOT_RUN_POLICY_CONFLICT");
   }
 
   const runTimestamp = priorStart?.generatedAt ?? generatedAt;
@@ -82,6 +95,7 @@ export async function runAutonomousProductionPilotWithAudit({
       decisionId: runId + "-started",
       runId,
       manifestSha256: report.manifest.sha256,
+      inputSha256,
       candidateCount: report.summary.received,
       policyVersion,
       decision: "DRY_RUN_STARTED",
