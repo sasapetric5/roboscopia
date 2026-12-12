@@ -43,6 +43,18 @@ test("deduplicates by normalized URL, DOI, document ID and content hash while re
   assert.equal(report.policy.duplicateRecordsDeleted, false);
 });
 
+test("quarantined duplicate cannot become canonical or suppress a valid candidate", () => {
+  const candidates = pilotFixture();
+  candidates[0].sha256 = "not-a-hash";
+  candidates[1].canonicalUrl = candidates[0].canonicalUrl;
+  const report = buildAutonomousProductionBatch({ candidates });
+  assert.equal(report.candidates[0].status, "quarantined");
+  assert.equal(report.candidates[1].status, "unique");
+  assert.equal(report.candidates[1].duplicateOf, null);
+  assert.equal(report.summary.unique, 99);
+  assert.equal(report.summary.quarantined, 1);
+});
+
 test("quarantines candidates without a provider or valid deduplication identifier", () => {
   const candidates = pilotFixture();
   candidates[0].canonicalUrl = "http://insecure.example/manual.pdf";
