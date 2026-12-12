@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { evaluateAutonomousProductionPilot } from "../scripts/autonomous-production-pilot.mjs";
 
 const qualityGates = Object.fromEntries([
@@ -111,6 +112,39 @@ test("unresolved technical contradictions prevent dry-run readiness", () => {
   const report = evaluateAutonomousProductionPilot({ candidates: [item], expectedCount: 1 });
   assert.equal(report.candidates[0].status, "needs_verification");
   assert.ok(report.candidates[0].readiness.reasonCodes.includes("FACTS_TECHNICAL_CONTRADICTION_REQUIRES_RESOLUTION"));
+});
+
+test("reports scoped processing rights without granting download or publication rights", async () => {
+  const item = eligibleCandidate();
+  item.candidateRecord.mediaAssets = [];
+  item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
+  const db = JSON.parse(await readFile(new URL("../data/robots.json", import.meta.url), "utf8"));
+  item.canonicalSource = db.sources.find(source => source.id === "src-0020");
+
+  const report = evaluateAutonomousProductionPilot({
+    candidates: [item], expectedCount: 1, generatedAt: "2026-12-12T08:00:00.000Z"
+  });
+  const result = report.candidates[0];
+  assert.equal(result.processingEligible, true);
+  assert.equal(result.rightsAssessment.counts.approved, 1);
+  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "APPROVED");
+  for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD", "PUBLIC_DISPLAY", "REDISTRIBUTE", "DERIVATIVE", "COMMERCIAL_USE"]) {
+    assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === operation).status, "QUARANTINED", operation);
+  }
+  assert.equal(result.readiness.decision, "publish");
+  assert.equal(result.publicationActionPerformed, false);
+});
+
+test("a partial rights-package input is reported fail-closed without granting processing", async () => {
+  const item = eligibleCandidate();
+  item.evidencePackage = JSON.parse(await readFile(new URL("../data/evidence-packages/source-robotics-parol6-release1-2026-a.json", import.meta.url), "utf8"));
+  const report = evaluateAutonomousProductionPilot({
+    candidates: [item], expectedCount: 1, generatedAt: "2026-12-12T08:00:00.000Z"
+  });
+  const result = report.candidates[0];
+  assert.equal(result.processingEligible, false);
+  assert.equal(result.rightsAssessment.counts.approved, 0);
+  assert.equal(result.rightsAssessment.decisions.find(decision => decision.operation === "PROCESS").status, "QUARANTINED");
 });
 
 test("missing upstream reports fail closed for every candidate", () => {
