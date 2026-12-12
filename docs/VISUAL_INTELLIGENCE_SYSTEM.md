@@ -6,14 +6,13 @@
 
 A robotics and CNC knowledge platform needs several distinct forms of visual explanation. A single static infographic cannot responsibly represent a machine's specifications, kinematics, internal structure, control architecture, performance envelope and lifecycle.
 
-The canonical registry is `data/visual-presentation-registry.json`. It groups formats into six families:
+The canonical registry is `data/visual-presentation-registry.json`. It groups formats into five families:
 
 1. Technical data: specification dashboards, capability/radar profiles, comparison matrices, performance curves and tolerance plots.
 2. Mechanical engineering: exploded views, cutaways, workspace envelopes and kinematic chains.
 3. System architecture: block diagrams, signal/data flows, process workflows and safety-zone layouts.
 4. CNC/manufacturing: machine-axis maps, tool/spindle maps, machining sequences and surface-finish references.
-5. Applications/lifecycle: industry application maps and maintenance/lifecycle timelines.
-6. Media/3D: rights-cleared storyboards and interactive digital twins.
+5. Media and context: industry application maps, maintenance/lifecycle timelines, rights-cleared storyboards and interactive digital twins.
 
 ## Rendering strategy
 
