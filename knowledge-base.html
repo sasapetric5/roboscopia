@@ -126,7 +126,7 @@ try {
    cncTarget.innerHTML = cncSvg;
    const machineCount = (cncCatalog.records || []).filter(record =>
      Array.isArray(record.specifications) && record.specifications.some(spec =>
-       /^(X|Y|Z)\\s*[- ]axis travel$/i.test(String(spec.name || "").trim()) &&
+       /^(X|Y|Z)\s*[- ]axis travel$/i.test(String(spec.name || "").trim()) &&
        typeof spec.value === "number" && Number.isFinite(spec.value) && typeof spec.unit === "string" && spec.unit.trim()
      )
    ).length;
