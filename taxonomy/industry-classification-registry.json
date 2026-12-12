@@ -558,7 +558,14 @@
         "milling center",
         "milling centre",
         "glodalica",
-        "glodački centar"
+        "glodački centar",
+        "vertical machining center",
+        "vertical machining centre",
+        "horizontal machining center",
+        "horizontal machining centre",
+        "machining center",
+        "machining centre",
+        "vertikalni obradni centar"
       ],
       "axis": "product_type",
       "sourceRefs": [
