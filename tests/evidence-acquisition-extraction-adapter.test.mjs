@@ -88,7 +88,7 @@ test("production extraction engine output binds to the acquisition receipt contr
     "Payload: 8 kg",
     "Repeatability: ±0.02 mm",
     "Maximum speed: 1.5 m/s"
-  ].join("\\n");
+  ].join("\n");
   const extractionReport = extractEvidenceCandidates({
     text,
     documentContentType: "application/pdf",
