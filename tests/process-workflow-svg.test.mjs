@@ -68,3 +68,24 @@ test("does not invent transitions when none are provided", () => {
   const svg = buildProcessWorkflowSvg({ steps });
   assert.equal((svg.match(/<g id="transition-/g) ?? []).length, 0);
 });
+
+
+test("renders Serbian workflow status, provenance and accessibility labels when requested", () => {
+  const svg = buildProcessWorkflowSvg({
+    title: "Primer toka",
+    language: "sr",
+    steps: [{ id: "one", label: "Priprema", sourceId: "izvor-1", verificationStatus: "source_linked_unverified" }],
+    transitions: []
+  });
+  assert.match(svg, /Povezano sa izvorom · neverifikovano/);
+  assert.match(svg, /Izvor: izvor-1/);
+  assert.match(svg, /nije uputstvo za obradu/);
+  assert.match(svg, /Dijagram sa 1 izričito zadatih faza procesa/);
+});
+
+test("rejects unsupported workflow SVG locales", () => {
+  assert.throws(() => buildProcessWorkflowSvg({
+    language: "de",
+    steps: [{ id: "one", label: "Step", verificationStatus: "illustrative_only" }]
+  }), /language must be en or sr/);
+});
