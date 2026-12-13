@@ -9,7 +9,7 @@ const STATUSES = new Set(["queued", "running", "needs_review", "completed", "fai
 const TERMINAL = new Set(["completed", "failed", "cancelled"]);
 const TRANSITIONS = {
   queued: new Set(["running", "cancelled"]),
-  running: new Set(["needs_review", "completed", "failed", "cancelled"]),
+  running: new Set(["running", "needs_review", "completed", "failed", "cancelled"]),
   needs_review: new Set(["running", "cancelled"]),
   completed: new Set(), failed: new Set(), cancelled: new Set(),
 };
