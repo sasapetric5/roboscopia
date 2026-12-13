@@ -63,3 +63,21 @@ test("enforces a bounded number of machines", () => {
     ...record, id: "machine-" + i
   })) }), /at most 12/);
 });
+
+test("builds a normalized 3D workspace model without inventing geometry", async () => {
+  const { buildCncWorkspace3DGeometry } = await import("../adapters/cnc-workspace-viewer.mjs");
+  const machine = buildCncWorkspaceMachines(catalog)[0];
+  const model = buildCncWorkspace3DGeometry(machine);
+  assert.deepEqual(model.dimensions, { x: 1, y: 0.6, z: 0.5 });
+  assert.deepEqual(model.values, { X: 500, Y: 300, Z: 250 });
+  assert.equal(model.unit, "mm");
+  assert.equal(model.provenance.length, 3);
+});
+
+test("rejects incomplete, mixed-unit and non-positive 3D geometry", async () => {
+  const { buildCncWorkspace3DGeometry } = await import("../adapters/cnc-workspace-viewer.mjs");
+  const machine = buildCncWorkspaceMachines(catalog)[0];
+  assert.throws(() => buildCncWorkspace3DGeometry({ ...machine, axes: machine.axes.slice(0, 2) }), /explicit X, Y and Z/);
+  assert.throws(() => buildCncWorkspace3DGeometry({ ...machine, axes: machine.axes.map((a, i) => i ? a : { ...a, unit: "in" }) }), /one explicit unit/);
+  assert.throws(() => buildCncWorkspace3DGeometry({ ...machine, axes: machine.axes.map((a, i) => i ? a : { ...a, value: 0 }) }), /positive finite values/);
+});

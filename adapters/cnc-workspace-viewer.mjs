@@ -116,13 +116,103 @@ export function buildCncWorkspaceSvg(machine, options = {}) {
   </svg>`;
 }
 
+
+export function buildCncWorkspace3DGeometry(machine) {
+  if (!machine || !Array.isArray(machine.axes) || machine.axes.length !== 3 ||
+      !["X", "Y", "Z"].every((axis) => machine.axes.some((item) => item.axis === axis))) {
+    throw new TypeError("A 3D CNC workspace requires explicit X, Y and Z travel values.");
+  }
+  const unit = String(machine.unit ?? "");
+  if (!unit || machine.axes.some((axis) => axis.unit !== unit || !Number.isFinite(axis.value) || axis.value <= 0)) {
+    throw new TypeError("3D workspace axes must have positive finite values in one explicit unit.");
+  }
+  const values = Object.fromEntries(machine.axes.map((axis) => [axis.axis, axis.value]));
+  const max = Math.max(values.X, values.Y, values.Z);
+  return {
+    dimensions: { x: values.X / max, y: values.Y / max, z: values.Z / max },
+    values, unit,
+    provenance: machine.provenance.map((item) => ({ ...item })),
+    label: machine.manufacturer + " · " + machine.model,
+    configuration: machine.configuration
+  };
+}
+
+function drawWorkspace3D(canvas, model, camera) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const width = Math.max(320, Math.round(canvas.clientWidth || 840));
+  const height = Math.max(300, Math.round(width * 0.57));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#081827";
+  ctx.fillRect(0, 0, width, height);
+
+  const { x, y, z } = model.dimensions;
+  const yaw = camera.yaw, pitch = camera.pitch;
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+  const distance = 3.6 / camera.zoom;
+  const scale = Math.min(width, height) * 0.72;
+  const project = (px, py, pz) => {
+    const rx = px * cosY - py * sinY;
+    const ry = px * sinY + py * cosY;
+    const rz = pz;
+    const vy = ry * cosP - rz * sinP;
+    const vz = ry * sinP + rz * cosP;
+    const perspective = distance / Math.max(0.45, distance - vz);
+    return { x: width / 2 + rx * scale * perspective, y: height * 0.56 - vy * scale * perspective };
+  };
+  const corners = [
+    [0,0,0],[x,0,0],[x,y,0],[0,y,0],
+    [0,0,z],[x,0,z],[x,y,z],[0,y,z]
+  ].map((p) => project(...p));
+  const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#76d8ee";
+  ctx.beginPath();
+  for (const [a,b] of edges) {
+    ctx.moveTo(corners[a].x, corners[a].y);
+    ctx.lineTo(corners[b].x, corners[b].y);
+  }
+  ctx.stroke();
+
+  const axes = [
+    { key: "X", from: [0,0,0], to: [x,0,0], color: "#5bd6f2" },
+    { key: "Y", from: [x,0,0], to: [x,y,0], color: "#8be0ae" },
+    { key: "Z", from: [0,0,0], to: [0,0,z], color: "#ffc477" }
+  ];
+  ctx.font = "600 12px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  for (const axis of axes) {
+    const a = project(...axis.from), b = project(...axis.to);
+    ctx.strokeStyle = axis.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle = axis.color;
+    const value = model.values[axis.key] + " " + model.unit;
+    ctx.fillText(axis.key + " · " + value, (a.x+b.x)/2, (a.y+b.y)/2 - 9);
+  }
+  ctx.fillStyle = "#eff7ff";
+  ctx.textAlign = "left";
+  ctx.font = "700 14px system-ui, sans-serif";
+  ctx.fillText(model.label, 16, 24);
+  ctx.fillStyle = "#9bb5c9";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.fillText(model.configuration + " · " + model.unit, 16, 43);
+  ctx.fillText("Drag to orbit · scroll/pinch to zoom", 16, height - 16);
+  return true;
+}
+
 export function mountCncWorkspaceViewer(root, catalog, options = {}) {
   if (!root || typeof root.replaceChildren !== "function") throw new TypeError("A DOM container is required.");
   const machines = buildCncWorkspaceMachines(catalog);
   const language = options.language === "sr" ? "sr" : "en";
   const labels = language === "sr"
-    ? { machine: "CNC mašina", rotation: "Rotacija", zoom: "Uvećanje", empty: "Nema mašina sa potpunim X/Y/Z hodovima u istoj jedinici.", note: "Ilustrativni radni prostor, nije fabrički CAD model niti simulacija sudara." }
-    : { machine: "CNC machine", rotation: "Rotation", zoom: "Zoom", empty: "No machines have complete X/Y/Z travel values in one unit.", note: "Illustrative workspace; not a manufacturer CAD model or collision simulation." };
+    ? { machine: "CNC mašina", zoom: "Uvećanje", reset: "Početni pogled", empty: "Nema mašina sa potpunim X/Y/Z hodovima u istoj jedinici.", note: "3D žičani prikaz omotača hodova, izveden isključivo iz navedenih X/Y/Z vrednosti. Prevucite za rotaciju; koristite točkić ili kontrolu za uvećanje.", provenance: "Poreklo podataka", fallback: "3D prikaz nije dostupan u ovom pregledaču; prikazan je SVG rezervni prikaz." }
+    : { machine: "CNC machine", zoom: "Zoom", reset: "Reset view", empty: "No machines have complete X/Y/Z travel values in one unit.", note: "3D wireframe of the travel envelope, derived only from explicit X/Y/Z values. Drag to orbit; use the wheel or zoom control to zoom.", provenance: "Data provenance", fallback: "3D rendering is unavailable in this browser; the SVG fallback is shown." };
   const make = (tag, attrs = {}, text = "") => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
@@ -130,39 +220,89 @@ export function mountCncWorkspaceViewer(root, catalog, options = {}) {
     return node;
   };
   const shell = make("section", { class: "cnc-workspace-viewer", "aria-label": "Interactive CNC workspace viewer" });
+  if (!machines.length) {
+    shell.append(make("p", { class: "workspace-empty" }, labels.empty));
+    root.replaceChildren(shell);
+    return () => root.replaceChildren();
+  }
   const controls = make("div", { class: "workspace-controls" });
   const machineLabel = make("label", {}, labels.machine);
   const select = make("select", { "aria-label": labels.machine });
-  machines.forEach((machine) => {
-    const option = make("option", { value: machine.id }, machine.manufacturer + " · " + machine.model + " · " + machine.configuration);
-    select.append(option);
-  });
+  machines.forEach((machine) => select.append(make("option", { value: machine.id },
+    machine.manufacturer + " · " + machine.model + " · " + machine.configuration)));
   machineLabel.append(select);
-  const rotationLabel = make("label", {}, labels.rotation);
-  const rotation = make("input", { type: "range", min: "-180", max: "180", value: "35", step: "1", "aria-label": labels.rotation });
-  rotationLabel.append(rotation);
   const zoomLabel = make("label", {}, labels.zoom);
-  const zoom = make("input", { type: "range", min: "0.7", max: "1.8", value: "1", step: "0.05", "aria-label": labels.zoom });
+  const zoom = make("input", { type: "range", min: "0.65", max: "2.2", value: "1", step: "0.05", "aria-label": labels.zoom });
   zoomLabel.append(zoom);
-  controls.append(machineLabel, rotationLabel, zoomLabel);
-  const stage = make("div", { class: "workspace-stage", "aria-live": "polite" });
+  const reset = make("button", { type: "button", class: "workspace-reset" }, labels.reset);
+  controls.append(machineLabel, zoomLabel, reset);
+  const stage = make("div", { class: "workspace-stage workspace-stage-3d" });
+  const canvas = make("canvas", { class: "workspace-canvas", role: "img", "aria-label": "Interactive 3D wireframe CNC workspace envelope" });
+  const fallback = make("div", { class: "workspace-fallback", hidden: "hidden" });
+  stage.append(canvas, fallback);
   const note = make("p", { class: "workspace-note" }, labels.note);
-  const render = () => {
-    if (!machines.length) {
-      stage.textContent = labels.empty;
-      return;
-    }
-    const machine = machines.find((item) => item.id === select.value) ?? machines[0];
-    stage.innerHTML = buildCncWorkspaceSvg(machine, {
-      width: 840, height: 480, rotation: Number(rotation.value), zoom: Number(zoom.value)
-    });
-  };
-  if (machines.length) shell.append(controls, stage, note);
-  else shell.append(make("p", { class: "workspace-empty" }, labels.empty));
+  const provenance = make("details", { class: "workspace-provenance" });
+  provenance.append(make("summary", {}, labels.provenance));
+  const provenanceBody = make("ul");
+  provenance.append(provenanceBody);
+  shell.append(controls, stage, note, provenance);
   root.replaceChildren(shell);
+
+  const camera = { yaw: -0.65, pitch: 0.48, zoom: 1 };
+  let activeMachine = machines[0];
+  let dragging = false, lastX = 0, lastY = 0;
+  const render = () => {
+    activeMachine = machines.find((item) => item.id === select.value) ?? machines[0];
+    const model = buildCncWorkspace3DGeometry(activeMachine);
+    canvas.setAttribute("aria-label", "3D travel envelope for " + model.label + ". X " + model.values.X + ", Y " + model.values.Y + ", Z " + model.values.Z + " " + model.unit + ". Values are source-linked and unverified.");
+    const ok = drawWorkspace3D(canvas, model, camera);
+    fallback.replaceChildren();
+    if (!ok) {
+      fallback.removeAttribute("hidden");
+      fallback.innerHTML = buildCncWorkspaceSvg(activeMachine);
+      note.textContent = labels.fallback + " " + labels.note;
+    } else {
+      fallback.setAttribute("hidden", "hidden");
+      note.textContent = labels.note;
+    }
+    provenanceBody.replaceChildren(...model.provenance.map((item) =>
+      make("li", {}, item.axis + ": " + item.sourceId + " · " + item.verificationStatus + (item.qualifier ? " · " + item.qualifier : ""))));
+  };
+  const onPointerDown = (event) => {
+    dragging = true; lastX = event.clientX; lastY = event.clientY;
+    canvas.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event) => {
+    if (!dragging) return;
+    camera.yaw += (event.clientX - lastX) * 0.008;
+    camera.pitch = Math.max(-1.25, Math.min(1.25, camera.pitch + (event.clientY - lastY) * 0.008));
+    lastX = event.clientX; lastY = event.clientY; render();
+  };
+  const onPointerUp = () => { dragging = false; };
+  const onWheel = (event) => {
+    event.preventDefault();
+    camera.zoom = Math.max(0.65, Math.min(2.2, camera.zoom * (event.deltaY < 0 ? 1.08 : 0.92)));
+    zoom.value = String(camera.zoom); render();
+  };
+  const onResize = () => render();
+  canvas.style.touchAction = "none";
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
+  canvas.addEventListener("wheel", onWheel, { passive: false });
   select.addEventListener("change", render);
-  rotation.addEventListener("input", render);
-  zoom.addEventListener("input", render);
+  zoom.addEventListener("input", () => { camera.zoom = Number(zoom.value); render(); });
+  reset.addEventListener("click", () => { camera.yaw = -0.65; camera.pitch = 0.48; camera.zoom = 1; zoom.value = "1"; render(); });
+  window.addEventListener("resize", onResize);
   render();
-  return () => root.replaceChildren();
+  return () => {
+    window.removeEventListener("resize", onResize);
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    canvas.removeEventListener("pointermove", onPointerMove);
+    canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("pointercancel", onPointerUp);
+    canvas.removeEventListener("wheel", onWheel);
+    root.replaceChildren();
+  };
 }
