@@ -16,7 +16,7 @@ const catalog = {
   }]
 };
 
-test("renders only explicit numeric X/Y/Z travel claims with provenance", () => {
+test("renders only explicit positive numeric X/Y/Z travel claims with provenance", () => {
   const svg = buildCncAxisTravelSvg(catalog);
   assert.match(svg, /A-100/);
   assert.match(svg, /X/);
@@ -40,12 +40,14 @@ test("does not invent missing axes or combine different machine configurations",
   assert.equal((svg.match(/class="axis"/g) || []).length, 4);
 });
 
-test("omits nonnumeric, non-finite, and unitless claims", () => {
+test("omits nonnumeric, non-finite, zero, negative, and unitless claims", () => {
   const svg = buildCncAxisTravelSvg({ records: [{
     id: "machine-c", model: "C-300", specifications: [
       { name: "X-axis travel", value: "500", unit: "mm" },
       { name: "Y-axis travel", value: Number.NaN, unit: "mm" },
-      { name: "Z-axis travel", value: 200, unit: "" }
+      { name: "Z-axis travel", value: 200, unit: "" },
+      { name: "X-axis travel", value: 0, unit: "mm" },
+      { name: "Y-axis travel", value: -10, unit: "mm" }
     ]
   }] });
   assert.equal(svg, null);
@@ -69,7 +71,7 @@ test("does not compare bar lengths across unlike units", () => {
     { id: "mm", model: "Metric", specifications: [{ name: "X-axis travel", value: 500, unit: "mm" }] },
     { id: "in", model: "Imperial", specifications: [{ name: "X-axis travel", value: 20, unit: "in" }] }
   ] });
-  const widths = [...svg.matchAll(/<rect x="54" y="\d+" width="([^"]+)"/g)].map((m) => Number(m[1]));
+  const widths = [...svg.matchAll(/<rect x="54" y="\\d+" width="([^"]+)"/g)].map((m) => Number(m[1]));
   assert.equal(widths.length, 2);
   assert.equal(widths[0], widths[1]);
 });
