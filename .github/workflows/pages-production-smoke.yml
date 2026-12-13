@@ -1,0 +1,33 @@
+name: Pages production route smoke test
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Check the published static site every six hours.
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-production-route-smoke
+  cancel-in-progress: false
+
+jobs:
+  production-routes:
+    name: Verify every tracked HTML page on both production hostnames
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check production HTML routes
+        run: node scripts/check-pages-production.mjs
