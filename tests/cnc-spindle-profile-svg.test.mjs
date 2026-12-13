@@ -45,8 +45,8 @@ test("keeps machine profiles separate and supports documented speed aliases", ()
   });
   assert.match(svg, /9000 min⁻¹/);
   assert.match(svg, /12000 rpm/);
-  assert.match(svg, />A</);
-  assert.match(svg, />B</);
+  assert.match(svg, /· A<\/text>/);
+  assert.match(svg, /· B<\/text>/);
 });
 
 test("escapes untrusted labels and rejects oversized machine sets", () => {
