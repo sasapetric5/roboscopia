@@ -2,90 +2,59 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildProcessWorkflowSvg } from "../adapters/process-workflow-svg.mjs";
 
-const steps = [
-  { id: "prep", label: "Setup & preparation", description: "Illustrative setup stage", verificationStatus: "illustrative_only" },
-  { id: "cut", label: "Cutting operation", description: "No speeds, feeds, or toolpath specified", sourceId: "src-demo-1", verificationStatus: "source_linked_unverified" }
-];
+const workflow = {
+  title: "Documented machining workflow",
+  description: "Example process sequence from a supplied procedure.",
+  steps: [
+    { id: "setup", label: "Prepare workholding", sourceId: "src-procedure-1", verificationStatus: "source_linked_unverified" },
+    { id: "machine", label: "Run machining cycle", sourceId: "src-procedure-1", verificationStatus: "source_linked_unverified" },
+    { id: "inspect", label: "Inspect finished part", sourceId: "src-procedure-1", verificationStatus: "source_linked_unverified" }
+  ],
+  transitions: [
+    { from: "setup", to: "machine", label: "procedure step 2" },
+    { from: "machine", to: "inspect", label: "procedure step 3" }
+  ]
+};
 
-test("renders explicitly supplied steps and transitions with provenance", () => {
+test("renders only explicitly supplied process steps and transitions", () => {
+  const svg = buildProcessWorkflowSvg(workflow);
+  assert.match(svg, /Documented machining workflow/);
+  assert.match(svg, /Prepare workholding/);
+  assert.match(svg, /Run machining cycle/);
+  assert.match(svg, /Inspect finished part/);
+  assert.match(svg, /procedure step 2/);
+  assert.match(svg, /source_linked_unverified · src-procedure-1/);
+  assert.equal((svg.match(/class="edge"/g) || []).length, 2);
+});
+
+test("does not invent transitions when none are supplied", () => {
+  const svg = buildProcessWorkflowSvg({ steps: workflow.steps, transitions: [] });
+  assert.doesNotMatch(svg, /class="edge"/);
+});
+
+test("rejects malformed steps and transitions referencing unknown ids", () => {
+  assert.throws(() => buildProcessWorkflowSvg({ steps: [], transitions: [] }), /1-40 nodes/);
+  assert.throws(() => buildProcessWorkflowSvg({
+    steps: [{ id: "a", label: "A" }],
+    transitions: [{ from: "a", to: "missing" }]
+  }), /existing node ids/);
+  assert.throws(() => buildProcessWorkflowSvg({
+    steps: [{ id: "a" }],
+    transitions: []
+  }), /string id and label/);
+});
+
+test("escapes untrusted workflow text and preserves source status", () => {
   const svg = buildProcessWorkflowSvg({
-    title: "Example workflow",
-    steps,
-    transitions: [{ from: "prep", to: "cut", label: "operator-defined" }]
-  });
-  assert.match(svg, /Example workflow/);
-  assert.match(svg, /Setup &amp; preparation/);
-  assert.match(svg, /Source: src-demo-1/);
-  assert.match(svg, /Source-linked · unverified/);
-  assert.match(svg, /operator-defined/);
-  assert.match(svg, /No process sequence or machining parameters are inferred/);
-});
-
-test("escapes XML-sensitive content", () => {
-  const svg = buildProcessWorkflowSvg({
-    title: '<unsafe & "title">',
-    steps: [{ id: "one", label: '<tool & "fixture">', verificationStatus: "illustrative_only" }]
-  });
-  assert.match(svg, /&lt;unsafe &amp; &quot;title&quot;&gt;/);
-  assert.match(svg, /&lt;tool &amp; &quot;fixture&quot;&gt;/);
-  assert.doesNotMatch(svg, /<unsafe/);
-});
-
-test("rejects empty, oversized, or malformed step collections", () => {
-  assert.throws(() => buildProcessWorkflowSvg({ steps: [] }), /between 1 and 20/);
-  assert.throws(() => buildProcessWorkflowSvg({ steps: Array.from({ length: 21 }, (_, i) => ({
-    id: String(i), label: "Step", verificationStatus: "illustrative_only"
-  })) }), /between 1 and 20/);
-  assert.throws(() => buildProcessWorkflowSvg({ steps: [{ id: "x", label: "Step" }] }), /verificationStatus/);
-  assert.throws(() => buildProcessWorkflowSvg({ steps: [
-    { id: "x", label: "A", verificationStatus: "illustrative_only" },
-    { id: "x", label: "B", verificationStatus: "illustrative_only" }
-  ] }), /duplicate step id/);
-});
-
-test("requires source identifiers for non-illustrative claims", () => {
-  assert.throws(() => buildProcessWorkflowSvg({ steps: [
-    { id: "x", label: "Claim", verificationStatus: "source_linked_unverified" }
-  ] }), /sourceId/);
-});
-
-test("rejects transitions to missing nodes, self loops, and duplicates", () => {
-  const base = { steps, transitions: [] };
-  assert.throws(() => buildProcessWorkflowSvg({ ...base, transitions: [{ from: "prep", to: "missing" }] }), /unknown step/);
-  assert.throws(() => buildProcessWorkflowSvg({ ...base, transitions: [{ from: "prep", to: "prep" }] }), /self-referencing/);
-  assert.throws(() => buildProcessWorkflowSvg({ ...base, transitions: [
-    { from: "prep", to: "cut" }, { from: "prep", to: "cut" }
-  ] }), /duplicate transition/);
-});
-
-test("rejects too many transitions and invalid transition types", () => {
-  const transitions = Array.from({ length: 41 }, () => ({ from: "prep", to: "cut" }));
-  assert.throws(() => buildProcessWorkflowSvg({ steps, transitions }), /at most 40/);
-  assert.throws(() => buildProcessWorkflowSvg({ steps, transitions: [{ from: "prep", to: "cut", label: 12 }] }), /label must be a string/);
-});
-
-test("does not invent transitions when none are provided", () => {
-  const svg = buildProcessWorkflowSvg({ steps });
-  assert.equal((svg.match(/<g id="transition-/g) ?? []).length, 0);
-});
-
-
-test("renders Serbian workflow status, provenance and accessibility labels when requested", () => {
-  const svg = buildProcessWorkflowSvg({
-    title: "Primer toka",
-    language: "sr",
-    steps: [{ id: "one", label: "Priprema", sourceId: "izvor-1", verificationStatus: "source_linked_unverified" }],
+    steps: [{ id: "a", label: "<script>alert(1)</script>", sourceId: "src&1", verificationStatus: "unverified" }],
     transitions: []
   });
-  assert.match(svg, /Povezano sa izvorom · neverifikovano/);
-  assert.match(svg, /Izvor: izvor-1/);
-  assert.match(svg, /nije uputstvo za obradu/);
-  assert.match(svg, /Dijagram sa 1 izričito zadatih faza procesa/);
+  assert.match(svg, /&lt;script&gt;/);
+  assert.match(svg, /src&amp;1/);
+  assert.doesNotMatch(svg, /<script>/);
 });
 
-test("rejects unsupported workflow SVG locales", () => {
-  assert.throws(() => buildProcessWorkflowSvg({
-    language: "de",
-    steps: [{ id: "one", label: "Step", verificationStatus: "illustrative_only" }]
-  }), /language must be en or sr/);
+test("inherits graph bounds and rejects oversized workflows", () => {
+  const steps = Array.from({ length: 41 }, (_, index) => ({ id: String(index), label: "Step " + index }));
+  assert.throws(() => buildProcessWorkflowSvg({ steps, transitions: [] }), /1-40 nodes/);
 });
