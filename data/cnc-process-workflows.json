@@ -9,55 +9,72 @@
       "id": "requirements",
       "label": "Define part and quality requirements",
       "description": "Example planning stage; no machine or cutting parameters are specified.",
-      "verificationStatus": "illustrative_only"
+      "verificationStatus": "illustrative_only",
+      "label_sr": "Definisanje zahteva za deo i kvalitet",
+      "description_sr": "Primer faze planiranja; nisu navedeni parametri mašine ili rezanja."
     },
     {
       "id": "capability",
       "label": "Review documented machine capability",
       "description": "Use only model-specific values supported by registered source evidence.",
-      "verificationStatus": "illustrative_only"
+      "verificationStatus": "illustrative_only",
+      "label_sr": "Pregled dokumentovanih mogućnosti mašine",
+      "description_sr": "Koristiti samo vrednosti za konkretan model potkrepljene registrovanim dokazima."
     },
     {
       "id": "planning",
       "label": "Prepare a separately reviewed process plan",
       "description": "The actual operations and sequence must come from an authoritative, applicable process source.",
-      "verificationStatus": "illustrative_only"
+      "verificationStatus": "illustrative_only",
+      "label_sr": "Priprema zasebno pregledanog plana procesa",
+      "description_sr": "Stvarne operacije i njihov redosled moraju poticati iz merodavnog i primenljivog izvora procesa."
     },
     {
       "id": "validation",
       "label": "Validate setup and process documentation",
       "description": "Requires qualified review and applicable machine, tooling and safety documentation.",
-      "verificationStatus": "illustrative_only"
+      "verificationStatus": "illustrative_only",
+      "label_sr": "Validacija pripreme i procesne dokumentacije",
+      "description_sr": "Zahteva stručnu proveru i primenljivu dokumentaciju mašine, alata i bezbednosti."
     },
     {
       "id": "record",
       "label": "Record inspection and traceability results",
       "description": "Illustrative close-out stage; no inspection limits are implied.",
-      "verificationStatus": "illustrative_only"
+      "verificationStatus": "illustrative_only",
+      "label_sr": "Evidentiranje kontrole i sledljivosti",
+      "description_sr": "Ilustrativna završna faza; ne podrazumevaju se nikakve granice kontrole."
     }
   ],
   "transitions": [
     {
       "from": "requirements",
       "to": "capability",
-      "label": "illustrative relationship"
+      "label": "illustrative relationship",
+      "label_sr": "ilustrativna veza"
     },
     {
       "from": "capability",
       "to": "planning",
-      "label": "illustrative relationship"
+      "label": "illustrative relationship",
+      "label_sr": "ilustrativna veza"
     },
     {
       "from": "planning",
       "to": "validation",
-      "label": "illustrative relationship"
+      "label": "illustrative relationship",
+      "label_sr": "ilustrativna veza"
     },
     {
       "from": "validation",
       "to": "record",
-      "label": "illustrative relationship"
+      "label": "illustrative relationship",
+      "label_sr": "ilustrativna veza"
     }
   ],
   "sources": [],
-  "provenanceNote": "No source-backed production workflow is included in this demonstration. Source-linked workflows may be added only with registered source/document identifiers, exact locators and the applicable verification status."
+  "provenanceNote": "No source-backed production workflow is included in this demonstration. Source-linked workflows may be added only with registered source/document identifiers, exact locators and the applicable verification status.",
+  "title_sr": "Ilustrativni tok planiranja CNC procesa",
+  "disclaimer_sr": "Obrazovni ilustrativni primer. Ovo nije stvarni proizvodni proces za određenu mašinu, odobrena tehnološka ruta, uputstvo za obradu niti bezbednosna procedura.",
+  "provenanceNote_sr": "U ovom primeru nije uključen proizvodni tok potkrepljen izvorima. Tokovi sa izvorima mogu se dodati samo uz registrovane identifikatore izvora/dokumenta, tačne lokatore i odgovarajući status verifikacije."
 }
