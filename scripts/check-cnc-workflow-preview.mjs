@@ -49,12 +49,12 @@ try {
   assert.equal(await page.locator("#workflow-diagram svg g[id^='step-']").count(), 5);
   assert.equal(await page.locator("#workflow-diagram svg g[id^='transition-']").count(), 4);
   assert.match(await page.locator("#workflow-notice").innerText(), /ILLUSTRATIVE ONLY/);
-  assert.match(await page.locator("#workflow-diagram svg title").innerText(), /Illustrative CNC planning lifecycle/);
+  assert.match(await page.locator("#workflow-diagram svg title").textContent(), /Illustrative CNC planning lifecycle/);
 
   await page.locator("#languageToggle").click();
   await page.waitForFunction(() => document.documentElement.lang === "sr");
   assert.match(await page.locator("#workflow-notice").innerText(), /SAMO ILUSTRATIVNO/);
-  assert.match(await page.locator("#workflow-diagram svg title").innerText(), /Ilustrativni tok planiranja CNC procesa/);
+  assert.match(await page.locator("#workflow-diagram svg title").textContent(), /Ilustrativni tok planiranja CNC procesa/);
   assert.match(await page.locator("#sources-heading").innerText(), /Izvori i poreklo podataka/);
   await page.locator("#languageToggle").click();
   await page.waitForFunction(() => document.documentElement.lang === "en");
