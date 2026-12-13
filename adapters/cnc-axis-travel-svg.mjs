@@ -12,7 +12,7 @@ function axisTravel(record) {
     const claim = specs.find((item) =>
       new RegExp("^" + axis + "\\s*[- ]axis travel$", "i").test(String(item?.name ?? "").trim())
     );
-    if (!claim || typeof claim.value !== "number" || !Number.isFinite(claim.value) ||
+    if (!claim || typeof claim.value !== "number" || !Number.isFinite(claim.value) || claim.value <= 0 ||
         typeof claim.unit !== "string" || !claim.unit.trim()) return [];
     return [{
       axis,
@@ -52,7 +52,7 @@ export function buildCncAxisTravelSvg(catalog, options = {}) {
     const y = 58 + index * rowHeight;
     const axisRows = machine.axes.map((axis, axisIndex) => {
       const barY = y + 40 + axisIndex * 29;
-      const barWidth = Math.max(0, (axis.value / maxByUnit.get(axis.unit)) * (width - 430));
+      const barWidth = (axis.value / maxByUnit.get(axis.unit)) * (width - 430);
       const qualifier = axis.qualifier ? `<title>${escapeXml(axis.qualifier)}</title>` : "";
       return `<g>
         ${qualifier}
@@ -71,7 +71,7 @@ export function buildCncAxisTravelSvg(catalog, options = {}) {
 
   return `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="cnc-axis-title cnc-axis-desc">
     <title id="cnc-axis-title">CNC axis travel — source-linked catalog values</title>
-    <desc id="cnc-axis-desc">Numeric X, Y and Z axis travel values are displayed per machine and configuration. Bars are scaled only against values with the same unit. Values are not combined across machines.</desc>
+    <desc id="cnc-axis-desc">Positive numeric X, Y and Z axis travel values are displayed per machine and configuration. Bars are scaled only against values with the same unit. Values are not combined across machines.</desc>
     <style>
       .model{fill:#eff7ff;font:600 15px system-ui,sans-serif}.config{fill:#9bb5c9;font:11px system-ui,sans-serif}
       .axis{fill:#d8e8f5;font:700 12px system-ui,sans-serif}.value{fill:#eff7ff;font:12px system-ui,sans-serif}
