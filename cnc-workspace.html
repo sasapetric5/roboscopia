@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071321">
+<meta name="description" content="Interactive source-linked CNC workspace envelope viewer.">
+<title>CNC Workspace Viewer — ROBOSCOPIA</title>
+<style>
+:root{color-scheme:dark;--bg:#071321;--panel:#0c1c2e;--line:#29445c;--text:#eff6ff;--muted:#9db1c8;--cyan:#72e5e5}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#17395b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif}
+.wrap{width:min(1100px,calc(100% - 32px));margin:auto}header{border-bottom:1px solid #ffffff18;background:#071321e8}
+nav{min-height:68px;display:flex;justify-content:space-between;align-items:center;gap:12px}a{color:#9edbff;text-decoration:none}.brand{font-weight:900;letter-spacing:.14em;color:#eff6ff}
+main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.04em;margin:8px 0 12px}.intro{max-width:760px;color:var(--muted)}
+.panel{margin-top:24px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#10243a,#091827);padding:18px;box-shadow:0 18px 48px #0003}
+.workspace-controls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;margin-bottom:14px}.workspace-controls label{display:grid;gap:7px;color:#b9ccdf;font-size:12px;font-weight:700}
+.workspace-controls select,.workspace-controls input{width:100%;min-height:40px;border:1px solid #34536e;border-radius:7px;background:#071522;color:#eff6ff;padding:8px;font:inherit}
+.workspace-stage{width:100%;min-height:300px;overflow:auto;border:1px solid #203d56;border-radius:10px;background:#081827}.workspace-stage svg{display:block;width:100%;min-width:480px;height:auto}.workspace-canvas{display:block;width:100%;height:auto;min-height:300px;cursor:grab}.workspace-canvas:active{cursor:grabbing}.workspace-reset{border:1px solid #34536e;border-radius:7px;background:#102b43;color:#eff6ff;padding:8px 12px;font:inherit;cursor:pointer}.workspace-provenance{margin-top:12px;color:#a9bfd2;font-size:12px}.workspace-provenance summary{cursor:pointer;font-weight:700}.workspace-provenance ul{padding-left:22px}
+.workspace-note,.workspace-empty{color:#91a9c0;font-size:12px;margin:12px 2px 0}.notice{margin-top:18px;padding:14px;border:1px solid #725f3a;border-radius:9px;background:#241f16;color:#e6d2a8;font-size:12px}
+@media(max-width:650px){.workspace-controls{grid-template-columns:1fr}.panel{padding:12px}main{padding-top:28px}}
+</style>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="index.html">ROBOSCOPIA</a><a href="knowledge-base.html">Knowledge Base / Baza znanja</a></nav></header>
+<main class="wrap">
+<p style="color:var(--cyan);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800">CNC Intelligence · Interactive Viewer</p>
+<h1>CNC Workspace Explorer</h1>
+<p class="intro">Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.</p>
+<section class="panel" aria-label="Interactive CNC workspace">
+<div id="workspace" aria-live="polite">Loading CNC catalog…</div>
+</section>
+<p class="notice"><strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.</p>
+</main>
+<script type="module">
+import { mountCncWorkspaceViewer } from "./adapters/cnc-workspace-viewer.mjs";
+const root = document.getElementById("workspace");
+try {
+  const response = await fetch("./data/cnc.json", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Catalog request failed: " + response.status);
+  const catalog = await response.json();
+  mountCncWorkspaceViewer(root, catalog);
+} catch (error) {
+  root.textContent = "CNC workspace data could not be loaded. " + String(error?.message ?? error);
+}
+</script>
+</body>
+</html>
