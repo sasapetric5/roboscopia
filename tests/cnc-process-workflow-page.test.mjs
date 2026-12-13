@@ -79,7 +79,7 @@ test("source display uses safe text nodes and permits only HTTPS external links"
 
 test("page explicitly disclaims CAM, validated process and safety use", () => {
   assert.match(page, /not a CAM system/i);
-  assert.match(page, /not a real machine-specific/i);
+  assert.match(page, /validated process plan/i);
   assert.match(page, /safety procedure/i);
   assert.match(page, /no process data has been inferred/i);
 });
