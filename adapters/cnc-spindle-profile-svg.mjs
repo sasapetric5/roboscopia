@@ -26,11 +26,15 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
       const claim = specifications.find((item) =>
         metric.aliases.includes(String(item?.name ?? "").trim().toLowerCase())
       );
-      if (!claim || typeof claim.value !== "number" || !Number.isFinite(claim.value) ||
-          typeof claim.unit !== "string" || !claim.unit.trim()) return [];
+      const displayValue = typeof claim?.value === "number" && Number.isFinite(claim.value)
+        ? String(claim.value)
+        : typeof claim?.value === "string" && claim.value.trim().length <= 48
+          ? claim.value.trim()
+          : "";
+      if (!claim || !displayValue || typeof claim.unit !== "string" || !claim.unit.trim()) return [];
       return [{
         ...metric,
-        value: claim.value,
+        value: displayValue,
         unit: claim.unit.trim(),
         sourceId: claim.sourceId ?? claim.provenance?.sourceId ?? "source_unspecified",
         verificationStatus: claim.verificationStatus ?? claim.provenance?.verificationStatus ?? "verification_unspecified",
@@ -76,7 +80,7 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
 
   return `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="spindle-title spindle-desc">
     <title id="spindle-title">CNC spindle capability profiles</title>
-    <desc id="spindle-desc">Independent spindle speed, power and torque values per machine. Each metric preserves its unit, source and verification state.</desc>
+    <desc id="spindle-desc">Independent spindle speed, power and torque claims per machine. Numeric values and explicitly supplied text ranges are shown without conversion; each preserves its unit, source and verification state.</desc>
     <style>
       .model{fill:#eff7ff;font:600 15px system-ui,sans-serif}.config{fill:#9bb5c9;font:11px system-ui,sans-serif}
       .tile{fill:#102a40;stroke:#426985;stroke-width:1.2}.metric{fill:#a9c8dd;font:12px system-ui,sans-serif}
