@@ -37,6 +37,7 @@ function parol6Text() {
     "Operating temperature      Room temperature; printed parts limit motor temperatures",
     "Mounting      6 base holes spaced for 30 × 30 mm aluminium profiles; clamps",
     "Joint ranges      J1 194.8° (±97.4°); J2 113.4°; J3 189.1°; J4 229.2° (±114.6°); J5 240.6° (±120.3°); J6 360° in software, mechanically unlimited",
+    "Python API: maximum speed      Commander: maximum speed",
     "Joint 1      Python API 132 °/s      Commander 57 °/s",
     "Joint 2      Python API 70 °/s       Commander 51 °/s",
     "Joint 3      Python API 99 °/s       Commander 62 °/s",
