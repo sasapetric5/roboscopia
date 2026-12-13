@@ -44,3 +44,42 @@ test("workflow example does not invent machine-specific cutting parameters", () 
     assert.equal(serialized.includes(term), false, term + " must not be fabricated");
   }
 });
+
+const page = await readFile(new URL("../cnc-process-workflows.html", import.meta.url), "utf8");
+
+test("explorer page remains private from indexing and is linked from CNC navigation", () => {
+  assert.match(page, /<meta name="robots" content="noindex,nofollow">/);
+  assert.match(page, /href="cnc-workspace\.html"/);
+  assert.match(page, /href="mechanical-assembly\.html"/);
+  assert.match(page, /href="index\.html"/);
+  assert.match(page, /<meta name="viewport"/);
+});
+
+test("Serbian and English controls cover the page and workflow data", () => {
+  assert.match(page, /id="languageToggle"/);
+  assert.match(page, /element\.dataset\[language\]/);
+  assert.match(page, /title_sr/);
+  assert.match(page, /label_sr/);
+  assert.match(page, /description_sr/);
+  assert.match(page, /disclaimer_sr/);
+  assert.match(page, /provenanceNote_sr/);
+  assert.match(page, /document\.documentElement\.lang = language/);
+});
+
+test("source display uses safe text nodes and permits only HTTPS external links", () => {
+  assert.match(page, /source\.sourceId/);
+  assert.match(page, /source\.documentId/);
+  assert.match(page, /source\.locator/);
+  assert.match(page, /source\.verificationStatus/);
+  assert.match(page, /\^https:\\\/\\\//);
+  assert.match(page, /noopener noreferrer/);
+  assert.match(page, /document\.createTextNode/);
+  assert.equal((page.match(/function renderSources\(/g) ?? []).length, 1);
+});
+
+test("page explicitly disclaims CAM, validated process and safety use", () => {
+  assert.match(page, /not a CAM system/i);
+  assert.match(page, /not a real machine-specific/i);
+  assert.match(page, /safety procedure/i);
+  assert.match(page, /no process data has been inferred/i);
+});
