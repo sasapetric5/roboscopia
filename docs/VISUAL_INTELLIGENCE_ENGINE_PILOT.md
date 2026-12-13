@@ -9,8 +9,8 @@ This pilot composes the canonical 18 presentation-type contract and the 31 lower
 - Missing data and missing rights produce explicit non-eligible states.
 - Renderer execution returns an artifact envelope; it does not publish or mutate catalog data.
 
-Reused renderers include deterministic SVG technical diagrams, process workflow diagrams, robot provenance diagrams and specification grouping. The full CNC workspace, axis and spindle renderers remain a subsequent integration slice.
+The initial built-in renderer set covers technical specifications, system architecture, connectivity/signal flow and process workflow. Other types remain contract-only until their data-specific renderers are implemented and tested.
 
-Deferred: ECharts page integration, remaining chart families, 3D/digital twin, video transcoding, PDF report generation and frontend integration of all 18 types.
+Deferred: ECharts integration and the remaining chart families, CNC axis/spindle/workspace page integration, 3D/digital twin, video processing, PDF report generation and frontend integration of all 18 types.
 
 No new runtime dependency, paid service, Worker binding, Cloudflare configuration or production deployment is introduced.
