@@ -2,6 +2,7 @@
 
 This pilot composes the canonical 18 presentation-type contract and the 31 lower-level format registry with a shared selector and dependency-free renderers.
 
+- \`loadRoboscopiaVisualIntelligenceEngine()\` loads the canonical presentation registry and composes the shared engine with built-in renderers.
 - One canonical record feeds presentation selection and renderer calls.
 - Every selection retains object/configuration identity, source references, claim verification states, units, data snapshot hash and rights decision references.
 - Five independent channels are represented: text, images, video, PDF and infographics.
