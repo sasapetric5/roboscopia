@@ -51,3 +51,18 @@ test("renderer returns a provenance envelope without publishing", async () => {
   assert.equal(result.artifact.units[0], "kg");
   assert.equal(result.artifact.contentType, "image/svg+xml");
 });
+
+
+test("text and infographic channels require a separate PUBLIC_DISPLAY rights decision", () => {
+  const engine = createVisualIntelligenceEngine({ presentationTypes: types });
+  const withoutRights = engine.select({ objectType: "robot", data: base });
+  assert.equal(withoutRights.channels.find(x => x.id === "text").status, "blocked_rights");
+  assert.equal(withoutRights.channels.find(x => x.id === "infographics").status, "blocked_rights");
+  const withRights = engine.select({ objectType: "robot", data: {
+    ...base,
+    publicationRights: { decisionRef: "text-rights-1", permissions: { PUBLIC_DISPLAY: true } },
+  }});
+  assert.equal(withRights.channels.find(x => x.id === "text").status, "eligible");
+  assert.equal(withRights.channels.find(x => x.id === "infographics").status, "eligible");
+  assert.ok(withRights.provenance.rightsDecisionRefs.includes("text-rights-1"));
+});

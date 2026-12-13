@@ -81,9 +81,21 @@ function selectChannels(data) {
   };
   const textReady = present(data.description) || present(data.text) || (Array.isArray(data.specifications) && data.specifications.length > 0);
   const sourced = hasSource(data);
+  const publicationRights = data.publicationRights ?? data.contentRights ?? {};
+  const publicationPermissions = publicationRights.permissions ?? {};
+  const publicationDecisionRef = publicationRights.decisionRef ?? data.publicationRightsDecisionRef;
+  const recordPublicDisplayAllowed = publicationPermissions.PUBLIC_DISPLAY === true && present(publicationDecisionRef);
   return CHANNELS.map(id => {
-    if (id === "text") return { id, status: textReady && sourced ? "eligible" : "missing_data", reason: textReady && sourced ? null : "TEXT_AND_SOURCE_REQUIRED" };
-    if (id === "infographics") return { id, status: sourced && (textReady || present(data.metrics) || present(data.series)) ? "eligible" : "missing_data", reason: sourced ? null : "SOURCE_LINK_REQUIRED" };
+    if (id === "text") {
+      const ready = textReady && sourced;
+      return { id, status: !ready ? "missing_data" : recordPublicDisplayAllowed ? "eligible" : "blocked_rights",
+        reason: !ready ? "TEXT_AND_SOURCE_REQUIRED" : recordPublicDisplayAllowed ? null : "TEXT_PUBLIC_DISPLAY_RIGHTS_NOT_CONFIRMED" };
+    }
+    if (id === "infographics") {
+      const ready = sourced && (textReady || present(data.metrics) || present(data.series));
+      return { id, status: !ready ? "missing_data" : recordPublicDisplayAllowed ? "eligible" : "blocked_rights",
+        reason: !ready ? "SOURCE_LINK_REQUIRED" : recordPublicDisplayAllowed ? null : "INFOGRAPHIC_DATA_PUBLIC_DISPLAY_RIGHTS_NOT_CONFIRMED" };
+    }
     const candidates = channelAssets[id];
     const approved = candidates.filter(assetAllowed);
     return {
@@ -121,9 +133,10 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
           claimVerificationStates: verificationStates(data),
           units: units(data),
           dataSnapshotHash: data.dataSnapshotHash ?? null,
-          rightsDecisionRefs: (Array.isArray(data.assets) ? data.assets : [])
-            .map(asset => asset?.rights?.decisionRef ?? asset?.rightsDecisionRef)
-            .filter(value => typeof value === "string" && value),
+          rightsDecisionRefs: [
+            publicationDecisionRef,
+            ...(Array.isArray(data.assets) ? data.assets : []).map(asset => asset?.rights?.decisionRef ?? asset?.rightsDecisionRef),
+          ].filter(value => typeof value === "string" && value),
         },
       };
     },
