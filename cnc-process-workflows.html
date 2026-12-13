@@ -31,6 +31,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #8bdcff;outline-offset:3p
 <body>
 <header><nav class="wrap">
 <a class="brand" href="index.html">ROBOSCOPIA</a>
+<button id="languageToggle" type="button" aria-label="Switch language">SR / EN</button>
 <div class="navlinks" aria-label="CNC navigation">
 <a href="cnc-workspace.html">CNC Workspace</a>
 <a href="mechanical-assembly.html">Exploded Assembly</a>
@@ -45,12 +46,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #8bdcff;outline-offset:3p
 <div class="notice" id="workflow-notice" role="note">Loading workflow status…</div>
 <div class="workflow-stage" id="workflow-diagram" aria-live="polite">Loading CNC workflow diagram…</div>
 <section class="sources" aria-labelledby="sources-heading">
-<h2 id="sources-heading">Sources and provenance</h2>
+<h2 id="sources-heading" data-en="Sources and provenance" data-sr="Izvori i poreklo podataka">Sources and provenance</h2>
 <div id="workflow-sources" class="muted">Loading source records…</div>
 </section>
 <p class="muted" id="workflow-provenance"></p>
 </div>
-<p class="muted">This presentation is not a CAM system, postprocessor, validated process plan, collision simulation, or safety procedure. Machine-specific operations, tooling, feeds, speeds, depths, fixtures and safety steps must never be inferred from this illustration.</p>
+<p class="muted" data-en="This presentation is not a CAM system, postprocessor, validated process plan, collision simulation, or safety procedure. Machine-specific operations, tooling, feeds, speeds, depths, fixtures and safety steps must never be inferred from this illustration." data-sr="Ovaj prikaz nije CAM sistem, postprocesor, validiran plan procesa, simulacija sudara niti bezbednosna procedura. Operacije za konkretnu mašinu, alati, pomaci, brzine, dubine, stege i bezbednosni koraci ne smeju se zaključivati iz ove ilustracije.">This presentation is not a CAM system, postprocessor, validated process plan, collision simulation, or safety procedure. Machine-specific operations, tooling, feeds, speeds, depths, fixtures and safety steps must never be inferred from this illustration.</p>
 </main>
 <script type="module">
 import { buildProcessWorkflowSvg } from "./adapters/process-workflow-svg.mjs";
@@ -86,25 +87,95 @@ function renderSources(sources) {
   }
   sourceList.append(list);
 }
-try {
-  const response = await fetch("./data/cnc-process-workflows.json", { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("Workflow data request failed: " + response.status);
-  const workflow = await response.json();
-  if (!workflow || !Array.isArray(workflow.steps) || !Array.isArray(workflow.transitions)) throw new Error("Workflow data schema is invalid.");
-  diagram.innerHTML = buildProcessWorkflowSvg(workflow);
+let workflowData = null;
+let language = "en";
+const languageToggle = document.getElementById("languageToggle");
+function renderSources(sources) {
+  sourceList.replaceChildren();
+  if (!Array.isArray(sources) || sources.length === 0) {
+    sourceList.textContent = language === "sr"
+      ? "U ovom primeru nema proizvodnog toka potkrepljenog izvorima."
+      : "No source-backed production workflow is included in this example.";
+    return;
+  }
+  const list = document.createElement("ul");
+  for (const source of sources) {
+    const item = document.createElement("li");
+    const label = document.createElement("strong");
+    label.textContent = String(source.sourceId || (language === "sr" ? "Zapis izvora" : "Source record")) + " — ";
+    item.append(label, document.createTextNode(String(source.documentId || (language === "sr" ? "ID dokumenta nije naveden" : "Document ID not supplied"))));
+    if (typeof source.url === "string" && /^https:\/\//i.test(source.url)) {
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = language === "sr" ? " · Otvori izvor" : " · Open source";
+      item.append(link);
+    }
+    const locator = document.createElement("span");
+    locator.className = "muted";
+    locator.textContent = (language === "sr" ? " · Lokator: " : " · Locator: ") +
+      String(source.locator || (language === "sr" ? "nije naveden" : "not supplied")) +
+      (language === "sr" ? " · Status: " : " · Status: ") +
+      String(source.verificationStatus || (language === "sr" ? "neverifikovano" : "unverified"));
+    item.append(locator);
+    list.append(item);
+  }
+  sourceList.append(list);
+}
+function renderWorkflow() {
+  const localized = language === "sr" ? {
+    ...workflowData,
+    title: workflowData.title_sr || workflowData.title,
+    disclaimer: workflowData.disclaimer_sr || workflowData.disclaimer,
+    provenanceNote: workflowData.provenanceNote_sr || workflowData.provenanceNote,
+    steps: workflowData.steps.map((step) => ({
+      ...step,
+      label: step.label_sr || step.label,
+      description: step.description_sr || step.description
+    })),
+    transitions: workflowData.transitions.map((edge) => ({
+      ...edge,
+      label: edge.label_sr || edge.label
+    }))
+  } : workflowData;
+  document.documentElement.lang = language;
+  document.querySelectorAll("[data-en][data-sr]").forEach((element) => {
+    element.textContent = element.dataset[language];
+  });
+  diagram.innerHTML = buildProcessWorkflowSvg(localized);
   notice.replaceChildren();
   const badge = document.createElement("span");
   badge.className = "status";
-  badge.textContent = String(workflow.status || "status not supplied").replaceAll("_", " ").toUpperCase();
+  badge.textContent = String(localized.status || "status not supplied").replaceAll("_", " ").toUpperCase();
   const message = document.createElement("span");
-  message.textContent = " " + String(workflow.disclaimer || "No workflow disclaimer supplied.");
+  message.textContent = " " + String(localized.disclaimer || "No workflow disclaimer supplied.");
   notice.append(badge, message);
-  renderSources(workflow.sources);
-  provenance.textContent = String(workflow.provenanceNote || "");
+  renderSources(workflowData.sources);
+  provenance.textContent = String(localized.provenanceNote || "");
+  languageToggle.setAttribute("aria-label", language === "en" ? "Switch to Serbian" : "Switch to English");
+  languageToggle.setAttribute("aria-pressed", String(language === "sr"));
+}
+languageToggle.addEventListener("click", () => {
+  language = language === "en" ? "sr" : "en";
+  if (workflowData) renderWorkflow();
+});
+try {
+  const response = await fetch("./data/cnc-process-workflows.json", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Workflow data request failed: " + response.status);
+  workflowData = await response.json();
+  if (!workflowData || !Array.isArray(workflowData.steps) || !Array.isArray(workflowData.transitions)) {
+    throw new Error("Workflow data schema is invalid.");
+  }
+  renderWorkflow();
 } catch (error) {
-  diagram.textContent = "The workflow could not be displayed. " + String(error?.message ?? error);
-  notice.textContent = "Workflow unavailable — no process data has been inferred.";
-  sourceList.textContent = "Source information unavailable.";
+  diagram.textContent = language === "sr"
+    ? "Tok procesa nije moguće prikazati. " + String(error?.message ?? error)
+    : "The workflow could not be displayed. " + String(error?.message ?? error);
+  notice.textContent = language === "sr"
+    ? "Tok nije dostupan — podaci procesa nisu izvedeni."
+    : "Workflow unavailable — no process data has been inferred.";
+  sourceList.textContent = language === "sr" ? "Podaci o izvorima nisu dostupni." : "Source information unavailable.";
 }
 </script>
 </body>
