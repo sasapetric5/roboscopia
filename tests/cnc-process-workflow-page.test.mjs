@@ -64,6 +64,8 @@ test("Serbian and English controls cover the page and workflow data", () => {
   assert.match(page, /disclaimer_sr/);
   assert.match(page, /provenanceNote_sr/);
   assert.match(page, /document\.documentElement\.lang = language/);
+  assert.match(page, /SAMO ILUSTRATIVNO/);
+  assert.match(page, /ILLUSTRATIVE ONLY/);
 });
 
 test("source display uses safe text nodes and permits only HTTPS external links", () => {
