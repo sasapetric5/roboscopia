@@ -1,0 +1,63 @@
+{
+  "id": "illustrative-cnc-planning-lifecycle",
+  "title": "Illustrative CNC planning lifecycle",
+  "language": "en",
+  "status": "illustrative_only",
+  "disclaimer": "Educational illustration only. This is not a real machine-specific manufacturing process, approved routing, machining instruction, or safety procedure.",
+  "steps": [
+    {
+      "id": "requirements",
+      "label": "Define part and quality requirements",
+      "description": "Example planning stage; no machine or cutting parameters are specified.",
+      "verificationStatus": "illustrative_only"
+    },
+    {
+      "id": "capability",
+      "label": "Review documented machine capability",
+      "description": "Use only model-specific values supported by registered source evidence.",
+      "verificationStatus": "illustrative_only"
+    },
+    {
+      "id": "planning",
+      "label": "Prepare a separately reviewed process plan",
+      "description": "The actual operations and sequence must come from an authoritative, applicable process source.",
+      "verificationStatus": "illustrative_only"
+    },
+    {
+      "id": "validation",
+      "label": "Validate setup and process documentation",
+      "description": "Requires qualified review and applicable machine, tooling and safety documentation.",
+      "verificationStatus": "illustrative_only"
+    },
+    {
+      "id": "record",
+      "label": "Record inspection and traceability results",
+      "description": "Illustrative close-out stage; no inspection limits are implied.",
+      "verificationStatus": "illustrative_only"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "requirements",
+      "to": "capability",
+      "label": "illustrative relationship"
+    },
+    {
+      "from": "capability",
+      "to": "planning",
+      "label": "illustrative relationship"
+    },
+    {
+      "from": "planning",
+      "to": "validation",
+      "label": "illustrative relationship"
+    },
+    {
+      "from": "validation",
+      "to": "record",
+      "label": "illustrative relationship"
+    }
+  ],
+  "sources": [],
+  "provenanceNote": "No source-backed production workflow is included in this demonstration. Source-linked workflows may be added only with registered source/document identifiers, exact locators and the applicable verification status."
+}
