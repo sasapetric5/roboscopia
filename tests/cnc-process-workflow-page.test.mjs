@@ -9,7 +9,9 @@ test("workflow example is explicitly illustrative and not a production route", (
   assert.equal(workflow.status, "illustrative_only");
   assert.match(workflow.disclaimer, /not a real machine-specific manufacturing process/i);
   assert.equal(workflow.sources.length, 0);
-  assert.ok(workflow.steps.every((step) => step.verificationStatus === "illustrative_only"));
+  assert.ok(workflow.title_sr);
+  assert.ok(workflow.steps.every((step) => step.verificationStatus === "illustrative_only" && step.label_sr && step.description_sr));
+  assert.ok(workflow.steps.every((step) => step.label_sr !== step.label));
 });
 
 test("every supplied transition references existing steps and renders without inference", () => {
