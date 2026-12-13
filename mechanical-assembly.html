@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071321">
+<meta name="description" content="Interactive exploded assembly schematic studio with explicit component provenance."><title>Exploded Assembly Studio — ROBOSCOPIA</title>
+<style>
+:root{color-scheme:dark;--bg:#071321;--line:#29445c;--text:#eff6ff;--muted:#9db1c8;--cyan:#72e5e5}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 75% 0%,#17395b 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif}
+.wrap{width:min(1100px,calc(100% - 32px));margin:auto}header{border-bottom:1px solid #ffffff18;background:#071321e8}nav{min-height:68px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+a{color:#9edbff;text-decoration:none}.brand{font-weight:900;letter-spacing:.14em;color:#eff6ff}main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.04em;margin:8px 0 12px}.intro{max-width:780px;color:var(--muted)}
+.panel{margin-top:24px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#10243a,#091827);padding:18px;box-shadow:0 18px 48px #0003}
+.assembly-controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:14px}.assembly-controls label{display:grid;gap:6px;min-width:220px;flex:1;color:#b9ccdf;font-size:12px;font-weight:700}.assembly-controls input{width:100%;accent-color:#72e5e5}
+.assembly-reset{border:1px solid #34536e;border-radius:7px;background:#102b43;color:#eff6ff;padding:9px 14px;font:inherit;cursor:pointer}
+.assembly-stage{width:100%;overflow:hidden;border:1px solid #203d56;border-radius:10px;background:#081827}.assembly-stage svg{display:block;width:100%;height:auto;min-height:300px}
+.assembly-note{color:#d9c99f;background:#241f16;border:1px solid #725f3a;border-radius:8px;padding:12px;font-size:12px}
+.assembly-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-left:26px;color:#c5d6e6;font-size:13px}.assembly-parts li{padding:10px;border:1px solid #203d56;border-radius:8px;background:#091827}.assembly-parts span,.assembly-parts small{color:#91a9c0}
+@media(max-width:650px){.panel{padding:10px}main{padding-top:28px}.assembly-parts{grid-template-columns:1fr}}
+</style></head><body>
+<header><nav class="wrap"><a class="brand" href="index.html">ROBOSCOPIA</a><a href="cnc-workspace.html">CNC Workspace</a></nav></header>
+<main class="wrap"><p style="color:var(--cyan);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800">Mechanical Intelligence · Interactive Diagram</p>
+<h1>Exploded Assembly Studio</h1><p class="intro">Explore how a mechanical assembly can be separated into named components. The viewer accepts only explicit component geometry and keeps a provenance state for every part. It does not reconstruct hidden machine internals.</p>
+<section class="panel" aria-label="Exploded assembly viewer"><div id="assembly">Loading assembly template…</div></section></main>
+<script type="module">
+import { mountExplodedAssemblyStudio } from "./adapters/exploded-assembly-svg.mjs";
+const template={"id":"generic-linear-axis","title":"Illustrative linear-axis assembly","unit":"relative units","geometryBasis":"illustrative_template","description":"Generic educational arrangement of structural and motion components. No real machine dimensions are represented.","components":[{"id":"base","label":"Structural base","shape":"box","dimensions":{"x":4,"y":2,"z":0.35},"position":{"x":0,"y":0,"z":0},"explode":{"x":0,"y":0,"z":-0.8},"sourceRefs":[],"verificationStatus":"illustrative_only"},{"id":"guide-a","label":"Linear guide A","shape":"box","dimensions":{"x":3.4,"y":0.12,"z":0.12},"position":{"x":0,"y":-0.55,"z":0.45},"explode":{"x":0,"y":-0.9,"z":0},"sourceRefs":[],"verificationStatus":"illustrative_only"},{"id":"guide-b","label":"Linear guide B","shape":"box","dimensions":{"x":3.4,"y":0.12,"z":0.12},"position":{"x":0,"y":0.55,"z":0.45},"explode":{"x":0,"y":0.9,"z":0},"sourceRefs":[],"verificationStatus":"illustrative_only"},{"id":"carriage","label":"Moving carriage","shape":"box","dimensions":{"x":1.1,"y":1.2,"z":0.3},"position":{"x":0.35,"y":0,"z":0.72},"explode":{"x":0.4,"y":0,"z":0.9},"sourceRefs":[],"verificationStatus":"illustrative_only"},{"id":"drive","label":"Drive element","shape":"box","dimensions":{"x":3.1,"y":0.08,"z":0.08},"position":{"x":-0.1,"y":0,"z":0.36},"explode":{"x":-0.3,"y":0,"z":-0.9},"sourceRefs":[],"verificationStatus":"illustrative_only"}]};
+mountExplodedAssemblyStudio(document.getElementById("assembly"),template);
+</script></body></html>
