@@ -56,6 +56,9 @@ try {
   assert.match(await page.locator("#workflow-notice").innerText(), /SAMO ILUSTRATIVNO/);
   assert.match(await page.locator("#workflow-diagram svg title").innerText(), /Ilustrativni tok planiranja CNC procesa/);
   assert.match(await page.locator("#sources-heading").innerText(), /Izvori i poreklo podataka/);
+  await page.locator("#languageToggle").click();
+  await page.waitForFunction(() => document.documentElement.lang === "en");
+  assert.match(await page.locator("#workflow-notice").innerText(), /ILLUSTRATIVE ONLY/);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
