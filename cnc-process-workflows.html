@@ -97,6 +97,7 @@ function renderSources(sources) {
 }
 function renderWorkflow() {
   const localized = language === "sr" ? {
+    language,
     ...workflowData,
     title: workflowData.title_sr || workflowData.title,
     disclaimer: workflowData.disclaimer_sr || workflowData.disclaimer,
