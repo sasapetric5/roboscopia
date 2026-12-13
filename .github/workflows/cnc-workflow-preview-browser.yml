@@ -1,0 +1,44 @@
+name: CNC workflow Cloudflare Preview browser acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cnc-process-workflows.html"
+      - "data/cnc-process-workflows.json"
+      - "adapters/process-workflow-svg.mjs"
+      - "scripts/check-cnc-workflow-preview.mjs"
+      - ".github/workflows/cnc-workflow-preview-browser.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cnc-workflow-preview-browser-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview-browser-acceptance:
+    name: Verify deployed Preview page, data, SVG, SR/EN and mobile layout
+    if: github.event.pull_request.number == 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install temporary browser-test dependency
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for and test Cloudflare Preview in desktop and mobile viewports
+        env:
+          PREVIEW_BASE_URL: https://staging-cnc-process-workflow.roboscopia-dpw.pages.dev
+        run: node scripts/check-cnc-workflow-preview.mjs
