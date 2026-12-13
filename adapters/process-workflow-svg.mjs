@@ -99,7 +99,7 @@ function wrapText(value, limit = 54) {
 }
 
 /**
- * @param {{title?: string, steps: Array, transitions?: Array}} input
+ * @param {{title?: string, language?: "en" | "sr", steps: Array, transitions?: Array}} input
  * @returns {string} Accessible, self-contained SVG markup.
  */
 export function buildProcessWorkflowSvg(input) {
@@ -111,6 +111,10 @@ export function buildProcessWorkflowSvg(input) {
   const transitions = input.transitions ?? [];
   validateTransitions(transitions, ids);
   const title = input.title === undefined ? "CNC process workflow" : requireText(input.title, "title");
+  if (input.language !== undefined && !["en", "sr"].includes(input.language)) {
+    throw new TypeError("language must be en or sr");
+  }
+  const isSerbian = input.language === "sr";
 
   const width = 960;
   const cardWidth = 560;
@@ -120,7 +124,13 @@ export function buildProcessWorkflowSvg(input) {
   const cardX = 200;
   const height = top + steps.length * (cardHeight + gap) + 34;
   const indexById = new Map(steps.map((step, index) => [step.id, index]));
-  const statusLabels = {
+  const statusLabels = isSerbian ? {
+    illustrative_only: "Samo ilustrativno",
+    extracted_unverified: "Izdvojeno · neverifikovano",
+    source_linked_unverified: "Povezano sa izvorom · neverifikovano",
+    source_verified: "Izvor proveren",
+    verified: "Verifikovano"
+  } : {
     illustrative_only: "Illustrative only",
     extracted_unverified: "Extracted · unverified",
     source_linked_unverified: "Source-linked · unverified",
@@ -128,12 +138,19 @@ export function buildProcessWorkflowSvg(input) {
     verified: "Verified"
   };
 
+  const svgDescription = isSerbian
+    ? `Dijagram sa ${steps.length} izričito zadatih faza procesa i ${transitions.length} izričito zadatih veza. Redosled procesa ili parametri obrade nisu izvedeni.`
+    : `Diagram of ${steps.length} explicitly supplied process steps and ${transitions.length} explicitly supplied transitions. No process sequence or machining parameters are inferred.`;
+  const svgSubtitle = isSerbian
+    ? "Izričito zadat tok · poreklo sačuvano · nije uputstvo za obradu"
+    : "Explicitly supplied workflow · provenance retained · not machining instructions";
+
   const cards = steps.map((step, index) => {
     const y = top + index * (cardHeight + gap);
     const labelLines = wrapText(step.label, 48);
     const descriptionLines = step.description ? wrapText(step.description, 72) : [];
     const status = statusLabels[step.verificationStatus];
-    const source = step.sourceId ? `Source: ${step.sourceId}` : "No source · illustrative";
+    const source = step.sourceId ? `${isSerbian ? "Izvor" : "Source"}: ${step.sourceId}` : (isSerbian ? "Bez izvora · ilustrativno" : "No source · illustrative");
     return `
       <g id="step-${index}" role="group" aria-label="${escapeXml(step.label)}">
         <rect x="${cardX}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="14" fill="#10243b" stroke="#54718f" stroke-width="2"/>
@@ -163,11 +180,11 @@ export function buildProcessWorkflowSvg(input) {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="workflow-title workflow-desc">
   <title id="workflow-title">${escapeXml(title)}</title>
-  <desc id="workflow-desc">Diagram of ${steps.length} explicitly supplied process steps and ${transitions.length} explicitly supplied transitions. No process sequence or machining parameters are inferred.</desc>
+  <desc id="workflow-desc">${escapeXml(svgDescription)}</desc>
   <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8fb8dc"/></marker></defs>
   <rect width="100%" height="100%" fill="#081522"/>
   <text x="48" y="52" font-size="24" font-weight="700" fill="#f4f8fc">${escapeXml(title)}</text>
-  <text x="48" y="74" font-size="12" fill="#a9c4dc">Explicitly supplied workflow · provenance retained · not machining instructions</text>
+  <text x="48" y="74" font-size="12" fill="#a9c4dc">${escapeXml(svgSubtitle)}</text>
   ${edges}
   ${cards}
 </svg>`;

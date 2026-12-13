@@ -7,6 +7,9 @@ on:
       - "*.html"
       - "**/*.html"
       - "scripts/check-pages-production.mjs"
+      - "scripts/check-cnc-workflow-preview.mjs"
+      - "data/cnc-process-workflows.json"
+      - "adapters/process-workflow-svg.mjs"
       - ".github/workflows/pages-production-smoke.yml"
   workflow_dispatch:
   schedule:
@@ -62,3 +65,28 @@ jobs:
 
       - name: Check production HTML routes
         run: node scripts/check-pages-production.mjs
+
+  preview-browser-acceptance:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 15
+    name: Verify CNC Preview page, data, SVG, SR/EN and mobile layout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install temporary browser-test dependency
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for and test Cloudflare Preview in desktop and mobile viewports
+        env:
+          PREVIEW_BASE_URL: https://staging-cnc-process-workflow.roboscopia-dpw.pages.dev
+        run: node scripts/check-cnc-workflow-preview.mjs
