@@ -161,12 +161,14 @@ try {
   const metricCount = (spindleCatalog.records || []).reduce((total, record) => total +
    (Array.isArray(record.specifications) ? record.specifications.filter(spec =>
     ["maximum spindle speed", "spindle speed", "maximum spindle power", "spindle motor power", "maximum spindle torque", "spindle torque"].includes(String(spec.name || "").trim().toLowerCase()) &&
-    typeof spec.value === "number" && Number.isFinite(spec.value) && typeof spec.unit === "string" && spec.unit.trim()
+    ((typeof spec.value === "number" && Number.isFinite(spec.value)) ||
+     (typeof spec.value === "string" && spec.value.trim().length > 0 && spec.value.trim().length <= 48)) &&
+    typeof spec.unit === "string" && spec.unit.trim()
    ).length : 0), 0);
   $("cnc-spindle-status").textContent = (lang === "en" ? "Visualized " : "Prikazano: ") + metricCount +
-   (lang === "en" ? " numeric spindle claims. All remain source-linked and unverified." : " numeričkih tvrdnji o vretenu. Sve su povezane sa izvorima i nisu verifikovane.");
+   (lang === "en" ? " spindle claims, including source-provided ranges where present. Values remain unverified." : " tvrdnji o vretenu, uključujući izvorno navedene opsege. Vrednosti nisu verifikovane.");
  } else {
-  spindleTarget.textContent = lang === "en" ? "No numeric spindle claims with explicit units are currently available." : "Trenutno nema numeričkih tvrdnji o vretenu sa izričitim jedinicama.";
+  spindleTarget.textContent = lang === "en" ? "No spindle claims with explicit units are currently available." : "Trenutno nema tvrdnji o vretenu sa izričitim jedinicama.";
  }
 } catch (spindleError) {
  $("cnc-spindle-chart").textContent = lang === "en" ? "Spindle visualization is temporarily unavailable." : "Vizualizacija vretena trenutno nije dostupna.";
