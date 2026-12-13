@@ -82,7 +82,8 @@ export class Parol6JobRegistry {
       const key = "job:" + jobId;
       const job = await txn.get(key);
       if (!job) return { ok: false, code: "JOB_NOT_FOUND" };
-      if (job.status === status && job.currentStep === currentStep) return { ok: true, duplicate: true, job };
+      if (job.status === status && job.currentStep === currentStep &&
+          (!completedStep || job.completedSteps.includes(completedStep))) return { ok: true, duplicate: true, job };
       if (now < job.updatedAt) return { ok: false, code: "STALE_JOB_TIMESTAMP" };
       if (!TRANSITIONS[job.status]?.has(status)) return { ok: false, code: "INVALID_JOB_TRANSITION" };
       if (status === "completed" && job.completedSteps.length !== 5) {
