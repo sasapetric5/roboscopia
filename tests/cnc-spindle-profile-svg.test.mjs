@@ -15,7 +15,7 @@ const catalog = {
   }]
 };
 
-test("renders independent spindle metrics with units and provenance", () => {
+test("renders independent positive spindle metrics with units and provenance", () => {
   const svg = buildCncSpindleProfileSvg(catalog);
   assert.match(svg, /CNC spindle capability profiles/);
   assert.match(svg, /12000 rpm/);
@@ -26,7 +26,7 @@ test("renders independent spindle metrics with units and provenance", () => {
   assert.equal((svg.match(/class="tile"/g) || []).length, 3);
 });
 
-test("preserves explicitly supplied source ranges and dual ratings verbatim", () => {
+test("preserves explicitly supplied positive numeric ranges and dual ratings verbatim", () => {
   const svg = buildCncSpindleProfileSvg({
     records: [
       { id: "okuma", model: "MU-S600V", specifications: [
@@ -41,13 +41,16 @@ test("preserves explicitly supplied source ranges and dual ratings verbatim", ()
   assert.match(svg, /source_linked_unverified/);
 });
 
-test("does not invent missing metrics or include unrelated or invalid claims", () => {
+test("omits unrelated, nonnumeric, non-finite, zero, negative and malformed string claims", () => {
   const svg = buildCncSpindleProfileSvg({
     records: [{ id: "m", model: "M", specifications: [
       { name: "Tool changer capacity", value: 30, unit: "tools" },
       { name: "Maximum spindle speed", value: "   ", unit: "rpm" },
       { name: "Maximum spindle torque", value: {}, unit: "Nm" },
-      { name: "Spindle power", value: 20, unit: "" }
+      { name: "Spindle power", value: 20, unit: "" },
+      { name: "Maximum spindle speed", value: 0, unit: "rpm" },
+      { name: "Maximum spindle power", value: -4, unit: "kW" },
+      { name: "Maximum spindle torque", value: "fast", unit: "Nm" }
     ] }]
   });
   assert.equal(svg, null);
@@ -62,8 +65,8 @@ test("keeps machine profiles separate and supports documented speed aliases", ()
   });
   assert.match(svg, /9000 min⁻¹/);
   assert.match(svg, /12000 rpm/);
-  assert.match(svg, /· A<\/text>/);
-  assert.match(svg, /· B<\/text>/);
+  assert.match(svg, /· A<\\/text>/);
+  assert.match(svg, /· B<\\/text>/);
 });
 
 test("escapes untrusted labels and rejects oversized machine sets", () => {
