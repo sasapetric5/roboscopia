@@ -30,7 +30,7 @@ main{padding:44px 0 86px}.eyebrow{display:flex;align-items:center;gap:9px;color:
 footer{border-top:1px solid #ffffff15;padding:25px 0;color:#718ba5;font-size:10px}footer .wrap{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:900px){.results{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-note{display:none}}
 @media(max-width:620px){.arena-intro{padding:18px}.arena-visual{display:none}.arena-points{gap:6px}.wrap{width:min(var(--max),calc(100% - 28px))}.nav{min-height:62px}.brand{font-size:13px}.navlink{display:none}main{padding-top:32px}.hero-row{display:block}.metrics{grid-template-columns:repeat(2,1fr);gap:8px;margin:22px 0}.metric{padding:11px 13px}.metric b{font-size:20px}.toolbar{grid-template-columns:1fr;padding:10px}.toolbar-meta{align-items:flex-start;flex-direction:column;gap:8px}.results{grid-template-columns:1fr;gap:12px}.art{height:190px}.desc{min-height:0}.comparebar{bottom:7px}.comparebar small{max-width:160px}.compare-actions .action{padding:8px}.notice{font-size:10px}}
-.compare-choice{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12;color:#9db7ce;font-size:10px;cursor:pointer}.compare-choice input{accent-color:#65d7df;width:15px;height:15px}.compare-choice input:disabled{opacity:.4}</style>
+.compare-choice{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #ffffff12;color:#9db7ce;font-size:10px;cursor:pointer}.compare-choice input{accent-color:#65d7df;width:15px;height:15px}.compare-choice input:disabled{opacity:.4}.technical-diagram-frame{width:100%;overflow-x:auto;border:1px solid #203d56;border-radius:10px;background:#081827;padding:10px}.technical-diagram-frame svg{display:block;width:100%;min-width:720px;height:auto}.source-meta{color:#91a9c0;font-size:11px}</style>
 </head>
 <body>
 <a class="skip-link" href="#main" data-en="Skip to content" data-sr="Preskoči na sadržaj">Skip to content</a>
@@ -49,12 +49,32 @@ footer{border-top:1px solid #ffffff15;padding:25px 0;color:#718ba5;font-size:10p
 <div class="toolbar-meta"><div class="result-count" id="count" aria-live="polite"><strong>8</strong> catalog profiles</div><div class="legend"><span><i class="dot"></i><span data-en="Manufacturer source linked" data-sr="Povezan izvor proizvođača">Source-linked · verification in progress</span></span><span data-en="Specifications shown selectively" data-sr="Prikazane odabrane specifikacije">Specifications shown selectively</span></div></div>
 <section class="results" id="results" aria-live="polite"></section>
 <div class="notice"><span class="notice-icon">✦</span><div><b data-en="ROBOSCOPIA data standard" data-sr="ROBOSCOPIA standard podataka">ROBOSCOPIA data standard</b><br><span data-en="Manufacturer sources are prioritized. Values are tied to a specific model or variant; ambiguous or unavailable values are omitted. Illustrations in this early release are original interface artwork, not product photographs." data-sr="Prednost imaju izvori proizvođača. Vrednosti su vezane za konkretan model ili varijantu; nejasni ili nedostupni podaci se izostavljaju. Ilustracije u ovom izdanju su originalni grafički prikazi, a ne fotografije proizvoda.">Manufacturer sources are prioritized. Values are tied to a specific model or variant; ambiguous or unavailable values are omitted. Illustrations in this early release are original interface artwork, not product photographs.</span></div></div>
+
+<section class="section" id="cnc-axis-visualization" aria-labelledby="cncAxisTitle" style="border:1px solid #294a63;background:linear-gradient(110deg,#0d263b,#0b1a2b);border-radius:12px;padding:18px;margin:20px 0">
+  <div class="card-top"><span class="category" data-en="CNC MACHINE INTELLIGENCE" data-sr="CNC INTELIGENCIJA MAŠINA">CNC MACHINE INTELLIGENCE</span><span class="source-state" data-en="Source-linked values · review pending" data-sr="Vrednosti sa izvorima · provera na čekanju">Source-linked values · review pending</span></div>
+  <h2 id="cncAxisTitle" data-en="CNC axis travel explorer" data-sr="Pregled radnih hodova CNC osa">CNC axis travel explorer</h2>
+  <p class="desc" data-en="Numeric X, Y and Z travel values are shown separately for each machine and configuration. Missing or nonnumeric claims are not estimated." data-sr="Numerički hodovi X, Y i Z osa prikazani su odvojeno za svaku mašinu i konfiguraciju. Nedostajuće i nenumeričke tvrdnje se ne procenjuju.">Numeric X, Y and Z travel values are shown separately for each machine and configuration. Missing or nonnumeric claims are not estimated.</p>
+  <div id="cnc-axis-chart" class="technical-diagram-frame" role="region" aria-label="CNC axis travel visualization"><p class="chart-note">Loading CNC catalog…</p></div>
+  <p class="source-meta" id="cnc-axis-status" aria-live="polite">Each bar retains its source ID and verification status.</p>
+</section>
+
+
+<section class="section" id="cnc-spindle-profiles" aria-labelledby="cncSpindleTitle" style="border:1px solid #294a63;background:linear-gradient(110deg,#0d263b,#0b1a2b);border-radius:12px;padding:18px;margin:20px 0">
+  <div class="card-top"><span class="category" data-en="CNC MACHINE INTELLIGENCE" data-sr="CNC INTELIGENCIJA MAŠINA">CNC MACHINE INTELLIGENCE</span><span class="source-state" data-en="Independent metrics · review pending" data-sr="Nezavisne metrike · provera na čekanju">Independent metrics · review pending</span></div>
+  <h2 id="cncSpindleTitle" data-en="CNC spindle capability profiles" data-sr="Profili karakteristika CNC vretena">CNC spindle capability profiles</h2>
+  <p class="desc" data-en="Spindle speed, power and torque are displayed as separate metrics. Units, source IDs and verification states remain visible; unlike quantities are never placed on a shared scale." data-sr="Brzina, snaga i obrtni moment vretena prikazani su kao odvojene metrike. Jedinice, ID izvora i status provere ostaju vidljivi; različite fizičke veličine nikada se ne prikazuju na zajedničkoj skali.">Spindle speed, power and torque are displayed as separate metrics. Units, source IDs and verification states remain visible; unlike quantities are never placed on a shared scale.</p>
+  <div id="cnc-spindle-chart" class="technical-diagram-frame" role="region" aria-label="CNC spindle capability profiles"><p class="chart-note">Loading spindle data…</p></div>
+  <p class="source-meta" id="cnc-spindle-status" aria-live="polite">Only finite numeric claims with explicit units are shown.</p>
+</section>
+
 <div class="comparebar" id="comparebar"><div><strong data-en="Comparison workspace" data-sr="Prostor za poređenje">Comparison workspace</strong><small id="compareHint">0 of 3 selected</small></div><div class="compare-actions"><button class="action" id="clearCompare" type="button" data-en="Clear" data-sr="Poništi">Clear</button><button class="action primary" id="showCompare" type="button" data-en="Compare models" data-sr="Uporedi modele">Compare models</button></div></div>
 <section class="compare-panel" id="comparePanel"><h3 data-en="Technical comparison" data-sr="Tehničko poređenje">Technical comparison</h3><div id="compareTable"></div></section>
 </main>
 <footer><div class="wrap"><span>© 2026 ROBOSCOPIA · <span data-en="Global Robotics & CNC Intelligence" data-sr="Globalna platforma za robotiku i CNC">Global Robotics & CNC Intelligence</span></span><span data-en="Evidence first · Independent technical information" data-sr="Dokazi na prvom mestu · Nezavisne tehničke informacije">Evidence first · Independent technical information</span></div></footer>
 <script type="module">
 import { createRobotCatalogComparisonRuntime } from "./adapters/robot-catalog-comparison-runtime.mjs";
+import { buildCncAxisTravelSvg } from "./adapters/cnc-axis-travel-svg.mjs";
+import { buildCncSpindleProfileSvg } from "./adapters/cnc-spindle-profile-svg.mjs";
 import { createRobotCatalogSearchRuntime } from "./adapters/robot-catalog-search-runtime.mjs";
 (async()=>{
 "use strict";
@@ -106,6 +126,55 @@ async function compare(){
 }
 function languageChange(){document.documentElement.lang=lang;document.querySelectorAll("[data-en]").forEach(n=>{if(n.dataset[lang])n.textContent=n.dataset[lang]});$("clearCompare").textContent=t("clear");$("showCompare").textContent=t("compareModels");$("comparePanel").querySelector("h3").textContent=t("comparison");filters();metrics();render()}
 $("search").addEventListener("input",render);$("category").addEventListener("change",render);$("manufacturerFilter").addEventListener("change",render);$("sort").addEventListener("change",render);$("clearCompare").addEventListener("click",()=>{selected.clear();render()});$("showCompare").addEventListener("click",compare);$("languageToggle").addEventListener("click",()=>{lang=lang==="en"?"sr":"en";languageChange()});
+try {
+ const cncResponse = await fetch("data/cnc.json", { cache: "no-store" });
+ if (!cncResponse.ok) throw Error("CNC catalog HTTP " + cncResponse.status);
+ const cncCatalog = await cncResponse.json();
+ const cncSvg = buildCncAxisTravelSvg(cncCatalog);
+ const cncTarget = $("cnc-axis-chart");
+ if (cncSvg) {
+   cncTarget.innerHTML = cncSvg;
+   const machineCount = (cncCatalog.records || []).filter(record =>
+     Array.isArray(record.specifications) && record.specifications.some(spec =>
+       /^(X|Y|Z)\s*[- ]axis travel$/i.test(String(spec.name || "").trim()) &&
+       typeof spec.value === "number" && Number.isFinite(spec.value) && typeof spec.unit === "string" && spec.unit.trim()
+     )
+   ).length;
+   $("cnc-axis-status").textContent = (lang === "en" ? "Visualized " : "Prikazano: ") + machineCount +
+     (lang === "en" ? " CNC machine record(s). Values remain source-linked and unverified." : " CNC zapisa mašina. Vrednosti su povezane sa izvorima i nisu verifikovane.");
+ } else {
+   cncTarget.textContent = lang === "en" ? "No numeric axis-travel claims are currently available." : "Trenutno nema numeričkih tvrdnji o hodovima osa.";
+ }
+} catch (cncError) {
+ $("cnc-axis-chart").textContent = lang === "en" ? "CNC visualization is temporarily unavailable." : "CNC vizualizacija trenutno nije dostupna.";
+ $("cnc-axis-status").textContent = String(cncError.message || cncError);
+ console.error("ROBOSCOPIA CNC visualization:", cncError);
+}
+try {
+ const spindleResponse = await fetch("data/cnc.json", { cache: "no-store" });
+ if (!spindleResponse.ok) throw Error("CNC catalog HTTP " + spindleResponse.status);
+ const spindleCatalog = await spindleResponse.json();
+ const spindleSvg = buildCncSpindleProfileSvg(spindleCatalog);
+ const spindleTarget = $("cnc-spindle-chart");
+ if (spindleSvg) {
+  spindleTarget.innerHTML = spindleSvg;
+  const metricCount = (spindleCatalog.records || []).reduce((total, record) => total +
+   (Array.isArray(record.specifications) ? record.specifications.filter(spec =>
+    ["maximum spindle speed", "spindle speed", "maximum spindle power", "spindle motor power", "maximum spindle torque", "spindle torque"].includes(String(spec.name || "").trim().toLowerCase()) &&
+    ((typeof spec.value === "number" && Number.isFinite(spec.value)) ||
+     (typeof spec.value === "string" && spec.value.trim().length > 0 && spec.value.trim().length <= 48)) &&
+    typeof spec.unit === "string" && spec.unit.trim()
+   ).length : 0), 0);
+  $("cnc-spindle-status").textContent = (lang === "en" ? "Visualized " : "Prikazano: ") + metricCount +
+   (lang === "en" ? " spindle claims, including source-provided ranges where present. Values remain unverified." : " tvrdnji o vretenu, uključujući izvorno navedene opsege. Vrednosti nisu verifikovane.");
+ } else {
+  spindleTarget.textContent = lang === "en" ? "No spindle claims with explicit units are currently available." : "Trenutno nema tvrdnji o vretenu sa izričitim jedinicama.";
+ }
+} catch (spindleError) {
+ $("cnc-spindle-chart").textContent = lang === "en" ? "Spindle visualization is temporarily unavailable." : "Vizualizacija vretena trenutno nije dostupna.";
+ $("cnc-spindle-status").textContent = String(spindleError.message || spindleError);
+ console.error("ROBOSCOPIA CNC spindle visualization:", spindleError);
+}
 try{const response=await fetch("data/robots.json",{cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);const payload=await response.json();if(!payload||!Array.isArray(payload.records))throw Error("Invalid data schema");comparisonRuntime=createRobotCatalogComparisonRuntime({database:payload});searchRuntime=createRobotCatalogSearchRuntime({database:payload});records=payload.records.filter(r=>r&&r.id&&r.model&&r.manufacturer&&r.category);sourceCount=Array.isArray(payload.sources)?payload.sources.length:0;if(!records.length)throw Error("No valid records");filters();metrics();render()}catch(error){$("results").innerHTML='<div class="empty">Knowledge base data could not be loaded. Please try again later.</div>';$("count").textContent="Data unavailable";console.error("ROBOSCOPIA:",error)}
 })();
 </script>

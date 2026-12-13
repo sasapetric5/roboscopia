@@ -141,6 +141,22 @@ test("capture method cannot be claimed without a capture timestamp", () => {
   assert.match(result.stderr, /requires --capture-timestamp/i);
 });
 
+test("PAROL6 user-supplied Library copy is accepted as provenance without granting extra rights", () => {
+  const result = spawnSync(process.execPath, [
+    "scripts/evidence-document-acquisition.mjs",
+    "--source-id", "source-robotics-parol6-manual-release1-2026-a",
+    "--file", "missing-user-supplied-parol6.pdf",
+    "--processing-permitted", "yes",
+    "--capture-timestamp", "2026-11-22T08:00:00.000Z",
+    "--capture-method", "user_supplied_library_copy",
+    "--output", "unused-parol6-report.json"
+  ], { encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /ENOENT|no such file|cannot find the file/i);
+  assert.doesNotMatch(result.stderr, /capture-method must identify/i);
+  assert.doesNotMatch(result.stderr, /automatedAccessPermitted/i);
+});
+
 test("authorized local HTML evidence is processed with provenance and without catalog mutation", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "roboscopia-html-evidence-"));
   try {
@@ -190,6 +206,11 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.localDocument.sourceCaptureMethod, "other_authorized_copy");
     assert.ok(Number.isFinite(Date.parse(report.localDocument.processedAt)));
     assert.equal(report.source.sourceId, "src-0003");
+    assert.equal(report.source.evidenceDocumentId, "unitree-go2-product-page");
+    assert.equal(report.extraction.document.sourceId, report.source.sourceId);
+    assert.equal(report.extraction.document.documentId, report.source.evidenceDocumentId);
+    assert.equal(report.extraction.document.sha256, report.localDocument.sha256);
+    assert.ok(report.extraction.candidates.every((candidate) => candidate.documentId === report.source.evidenceDocumentId));
     assert.equal(report.rightsReview.processingPermitted, true);
     assert.equal(report.rightsReview.redistribution, "unknown");
     assert.equal(report.verification.factualVerification, "not_performed");

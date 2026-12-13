@@ -1,132 +1,39 @@
-name: PAROL6 Local PDF Evidence Pilot
-# Reusable, opt-in-by-path pilot; PDF is ephemeral and never uploaded.
+name: PAROL6 Evidence Availability (CI Status Only)
+# GitHub-hosted CI does not fetch the original PDF. Actual extraction is a local,
+# permission-scoped operation using a lawfully held source copy.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/parol6-local-pilot.yml"
-      - "scripts/run-parol6-evidence-pipeline.mjs"
-      - "scripts/parol6-evidence-pipeline.mjs"
-      - "scripts/technical-evidence-extraction-engine.mjs"
-      - "scripts/evidence-matching-review-engine.mjs"
-      - "tests/technical-evidence-extraction-engine.test.mjs"
-      - "scripts/evidence-matching-review-queue.mjs"
-      - "scripts/evidence-package-rights-adapter.mjs"
-      - "data/evidence-packages/source-robotics-parol6-release1-2026-a.json"
-      - "data/robots.json"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: parol6-local-pdf-pilot
+  group: parol6-evidence-availability
   cancel-in-progress: false
 
 jobs:
-  run-local-pdf-pilot:
-    name: Run exact-hash PAROL6 PDF through existing runner
+  record-source-availability:
+    name: Record explicit source-not-provided status
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Install Poppler text extractor
+      - name: Generate source-not-provided reports
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends poppler-utils
+          mkdir -p artifacts/parol6-local-pilot
+          node scripts/parol6-ci-status-reports.mjs --output-dir artifacts/parol6-local-pilot
+          node scripts/parol6-pdf-reproducibility.mjs --ci-status --output artifacts/parol6-local-pilot/parol6-pdf-reproducibility.json
 
-      - name: Download official PAROL6 PDF to ephemeral runner storage
-        env:
-          PDF_URL: https://docs.source-robotics.com/PAROL-docs/1/assets/PAROL6-manual.pdf
-          EXPECTED_SHA256: e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/roboscopia-parol6 artifacts/parol6-local-pilot
-          curl --fail --location --retry 3 --retry-delay 2 "$PDF_URL" -o /tmp/roboscopia-parol6/PAROL6-original.pdf
-          ACTUAL_SHA256="$(sha256sum /tmp/roboscopia-parol6/PAROL6-original.pdf | cut -d ' ' -f 1)"
-          echo "Expected SHA-256: $EXPECTED_SHA256"
-          echo "Actual SHA-256:   $ACTUAL_SHA256"
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          pdfinfo /tmp/roboscopia-parol6/PAROL6-original.pdf | grep -E '^(Title|Pages|File size):'
-
-      - name: Execute existing local PAROL6 runner
-        run: |
-          set -euo pipefail
-          node scripts/run-parol6-evidence-pipeline.mjs \
-            --pdf /tmp/roboscopia-parol6/PAROL6-original.pdf \
-            --output artifacts/parol6-local-pilot/parol6-local-evidence-report.json
-
-      - name: Validate coverage and read-only policy
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          path = Path("artifacts/parol6-local-pilot/parol6-local-evidence-report.json")
-          report = json.loads(path.read_text(encoding="utf-8"))
-          coverage = report.get("coverage", {})
-          policy = report.get("policy", {})
-          extraction = report.get("extraction", {})
-          diagnostics = report.get("extractionDiagnostics", {})
-          candidates = diagnostics.get("candidates", [])
-          matching = report.get("matchingReport", {})
-          reproducibility = report.get("reproducibilityReport", {})
-          repro_counts = reproducibility.get("counts", {})
-          checks = {
-              "exact_registered_document_hash": report.get("documentSha256") == "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f",
-              "402_page_pdf": diagnostics.get("actualPdfPages") == 402,
-              "extraction_covers_at_least_21_package_claims": extraction.get("candidates", 0) >= 21,
-              "registered_locator_scope_filter_accounted_for_all_candidates": diagnostics.get("candidateCount") == extraction.get("candidates") and diagnostics.get("candidateCount", 0) + diagnostics.get("excludedOutOfScopeCandidateCount", 0) == diagnostics.get("rawCandidateCount"),
-              "all_retained_candidates_are_on_registered_locator_pages": all(c.get("evidenceLocator", {}).get("page") in {53, 54, 55, 72, 215} for c in candidates),
-              "21_package_claims": coverage.get("packageClaims") == 21,
-              "all_21_claims_have_locator_coverage": coverage.get("coveredPackageClaims") == 21 and coverage.get("uncoveredPackageClaims") == 0,
-              "all_21_registered_pdf_locators_reproduced": reproducibility.get("status") == "REPRODUCIBLE_LOCATORS_PRESENT_REVIEW_PENDING" and repro_counts.get("expectedCandidates") == 21 and repro_counts.get("candidatesAtRegisteredLocators") == 21 and repro_counts.get("missingAtRegisteredLocators") == 0,
-              "all_candidates_carry_registered_document_id": len(candidates) == extraction.get("candidates") and all(c.get("documentId") == report.get("packageId") for c in candidates),
-              "all_candidates_carry_canonical_manufacturer_id": len(candidates) == extraction.get("candidates") and all(c.get("manufacturerId") == "source-robotics" for c in candidates),
-              "no_model_identity_unverified_results": all(m.get("status") != "model_identity_unverified" for m in matching.get("matches", [])),
-              "no_automatic_approval": policy.get("automaticApproval") is False,
-              "no_automatic_publication": policy.get("automaticPublication") is False,
-              "no_catalog_mutation_allowed": policy.get("catalogMutationAllowed") is False,
-              "catalog_not_mutated": policy.get("catalogMutated") is False,
-          }
-          for name, passed in checks.items():
-              print(("PASS" if passed else "FAIL") + " " + name)
-          if not all(checks.values()):
-              raise SystemExit("PAROL6 pilot validation failed; inspect the JSON report.")
-          summary = {
-              "status": "LOCAL_PDF_PIPELINE_COMPLETED_REVIEW_REQUIRED",
-              "documentSha256": report["documentSha256"],
-              "extraction": extraction,
-              "coverage": {k: coverage.get(k) for k in ("packageClaims", "normalizedMatchingClaims", "coveredPackageClaims", "uncoveredPackageClaims")},
-              "locatorReproducibility": {"status": reproducibility.get("status"), **repro_counts},
-              "reviewQueueCounts": report.get("reviewQueue", {}).get("counts", {}),
-              "rawCandidateCount": diagnostics.get("rawCandidateCount"),
-              "retainedCandidateCount": diagnostics.get("candidateCount"),
-              "excludedOutOfScopeCandidateCount": diagnostics.get("excludedOutOfScopeCandidateCount"),
-              "policy": policy,
-              "checks": checks,
-          }
-          Path("artifacts/parol6-local-pilot/summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-          print(json.dumps(summary, indent=2))
-          PY
-
-      - name: Remove source PDF before artifact upload
-        if: always()
-        run: rm -rf /tmp/roboscopia-parol6
-
-      - name: Upload report only (never upload the PDF)
-        if: always()
+      - name: Upload status reports only (never download or upload the PDF)
         uses: actions/upload-artifact@v4
         with:
-          name: roboscopia-parol6-local-pilot-report
+          name: roboscopia-parol6-source-availability
           path: artifacts/parol6-local-pilot/
           if-no-files-found: error
           retention-days: 30

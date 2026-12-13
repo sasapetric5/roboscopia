@@ -40,7 +40,7 @@ For every evidence package, the gate requires:
 
 Duplicate registry IDs, missing or unreviewed sources, URL/authority mismatches, incomplete rights records and ambiguous evidence are quarantined. The acceptance rule remains one qualifying manufacturer-primary source OR two qualifying independent-primary sources on distinct hosts. No evidence decision mutates the catalog.
 
-The current 15 source records are all unreviewed and lack the required rights-review metadata. Therefore, existing evidence cannot qualify for automatic ingestion until a real source review is completed. This is an intentional fail-closed result, not a CI failure.
+The original 2026-11-21 evaluation snapshot contained 15 unreviewed source records. The current staging registry has since expanded to 23 sources: 18 are not reviewed, 4 have documented restrictions, and 1 (PAROL6) has a verified, scoped processing decision with automated access explicitly disabled. Therefore, no current catalog claim is eligible for automatic ingestion solely on the basis of this registry state. This is an intentional fail-closed result, not a CI failure. The generated `source-rights-review-queue.json` report ranks all 23 sources by linked-claim impact without changing rights or catalog data.
 
 ## What is tested versus what is not
 

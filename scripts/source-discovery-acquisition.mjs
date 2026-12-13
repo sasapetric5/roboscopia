@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
+import { evaluateAcquisitionPreflight } from "./universal-acquisition-rights-gate.mjs";
 
 const DEFAULT_UA = "ROBOSCOPIA-ResearchBot/1.0 (+https://roboscopia.com/robots)";
 const MAX_ROBOTS_BYTES = 512 * 1024;
@@ -176,18 +176,21 @@ export function resolveCanonicalAcquisitionAuthorization(candidate, {
   if (candidate.robotsAllowed !== true) throw new Error("ROBOTS_PERMISSION_REQUIRED");
   const url = publicHttps(candidate.url);
   if (!url || url.hostname !== candidate.host) throw new Error("UNSAFE_OR_UNBOUND_CANDIDATE");
-  const decision = evaluateRightsDecision({
+  const acquisitionGate = evaluateAcquisitionPreflight({
     source,
-    document: { id: documentRecord.id, sourceId: source.id, assetId: documentRecord.assetId,
-      url: url.toString(), rightsEvidence: documentRecord.rightsEvidence },
-    operation: "DOWNLOAD",
-    context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
+    document: {
+      id: documentRecord.id, sourceId: source.id, assetId: documentRecord.assetId,
+      url: url.toString(), canonicalUrl: documentRecord.canonicalUrl ?? documentRecord.downloadUrl,
+      mediaType: "pdf", rightsEvidence: documentRecord.rightsEvidence
+    },
+    mediaType: "pdf",
+    context: { robotsAllowed: true, commercialUse: true },
     now
   });
-  if (!["APPROVED", "RESTRICTED"].includes(decision.status)) {
-    throw new Error("RIGHTS_DECISION_DENIED_" + (decision.reasonCodes?.[0] ?? "UNKNOWN"));
+  if (!acquisitionGate.downloadPermitted) {
+    throw new Error("RIGHTS_DECISION_DENIED_" + (acquisitionGate.reasonCodes?.[0] ?? "UNKNOWN"));
   }
-  return { source, documentRecord, decision };
+  return { source, documentRecord, decision: acquisitionGate.rightsDecision, acquisitionGate };
 }
 
 export async function downloadApprovedPdf(candidate, {
@@ -206,6 +209,21 @@ export async function downloadApprovedPdf(candidate, {
     sourceRegistry, documentRegistry, now: new Date(now()).toISOString()
   });
   const url = publicHttps(candidate.url);
+  // Never trust a caller-supplied robotsAllowed flag as the final access check.
+  // Re-fetch the source policy immediately before the document request.
+  let liveRobots;
+  try {
+    const robotsResult = await boundedFetch(new URL("/robots.txt", url.origin).toString(), {
+      fetchImpl, maxBytes: MAX_ROBOTS_BYTES, timeoutMs: 10000,
+      headers: { "user-agent": DEFAULT_UA }, redirectHost: url.hostname
+    });
+    liveRobots = robotsResult.bytes.toString("utf8");
+  } catch {
+    throw new Error("ROBOTS_UNAVAILABLE_FAIL_CLOSED");
+  }
+  if (!robotsAllows(liveRobots, url.pathname, DEFAULT_UA)) {
+    throw new Error("ROBOTS_DISALLOWED_AT_DOWNLOAD_TIME");
+  }
   const last = lastRequestByHost.get(url.hostname) ?? 0;
   const wait = minIntervalMs - (now() - last);
   if (wait > 0) throw new Error("HOST_RATE_LIMITED_RETRY_AFTER_" + wait + "MS");
