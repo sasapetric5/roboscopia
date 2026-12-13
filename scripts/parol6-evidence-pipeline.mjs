@@ -105,7 +105,7 @@ export function runParol6EvidencePipeline({
   for (const candidate of extractionReport.candidates) {
     if (candidate.documentSha256?.toLowerCase() !== expectedSha ||
         candidate.sourceId !== evidencePackage.document.sourceId ||
-        candidate.modelId !== "parol6-pilot" ||
+        candidate.modelId !== "parol6" ||
         !candidate.evidenceLocator || !Number.isInteger(candidate.evidenceLocator.page)) {
       throw new Error("PAROL6 extraction candidate has missing or mismatched document/source/model identity or locator.");
     }
