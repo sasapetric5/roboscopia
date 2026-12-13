@@ -58,48 +58,10 @@ jobs:
           PY
       - name: Prepare Phase 1 report directory
         run: mkdir -p artifacts/phase1
-      - name: Run exact-hash PAROL6 local PDF pilot
-        env:
-          PDF_URL: https://docs.source-robotics.com/PAROL-docs/1/assets/PAROL6-manual.pdf
-          EXPECTED_SHA256: e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f
+      - name: Record PAROL6 source-not-provided status
         run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/roboscopia-parol6"
-          trap 'rm -rf "$RUNNER_TEMP/roboscopia-parol6"' EXIT
-          curl --fail --location --retry 3 --retry-delay 2 "$PDF_URL" -o "$RUNNER_TEMP/roboscopia-parol6/PAROL6-original.pdf"
-          ACTUAL_SHA256="$(sha256sum "$RUNNER_TEMP/roboscopia-parol6/PAROL6-original.pdf" | cut -d ' ' -f 1)"
-          echo "Expected SHA-256: $EXPECTED_SHA256"
-          echo "Actual SHA-256:   $ACTUAL_SHA256"
-          test "$ACTUAL_SHA256" = "$EXPECTED_SHA256"
-          node scripts/run-parol6-evidence-pipeline.mjs \
-            --pdf "$RUNNER_TEMP/roboscopia-parol6/PAROL6-original.pdf" \
-            --output artifacts/phase1/parol6-local-evidence-report.json
-      - name: Validate actual PAROL6 PDF locator reproducibility
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          root=Path("artifacts/phase1")
-          report=json.loads((root/"parol6-local-evidence-report.json").read_text(encoding="utf-8"))
-          repro=report.get("reproducibilityReport", {})
-          counts=repro.get("counts", {})
-          policy=repro.get("policy", {})
-          checks={
-              "exact_registered_pdf_hash": report.get("documentSha256") == "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f",
-              "all_21_registered_locators_reproduced": repro.get("status") == "REPRODUCIBLE_LOCATORS_PRESENT_REVIEW_PENDING" and counts.get("expectedCandidates") == 21 and counts.get("candidatesAtRegisteredLocators") == 21 and counts.get("missingAtRegisteredLocators") == 0,
-              "no_automatic_approval": policy.get("automaticApproval") is False,
-              "no_catalog_mutation": policy.get("catalogMutation") is False,
-              "factual_verification_not_performed": policy.get("factualVerificationPerformed") is False,
-          }
-          for name, passed in checks.items():
-              print(("PASS " if passed else "FAIL ")+name)
-          if not all(checks.values()):
-              raise SystemExit("PAROL6 locator reproducibility validation failed.")
-          (root/"parol6-pdf-reproducibility.json").write_text(json.dumps(repro,indent=2)+"\n",encoding="utf-8")
-          print(json.dumps({"status":repro.get("status"),"counts":counts,"policy":policy},indent=2))
-          PY
-      - name: Generate structured PAROL6 technical claim review
-        run: node scripts/parol6-technical-claim-review.mjs --input artifacts/phase1/parol6-local-evidence-report.json --output artifacts/phase1/parol6-technical-claim-review.json
+          node scripts/parol6-ci-status-reports.mjs --output-dir artifacts/phase1
+          node scripts/parol6-pdf-reproducibility.mjs --ci-status --output artifacts/phase1/parol6-pdf-reproducibility.json
       - name: Generate synthetic PDF fixture
         run: python scripts/create-parser-benchmark-fixtures.py "$RUNNER_TEMP/parser-fixtures"
       - name: Run actual parser benchmark
@@ -207,6 +169,8 @@ jobs:
               "claims":source.get("counts",{}).get("claims"),
               "evidencePackages":package_count,
               "evidenceCandidates":counts.get("candidates",0),
+              "evidenceCandidateOrigin":"curated_evidence_package",
+              "parol6PdfExtractionStatus":"not_run_ci_source_not_provided",
               "claimsWithoutEvidence":counts.get("noMatchingEvidence",0),
               "eligibleClaims":verification.get("counts",{}).get("eligible"),
               "quarantinedClaims":verification.get("counts",{}).get("quarantined"),
