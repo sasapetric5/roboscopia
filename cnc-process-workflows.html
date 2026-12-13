@@ -59,34 +59,6 @@ const notice = document.getElementById("workflow-notice");
 const diagram = document.getElementById("workflow-diagram");
 const sourceList = document.getElementById("workflow-sources");
 const provenance = document.getElementById("workflow-provenance");
-function renderSources(sources) {
-  sourceList.replaceChildren();
-  if (!Array.isArray(sources) || sources.length === 0) {
-    sourceList.textContent = "No source-backed production workflow is included in this example.";
-    return;
-  }
-  const list = document.createElement("ul");
-  for (const source of sources) {
-    const item = document.createElement("li");
-    const label = document.createElement("strong");
-    label.textContent = String(source.sourceId || "Source record") + " — ";
-    item.append(label, document.createTextNode(String(source.documentId || "Document ID not supplied")));
-    if (typeof source.url === "string" && /^https:\/\//i.test(source.url)) {
-      const link = document.createElement("a");
-      link.href = source.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = " · Open source";
-      item.append(link);
-    }
-    const locator = document.createElement("span");
-    locator.className = "muted";
-    locator.textContent = " · Locator: " + String(source.locator || "not supplied") + " · Status: " + String(source.verificationStatus || "unverified");
-    item.append(locator);
-    list.append(item);
-  }
-  sourceList.append(list);
-}
 let workflowData = null;
 let language = "en";
 const languageToggle = document.getElementById("languageToggle");
