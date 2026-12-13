@@ -109,3 +109,7 @@ The spindle view intentionally does not treat spindle speed, power and torque as
 **Not yet implemented:** automatic selector across the 18 canonical presentation types, general-purpose infographic pipeline, maintenance/lifecycle timeline renderer, 3D digital-twin viewer, media storyboard renderer, and public process-workflow authoring UI.
 
 These statuses describe source implementation only. A successful CI run is still required for each relevant commit; browser/mobile visual QA and rights review remain separate acceptance gates.
+
+### CNC spindle source-format handling
+
+The spindle profile accepts finite numeric values and bounded, non-empty source-provided text values (for example a range or dual rating) when an explicit unit is present. Text values are escaped and displayed verbatim; the renderer does not parse, normalize, convert or infer their meaning. Empty, oversized, object-valued and unitless claims are excluded. This preserves records such as the existing Okuma spindle range and dual motor rating without treating them as verified numeric values.
