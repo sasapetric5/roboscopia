@@ -142,7 +142,11 @@ export function runParol6EvidencePipeline({
       uncovered.map((item) => item.field).join(", "));
   }
   if (matchingReport.counts.noMatchingEvidence !== 0) {
-    throw new Error("PAROL6 pipeline produced one or more claims without matching evidence.");
+    const missing = matchingReport.matches
+      .filter((match) => match.status === "no_matching_evidence")
+      .map((match) => `${match.catalog?.specification ?? "unknown"} [${match.catalog?.modelId ?? "unknown"}]`);
+    throw new Error("PAROL6 pipeline produced claims without matching evidence: " +
+      missing.join("; ") + ` (count=${matchingReport.counts.noMatchingEvidence}).`);
   }
 
   return {
