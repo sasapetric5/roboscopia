@@ -7,6 +7,9 @@ on:
       - "*.html"
       - "**/*.html"
       - "scripts/check-pages-production.mjs"
+      - "scripts/check-cnc-workflow-preview.mjs"
+      - "data/cnc-process-workflows.json"
+      - "adapters/process-workflow-svg.mjs"
       - ".github/workflows/pages-production-smoke.yml"
   workflow_dispatch:
   schedule:
