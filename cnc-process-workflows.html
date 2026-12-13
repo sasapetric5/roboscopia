@@ -120,7 +120,20 @@ function renderWorkflow() {
   notice.replaceChildren();
   const badge = document.createElement("span");
   badge.className = "status";
-  badge.textContent = String(localized.status || "status not supplied").replaceAll("_", " ").toUpperCase();
+  const statusLabels = language === "sr" ? {
+    illustrative_only: "SAMO ILUSTRATIVNO",
+    extracted_unverified: "IZDVOJENO · NEVERIFIKOVANO",
+    source_linked_unverified: "POVEZANO SA IZVOROM · NEVERIFIKOVANO",
+    source_verified: "IZVOR PROVEREN",
+    verified: "VERIFIKOVANO"
+  } : {
+    illustrative_only: "ILLUSTRATIVE ONLY",
+    extracted_unverified: "EXTRACTED · UNVERIFIED",
+    source_linked_unverified: "SOURCE-LINKED · UNVERIFIED",
+    source_verified: "SOURCE VERIFIED",
+    verified: "VERIFIED"
+  };
+  badge.textContent = statusLabels[localized.status] || String(localized.status || "status not supplied").replaceAll("_", " ").toUpperCase();
   const message = document.createElement("span");
   message.textContent = " " + String(localized.disclaimer || "No workflow disclaimer supplied.");
   notice.append(badge, message);
