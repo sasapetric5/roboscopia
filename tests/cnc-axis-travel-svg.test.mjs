@@ -71,7 +71,7 @@ test("does not compare bar lengths across unlike units", () => {
     { id: "mm", model: "Metric", specifications: [{ name: "X-axis travel", value: 500, unit: "mm" }] },
     { id: "in", model: "Imperial", specifications: [{ name: "X-axis travel", value: 20, unit: "in" }] }
   ] });
-  const widths = [...svg.matchAll(/<rect x="54" y="\\d+" width="([^"]+)"/g)].map((m) => Number(m[1]));
+  const widths = [...svg.matchAll(/<rect x="54" y="[0-9]+" width="([^"]+)"/g)].map((m) => Number(m[1]));
   assert.equal(widths.length, 2);
   assert.equal(widths[0], widths[1]);
 });
