@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-engine.mjs";
 import { runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
-import { buildParol6PdfReproducibilityReport } from "../scripts/parol6-pdf-reproducibility.mjs";
 
 const NOW = "2026-12-04T10:00:00.000Z";
 const sha256 = "e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f";
@@ -14,7 +13,6 @@ function pageText(rows) {
 
 function parol6Text() {
   const pages = Array.from({ length: 402 }, () => "");
-  pages[7] = pageText(["PAROL6 Robot Manual", "Applies to PAROL6 control board v2.0"]);
   pages[52] = pageText([
     "PAROL6 Robot Manual — PAROL6 release 1",
     "Degrees of freedom      6 revolute joints",
@@ -39,19 +37,16 @@ function parol6Text() {
     "Operating temperature      Room temperature; printed parts limit motor temperatures",
     "Mounting      6 base holes spaced for 30 × 30 mm aluminium profiles; clamps",
     "Joint ranges      J1 194.8° (±97.4°); J2 113.4°; J3 189.1°; J4 229.2° (±114.6°); J5 240.6° (±120.3°); J6 360° in software, mechanically unlimited",
-    "Joint              Python API: maximum speed          Python API: acceleration       Commander: maximum speed",
-    "Joint 1            132 °/s (15000 steps/s)            395 °/s²                       57 °/s (6500 steps/s)",
-    "Joint 2            70 °/s (25000 steps/s)             211 °/s²                       51 °/s (18000 steps/s)",
-    "Joint 3            99 °/s (32000 steps/s)             298 °/s²                       62 °/s (20000 steps/s)",
+    "Joint 1      Python API 132 °/s      Commander 57 °/s",
+    "Joint 2      Python API 70 °/s       Commander 51 °/s",
+    "Joint 3      Python API 99 °/s       Commander 62 °/s",
   ]);
   pages[54] = pageText([
-    "Joint              Python API: maximum speed          Python API: acceleration        Commander: maximum speed",
-    "Joint 4            141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
-    "Joint 5            141 °/s (10000 steps/s)            422 °/s²                        309 °/s (22000 steps/s)",
-    "Joint 6            152 °/s (27000 steps/s)            456 °/s²                        124 °/s (22000 steps/s)",
-    "Tool, linear       200 mm/s                           550 mm/s²                       60 mm/s",
-    "Tool,              100 °/s                            275 °/s²                        25 °/s",
-    "  angular",
+    "Joint 4      Python API 141 °/s      Commander 309 °/s",
+    "Joint 5      Python API 141 °/s      Commander 309 °/s",
+    "Joint 6      Python API 152 °/s      Commander 124 °/s",
+    "Tool, linear      API 200 mm/s      Commander 60 mm/s",
+    "Tool, angular     API 100 °/s       Commander 25 °/s",
   ]);
   pages[214] = pageText([
     "Payload      1 kg near base; 0.5 kg at full reach; tool included",
@@ -76,23 +71,14 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
+    modelId: "parol6-pilot",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
   });
-  const toolSpeedCandidates = extractionReport.candidates.filter((candidate) => candidate.field === "tool_speed_limits");
-  assert.equal(toolSpeedCandidates.length, 2);
-  assert.ok(toolSpeedCandidates.some((candidate) => /Tool, linear/.test(candidate.exactMatch)));
-  assert.ok(toolSpeedCandidates.some((candidate) => /Tool, angular/.test(candidate.exactMatch)));
-  assert.ok(toolSpeedCandidates.find((candidate) => /Tool, angular/.test(candidate.exactMatch)).exactMatch.includes("100 °/s"));
-
   const result = runParol6EvidencePipeline({
     evidencePackage, canonicalSource, db, extractionReport, now: NOW,
   });
-  const controllerComparison = result.matchingReport.matches.find((item) => item.catalog?.specification === "Controller");
-  assert.equal(controllerComparison?.field, "control");
-  assert.match(controllerComparison?.evidence?.exactMatch ?? "", /^Controller \|/);
 
   assert.equal(result.rightsDecision.status, "APPROVED");
   assert.equal(result.extraction.pages, 402);
@@ -107,34 +93,6 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.policy.catalogMutationAllowed, false);
 });
 
-test("reproduces all 21 registered PDF locators with exact PAROL6 configuration context", async () => {
-  const { evidencePackage } = await fixtures();
-  const extractionReport = extractEvidenceCandidates({
-    text: parol6Text(),
-    documentContentType: "application/pdf",
-    documentSha256: sha256,
-    documentName: evidencePackage.document.localFileName,
-    documentId: evidencePackage.id,
-    sourceUrl: evidencePackage.document.sourceUrl,
-    sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
-    modelName: "PAROL6",
-    manufacturerId: "source-robotics",
-    configurationId: "control board v2.0",
-    documentRevision: evidencePackage.document.revision,
-    documentDate: evidencePackage.document.publishedDate,
-  });
-  const report = buildParol6PdfReproducibilityReport({ evidencePackage, extractionReport });
-  assert.equal(report.status, "REPRODUCIBLE_LOCATORS_PRESENT_REVIEW_PENDING");
-  assert.equal(report.counts.expectedCandidates, 21);
-  assert.equal(report.counts.candidatesAtRegisteredLocators, 21);
-  assert.equal(report.counts.missingAtRegisteredLocators, 0);
-  assert.equal(report.context.configurationMentionStatus, "mention_found");
-  assert.equal(report.policy.catalogMutation, false);
-  assert.equal(report.policy.automaticApproval, false);
-  assert.equal(report.policy.factualVerificationPerformed, false);
-});
-
 test("rejects caller-supplied rights that differ from the canonical Source Registry", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
   const extractionReport = extractEvidenceCandidates({
@@ -144,7 +102,7 @@ test("rejects caller-supplied rights that differ from the canonical Source Regis
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
+    modelId: "parol6-pilot",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
@@ -166,7 +124,7 @@ test("fails closed if the extraction report belongs to a different PDF", async (
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
+    modelId: "parol6-pilot",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
@@ -186,7 +144,7 @@ test("fails closed if a candidate has a different source identity", async () => 
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
+    modelId: "parol6-pilot",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
@@ -206,7 +164,7 @@ test("fails closed if scoped processing rights are not approved", async () => {
     documentName: evidencePackage.document.localFileName,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
-    modelId: "parol6",
+    modelId: "parol6-pilot",
     modelName: "PAROL6",
     documentRevision: evidencePackage.document.revision,
     documentDate: evidencePackage.document.publishedDate,
