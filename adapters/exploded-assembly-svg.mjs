@@ -5,9 +5,10 @@ function vector(v, name, positive = false) {
   const out = {};
   for (const k of ["x","y","z"]) {
     const n = v[k];
-    if (typeof n !== "number" || !Number.isFinite(n) || (positive && n <= 0) || Math.abs(n) > 100) {
+    if (typeof n !== "number" || !Number.isFinite(n) || Math.abs(n) > 100) {
       throw new TypeError(name + " must contain bounded finite x/y/z values.");
     }
+    if (positive && n <= 0) throw new TypeError(name + " must contain positive x/y/z values.");
     out[k] = n;
   }
   return out;
