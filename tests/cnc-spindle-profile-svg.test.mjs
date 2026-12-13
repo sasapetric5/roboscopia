@@ -26,11 +26,28 @@ test("renders independent spindle metrics with units and provenance", () => {
   assert.equal((svg.match(/class="tile"/g) || []).length, 3);
 });
 
-test("does not invent missing metrics or include unrelated specifications", () => {
+test("preserves explicitly supplied source ranges and dual ratings verbatim", () => {
+  const svg = buildCncSpindleProfileSvg({
+    records: [
+      { id: "okuma", model: "MU-S600V", specifications: [
+        { name: "Spindle speed", value: "50–12,000", unit: "min⁻¹", sourceId: "src-0022", provenance: { verificationStatus: "source_linked_unverified" } },
+        { name: "Spindle motor power", value: "15/11", unit: "kW", sourceId: "src-0022" }
+      ] }
+    ]
+  });
+  assert.match(svg, /50–12,000 min⁻¹/);
+  assert.match(svg, /15\/11 kW/);
+  assert.match(svg, /src-0022/);
+  assert.match(svg, /source_linked_unverified/);
+});
+
+test("does not invent missing metrics or include unrelated or invalid claims", () => {
   const svg = buildCncSpindleProfileSvg({
     records: [{ id: "m", model: "M", specifications: [
       { name: "Tool changer capacity", value: 30, unit: "tools" },
-      { name: "Maximum spindle speed", value: "12000", unit: "rpm" }
+      { name: "Maximum spindle speed", value: "   ", unit: "rpm" },
+      { name: "Maximum spindle torque", value: {}, unit: "Nm" },
+      { name: "Spindle power", value: 20, unit: "" }
     ] }]
   });
   assert.equal(svg, null);
