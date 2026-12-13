@@ -11,6 +11,7 @@ const METRICS = [
   { id: "power", label: "Spindle power", aliases: ["maximum spindle power", "spindle motor power"] },
   { id: "torque", label: "Spindle torque", aliases: ["maximum spindle torque", "spindle torque"] }
 ];
+const NUMERIC_RANGE = /^[0-9][0-9,. ]*(?:[–—-][0-9][0-9,. ]*)?(?:\/[0-9][0-9,. ]*)?$/;
 
 /**
  * Display spindle claims as independent metric tiles.
@@ -26,9 +27,10 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
       const claim = specifications.find((item) =>
         metric.aliases.includes(String(item?.name ?? "").trim().toLowerCase())
       );
-      const displayValue = typeof claim?.value === "number" && Number.isFinite(claim.value)
+      const displayValue = typeof claim?.value === "number" && Number.isFinite(claim.value) && claim.value > 0
         ? String(claim.value)
-        : typeof claim?.value === "string" && claim.value.trim().length <= 48
+        : typeof claim?.value === "string" && claim.value.trim().length <= 48 &&
+          NUMERIC_RANGE.test(claim.value.trim()) && /[0-9]/.test(claim.value)
           ? claim.value.trim()
           : "";
       if (!claim || !displayValue || typeof claim.unit !== "string" || !claim.unit.trim()) return [];
@@ -80,7 +82,7 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
 
   return `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="spindle-title spindle-desc">
     <title id="spindle-title">CNC spindle capability profiles</title>
-    <desc id="spindle-desc">Independent spindle speed, power and torque claims per machine. Numeric values and explicitly supplied text ranges are shown without conversion; each preserves its unit, source and verification state.</desc>
+    <desc id="spindle-desc">Positive spindle speed, power and torque claims per machine. Numeric values and explicitly supplied numeric ranges are shown without conversion; each preserves its unit, source and verification state.</desc>
     <style>
       .model{fill:#eff7ff;font:600 15px system-ui,sans-serif}.config{fill:#9bb5c9;font:11px system-ui,sans-serif}
       .tile{fill:#102a40;stroke:#426985;stroke-width:1.2}.metric{fill:#a9c8dd;font:12px system-ui,sans-serif}
