@@ -75,3 +75,20 @@ test("format renderers independently enforce PUBLIC_DISPLAY permission", async (
     /PUBLIC_DISPLAY_RIGHTS_REQUIRED/,
   );
 });
+
+test("explicit legacy specification-dashboard format remains supported", async () => {
+  const engine = createVisualIntelligenceEngine({
+    presentationTypes: types,
+    renderers: createRoboscopiaVisualRenderers(),
+  });
+  const selection = engine.select({ objectType: "cnc-machine", data });
+  const result = await engine.render({
+    selection,
+    presentationTypeId: "technical-specification",
+    formatId: "specification-dashboard",
+    data,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.artifact.formatId, "specification-dashboard");
+  assert.equal(result.artifact.contentType, "text/html");
+});
