@@ -11,11 +11,14 @@ test("vendored Apache ECharts runtime matches pinned upstream bytes and license"
   const license = await readFile(new URL("LICENSE", root), "utf8");
   const notice = await readFile(new URL("NOTICE", root), "utf8");
   const upstream = await readFile(new URL("UPSTREAM.md", root), "utf8");
+  const d3License = await readFile(new URL("licenses/LICENSE-d3", root), "utf8");
   const digest = createHash("sha256").update(runtime).digest("hex");
 
   assert.equal(digest, expectedSha256, "vendored ECharts bytes must match the pinned SHA-256");
   assert.match(runtime.toString("utf8"), /version="6\.1\.0"/);
   assert.match(license, /Apache License\s+Version 2\.0/);
   assert.match(notice, /Apache ECharts/);
+  assert.match(d3License, /Copyright/);
+  assert.match(d3License, /MIT License/);
   assert.match(upstream, new RegExp(expectedSha256));
 });
