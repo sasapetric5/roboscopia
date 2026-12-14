@@ -9,7 +9,7 @@ const joint = (id, index) => ({
 const valid = {
   configurationId: "robot-cfg-1",
   validatedGeometry: {
-    validationStatus: "validated", sha256: "a".repeat(64), sourceId: "cad-src",
+    validationStatus: "validated", bytes: new TextEncoder().encode("roboscopia-cad-geometry-fixture-v1"), sha256: "644a21dbbe4c432ef6cf3ac3f3e45f4f0e49d9a3a42928ae7d7e990ae6672bcd", sourceId: "cad-src",
     evidenceRef: "cad-evidence", rights: { decisionRef: "rights-1", permissions: { PUBLIC_DISPLAY: true } },
   },
   kinematicModel: {
@@ -33,6 +33,17 @@ test("complete configuration-bound evidence reaches ready-for-review, never publ
   assert.equal(result.status, "ready_for_review");
   assert.equal(result.publicationAllowed, false);
   assert.equal(result.axisCount, 2);
+});
+
+test("geometry SHA-256 is recomputed from exact artifact bytes", () => {
+  const matching = evaluateDigitalTwinReadiness(valid);
+  assert.equal(matching.ready, true);
+  const mismatched = structuredClone(valid);
+  mismatched.validatedGeometry.bytes = new TextEncoder().encode("different-cad-bytes");
+  assert.ok(evaluateDigitalTwinReadiness(mismatched).blockers.includes("GEOMETRY_SHA256_MISMATCH"));
+  const missing = structuredClone(valid);
+  delete missing.validatedGeometry.bytes;
+  assert.ok(evaluateDigitalTwinReadiness(missing).blockers.includes("GEOMETRY_BYTES_MISSING_OR_INVALID"));
 });
 
 test("mismatched configuration, unverified joint, missing rights and geometry hash block readiness", () => {
