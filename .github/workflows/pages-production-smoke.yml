@@ -67,8 +67,8 @@ jobs:
         run: node scripts/check-pages-production.mjs
 
   preview-browser-acceptance:
-    if: github.event_name == 'pull_request' && github.event.pull_request.number == 15
-    name: Verify CNC Preview page, data, SVG, SR/EN and mobile layout
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 18
+    name: Verify CNC Workspace Preview, spindle, motion, SR/EN and mobile layout
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -88,5 +88,5 @@ jobs:
 
       - name: Wait for and test Cloudflare Preview in desktop and mobile viewports
         env:
-          PREVIEW_BASE_URL: https://staging-cnc-process-workflow.roboscopia-dpw.pages.dev
-        run: node scripts/check-cnc-workflow-preview.mjs
+          PREVIEW_BASE_URL: https://staging-cnc-workspace-spindl.roboscopia-dpw.pages.dev
+        run: node scripts/check-cnc-workspace-preview.mjs
