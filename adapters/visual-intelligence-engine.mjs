@@ -114,12 +114,14 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
       if (!OBJECT_TYPES.has(objectType) || !isObject(data)) return { ok: false, code: "INVALID_VISUAL_SELECTION_INPUT" };
       const publicationRights = data.publicationRights ?? data.contentRights ?? {};
       const publicationDecisionRef = publicationRights.decisionRef ?? data.publicationRightsDecisionRef;
+      const publicDisplayAllowed = publicationRights.permissions?.PUBLIC_DISPLAY === true && present(publicationDecisionRef);
       const presentations = presentationTypes.filter(type => type.objectTypes.includes(objectType)).map(type => {
         const missing = type.requiredData.filter(key => !requirementAvailable(key, data));
         const renderer = renderers[type.id] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
         const geometryRightsBlocked = type.id === "mechanical-assembly" &&
           present(data.geometryAsset) && !assetAllowed(data.geometryAsset);
-        const status = missing.length ? "missing_data" : geometryRightsBlocked ? "blocked_rights" :
+        const publicationRightsBlocked = type.id === "technical-specification" && !publicDisplayAllowed;
+        const status = missing.length ? "missing_data" : publicationRightsBlocked || geometryRightsBlocked ? "blocked_rights" :
           typeof renderer === "function" ? "renderer_available" : "contract_only";
         return { id: type.id, title: type.title, formatIds: [...type.formatIds], status, missingData: missing, selectionRule: type.selectionRule };
       });
