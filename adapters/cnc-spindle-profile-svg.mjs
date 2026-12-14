@@ -19,6 +19,8 @@ const NUMERIC_RANGE = /^[0-9][0-9,. ]*(?:[–—-][0-9][0-9,. ]*)?(?:\/[0-9][0-9
  */
 export function buildCncSpindleProfileSvg(catalog, options = {}) {
   const records = Array.isArray(catalog?.records) ? catalog.records : [];
+  const sr = options.language === "sr";
+  const labels = sr ? { speed: "Brzina vretena", power: "Snaga vretena", torque: "Obrtni moment vretena", title: "Profili karakteristika CNC vretena", desc: "Pozitivne vrednosti brzine, snage i obrtnog momenta vretena po mašini. Vrednosti i eksplicitni opsezi prikazani su bez konverzije; jedinica, izvor i status provere ostaju sačuvani." } : { speed: "Spindle speed", power: "Spindle power", torque: "Spindle torque", title: "CNC spindle capability profiles", desc: "Positive spindle speed, power and torque claims per machine. Numeric values and explicitly supplied numeric ranges are shown without conversion; each preserves its unit, source and verification state." };
   const profiles = records.map((record) => {
     const manufacturer = catalog.manufacturers?.find((item) => item.id === record?.manufacturerId)?.name
       ?? record?.manufacturerId ?? "Manufacturer unspecified";
