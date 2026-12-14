@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   buildTechnicalInfographicSvg,
   buildTechnicalReportPdf,
@@ -111,4 +115,25 @@ test("missing units are labelled rather than inferred or silently converted", ()
     data: { ...base, specifications: [{ ...base.specifications[0], unit: undefined }] },
   });
   assert.match(result.content, /unit_not_specified/);
+});
+
+test("generated PDF is readable by Poppler and preserves claim provenance as selectable text", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "roboscopia-report-"));
+  const path = join(directory, "technical-report.pdf");
+  try {
+    const result = buildTechnicalReportPdf({ data: base, generatedAt: "2026-12-14T00:00:00.000Z" });
+    await writeFile(path, result.content);
+    const info = spawnSync("pdfinfo", [path], { encoding: "utf8" });
+    assert.equal(info.status, 0, info.stderr || "pdfinfo must parse the generated PDF");
+    assert.match(info.stdout, /Pages:\s+1/);
+    const extracted = spawnSync("pdftotext", [path, "-"], { encoding: "utf8" });
+    assert.equal(extracted.status, 0, extracted.stderr || "pdftotext must extract the generated PDF");
+    assert.match(extracted.stdout, /Haas VF-2SS/);
+    assert.match(extracted.stdout, /X-axis travel/);
+    assert.match(extracted.stdout, /src-0021/);
+    assert.match(extracted.stdout, /source_linked_unverified/);
+    assert.match(extracted.stdout, /PUBLIC_DISPLAY decision/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
