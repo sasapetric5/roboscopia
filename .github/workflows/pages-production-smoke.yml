@@ -7,7 +7,7 @@ on:
       - "*.html"
       - "**/*.html"
       - "scripts/check-pages-production.mjs"
-      - "scripts/check-cnc-workflow-preview.mjs"
+      - "scripts/check-cnc-workflow-preview.mjs"\n      - "scripts/check-cnc-workspace-preview.mjs"\n      - "adapters/cnc-workspace-viewer.mjs"\n      - "adapters/cnc-spindle-profile-svg.mjs"\n      - "adapters/cnc-motion-preview.mjs"
       - "data/cnc-process-workflows.json"
       - "adapters/process-workflow-svg.mjs"
       - ".github/workflows/pages-production-smoke.yml"
