@@ -20,7 +20,7 @@ test("selection preserves source, units, configuration and verification state", 
   assert.deepEqual(result.provenance.sourceReferences, ["source-1"]);
   assert.deepEqual(result.provenance.units, ["kg"]);
   assert.equal(result.provenance.claimVerificationStates[0].status, "source_linked_unverified");
-  assert.ok(result.presentations.some(item => item.id === "technical-specification" && item.status === "contract_only"));
+  assert.ok(result.presentations.some(item => item.id === "technical-specification" && item.status === "blocked_rights"));
   assert.ok(result.presentations.some(item => item.id === "digital-twin" && item.status === "missing_data"));
 });
 
@@ -44,8 +44,12 @@ test("renderer returns a provenance envelope without publishing", async () => {
   const engine = createVisualIntelligenceEngine({ presentationTypes: types, renderers: {
     "technical-specification": async () => ({ contentType: "image/svg+xml", content: "<svg/>" }),
   }});
-  const selection = engine.select({ objectType: "robot", data: base });
-  const result = await engine.render({ selection, presentationTypeId: "technical-specification", data: base });
+  const authorizedData = {
+    ...base,
+    publicationRights: { decisionRef: "rights-1", permissions: { PUBLIC_DISPLAY: true } },
+  };
+  const selection = engine.select({ objectType: "robot", data: authorizedData });
+  const result = await engine.render({ selection, presentationTypeId: "technical-specification", data: authorizedData });
   assert.equal(result.ok, true);
   assert.deepEqual(result.artifact.sourceReferences, ["source-1"]);
   assert.equal(result.artifact.units[0], "kg");
@@ -65,4 +69,13 @@ test("text and infographic channels require a separate PUBLIC_DISPLAY rights dec
   assert.equal(withRights.channels.find(x => x.id === "text").status, "eligible");
   assert.equal(withRights.channels.find(x => x.id === "infographics").status, "eligible");
   assert.ok(withRights.provenance.rightsDecisionRefs.includes("text-rights-1"));
+});
+
+test("technical specification presentation is blocked without record-level PUBLIC_DISPLAY clearance", () => {
+  const engine = createVisualIntelligenceEngine({
+    presentationTypes: types,
+    renderers: { "technical-specification": () => ({ contentType: "text/html", content: "<p/>" }) },
+  });
+  const selection = engine.select({ objectType: "robot", data: base });
+  assert.equal(selection.presentations.find(item => item.id === "technical-specification").status, "blocked_rights");
 });

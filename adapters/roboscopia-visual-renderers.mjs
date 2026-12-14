@@ -1,5 +1,6 @@
 import { buildTechnicalDiagramSvg } from "./technical-diagram-svg.mjs";
 import { buildProcessWorkflowSvg } from "./process-workflow-svg.mjs";
+import { buildTechnicalInfographicSvg, buildTechnicalReportPdf } from "./technical-report-artifacts.mjs";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -34,6 +35,8 @@ function renderGraph(graph, fallbackTitle) {
 export function createRoboscopiaVisualRenderers() {
   return Object.freeze({
     "technical-specification": renderSpecification,
+    "technical-specification-pdf": ({ data }) => buildTechnicalReportPdf({ data }),
+    "technical-infographic-svg": ({ data }) => buildTechnicalInfographicSvg({ data }),
     "system-architecture": ({ data }) => renderGraph(data.systemGraph, "System architecture"),
     "connectivity-and-signal-flow": ({ data }) => renderGraph(data.signalGraph, "Connectivity and signal flow"),
     "process-workflow": ({ data }) => {

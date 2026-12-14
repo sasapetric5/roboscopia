@@ -8,7 +8,9 @@
       "id": "technical-specification",
       "title": "Technical specification dashboard",
       "formatIds": [
-        "specification-dashboard"
+        "specification-dashboard",
+        "technical-specification-pdf",
+        "technical-infographic-svg"
       ],
       "objectTypes": [
         "robot",
@@ -24,7 +26,7 @@
         "sourceId"
       ],
       "selectionRule": "Show sourced values with units and verification labels; omit unavailable fields.",
-      "generatorStatus": "contract_only"
+      "generatorStatus": "html_pdf_and_svg_renderers_available"
     },
     {
       "id": "product-comparison",
@@ -474,8 +476,8 @@
   "generationStatus": {
     "registryAndContracts": "planned_or_partially_registered",
     "automaticSelector": "not_implemented",
-    "renderers": "not_implemented",
+    "renderers": "partially_implemented",
     "contentChannelPipelines": "not_implemented",
-    "note": "This file defines the target contract. It does not assert that generators, acquisition executors or frontend renderers are shipped."
+    "note": "The technical specification HTML, PDF dossier and SVG infographic renderers are implemented; other presentation types remain governed by their individual contracts and renderer availability."
   }
 }

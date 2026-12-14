@@ -114,12 +114,14 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
       if (!OBJECT_TYPES.has(objectType) || !isObject(data)) return { ok: false, code: "INVALID_VISUAL_SELECTION_INPUT" };
       const publicationRights = data.publicationRights ?? data.contentRights ?? {};
       const publicationDecisionRef = publicationRights.decisionRef ?? data.publicationRightsDecisionRef;
+      const publicDisplayAllowed = publicationRights.permissions?.PUBLIC_DISPLAY === true && present(publicationDecisionRef);
       const presentations = presentationTypes.filter(type => type.objectTypes.includes(objectType)).map(type => {
         const missing = type.requiredData.filter(key => !requirementAvailable(key, data));
         const renderer = renderers[type.id] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
         const geometryRightsBlocked = type.id === "mechanical-assembly" &&
           present(data.geometryAsset) && !assetAllowed(data.geometryAsset);
-        const status = missing.length ? "missing_data" : geometryRightsBlocked ? "blocked_rights" :
+        const publicationRightsBlocked = type.id === "technical-specification" && !publicDisplayAllowed;
+        const status = missing.length ? "missing_data" : publicationRightsBlocked || geometryRightsBlocked ? "blocked_rights" :
           typeof renderer === "function" ? "renderer_available" : "contract_only";
         return { id: type.id, title: type.title, formatIds: [...type.formatIds], status, missingData: missing, selectionRule: type.selectionRule };
       });
@@ -142,23 +144,30 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
         },
       };
     },
-    async render({ selection, presentationTypeId, data } = {}) {
+    async render({ selection, presentationTypeId, formatId, data } = {}) {
       if (!selection?.ok || !isObject(data)) return { ok: false, code: "INVALID_VISUAL_RENDER_INPUT" };
       const candidate = selection.presentations.find(item => item.id === presentationTypeId);
       if (!candidate) return { ok: false, code: "PRESENTATION_NOT_SELECTED" };
       if (candidate.status !== "renderer_available") return { ok: false, code: candidate.status.toUpperCase(), missingData: candidate.missingData };
       const type = presentationTypes.find(item => item.id === presentationTypeId);
-      const renderer = renderers[presentationTypeId] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
+      if (formatId && !type.formatIds.includes(formatId)) return { ok: false, code: "FORMAT_NOT_SUPPORTED" };
+      const renderer = formatId
+        ? renderers[formatId] || (formatId === type.formatIds[0] ? renderers[presentationTypeId] : undefined)
+        : renderers[presentationTypeId] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
+      if (typeof renderer !== "function") return { ok: false, code: "FORMAT_RENDERER_UNAVAILABLE" };
       const rendered = await renderer({ data, objectId: selection.objectId, configurationId: selection.configurationId });
       return { ok: true, artifact: {
         schemaVersion: "1.0.0", objectId: selection.objectId, configurationId: selection.configurationId,
-        presentationTypeId, formatIds: [...type.formatIds], rendererVersion: "1.0.0",
+        presentationTypeId, formatId: formatId ?? type.formatIds.find(id => renderers[id] === renderer) ?? presentationTypeId,
+        formatIds: [...type.formatIds], rendererVersion: "1.1.0",
         sourceReferences: selection.provenance.sourceReferences,
         claimVerificationStates: selection.provenance.claimVerificationStates,
         units: selection.provenance.units, dataSnapshotHash: selection.provenance.dataSnapshotHash,
         rightsDecisionRefs: selection.provenance.rightsDecisionRefs,
         contentType: rendered?.contentType ?? "application/octet-stream",
         content: rendered?.content ?? rendered,
+        sha256: rendered?.sha256 ?? null,
+        manifest: rendered?.manifest ?? null,
       }};
     },
   });
