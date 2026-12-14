@@ -4,7 +4,7 @@ const MAX_CLAIMS = 100;
 const MAX_FIELD_LENGTH = 1000;
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonBlank = value => typeof value === "string" && value.trim().length > 0;
-const scalar = value => typeof value === "string" || (typeof value === "number" && Number.isFinite(value));
+const scalar = value => (typeof value === "string" && value.trim().length > 0) || (typeof value === "number" && Number.isFinite(value));
 
 function canonical(value) {
   if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
@@ -58,9 +58,11 @@ function prepare(data, generatedAt) {
     ...(Array.isArray(data.sourceReferences) ? data.sourceReferences.filter(nonBlank) : []),
     ...claims.map(claim => claim.sourceId),
   ])].sort();
+  const model = data.model ?? data.title ?? data.name ?? "Technical report";
+  if (!nonBlank(model)) throw new TypeError("REPORT_MODEL_NAME_REQUIRED");
   const snapshot = {
     objectId: data.id ?? null,
-    model: data.model ?? data.title ?? data.name ?? "Technical report",
+    model,
     configurationId: data.configurationId,
     claims,
     sources,
@@ -227,7 +229,10 @@ export function buildTechnicalReportPdf({ data, generatedAt = new Date().toISOSt
     commands = [];
     pages.push(commands);
     y = 790;
-    if (continuation) addText("Technical report - continued", 44, y, 9, true);
+    if (continuation) {
+      addText("Technical report - continued", 44, y, 9, true);
+      addText("Configuration: " + prepared.configurationId, 44, y, 8);
+    }
     else {
       addText(prepared.model, 44, y, 19, true);
       addText("Configuration: " + prepared.configurationId, 44, y, 10);
