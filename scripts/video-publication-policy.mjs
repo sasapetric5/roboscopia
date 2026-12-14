@@ -154,3 +154,5 @@ export function evaluateVideoPublicationScope({
 }
 
 export const VIDEO_PUBLICATION_POLICY_VERSION = VERSION;
+
+export const VIDEO_PUBLICATION_OPERATIONS = Object.freeze(Object.keys(OPERATIONS));

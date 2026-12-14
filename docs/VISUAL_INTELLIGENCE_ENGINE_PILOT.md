@@ -1,6 +1,6 @@
 # Visual Intelligence Engine pilot
 
-This pilot composes the canonical 18 presentation-type contract and the 31 lower-level format registry with a shared selector and dependency-free renderers.
+This pilot composes the canonical 18 presentation-type contract and the 33 lower-level format registry with a shared selector and dependency-free report/diagram renderers plus the pinned local ECharts runtime.
 
 - \`loadRoboscopiaVisualIntelligenceEngine()\` loads the canonical presentation registry and composes the shared engine with built-in renderers.
 - One canonical record feeds presentation selection and renderer calls.
@@ -12,6 +12,6 @@ This pilot composes the canonical 18 presentation-type contract and the 31 lower
 
 The initial built-in renderer set covers technical specifications, system architecture, connectivity/signal flow and process workflow. Other types remain contract-only until their data-specific renderers are implemented and tested.
 
-Deferred: ECharts integration and the remaining chart families, CNC axis/spindle/workspace page integration, 3D/digital twin, video processing, PDF report generation and frontend integration of all 18 types.
+Deferred: remaining chart-family page integrations, 3D/digital twin, video codec probing/transcoding/thumbnails, storage/playback integration and frontend integration of all 18 types.
 
-No new runtime dependency, paid service, Worker binding, Cloudflare configuration or production deployment is introduced.
+ECharts is vendored locally with upstream licensing and a pinned SHA-256; there is no CDN dependency. PDF/SVG generation uses Node standard libraries. No paid service, Worker binding, Cloudflare configuration or production deployment is introduced.
