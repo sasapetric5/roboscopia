@@ -1,6 +1,7 @@
 import { buildTechnicalDiagramSvg } from "./technical-diagram-svg.mjs";
 import { buildProcessWorkflowSvg } from "./process-workflow-svg.mjs";
 import { buildTechnicalInfographicSvg, buildTechnicalReportPdf } from "./technical-report-artifacts.mjs";
+import { buildKinematicChainSvg } from "./kinematic-readiness.mjs";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -39,6 +40,10 @@ export function createRoboscopiaVisualRenderers() {
     "technical-infographic-svg": ({ data }) => buildTechnicalInfographicSvg({ data }),
     "system-architecture": ({ data }) => renderGraph(data.systemGraph, "System architecture"),
     "connectivity-and-signal-flow": ({ data }) => renderGraph(data.signalGraph, "Connectivity and signal flow"),
+    "kinematic-structure": ({ data }) => ({
+      contentType: "image/svg+xml",
+      content: buildKinematicChainSvg(data.kinematicModel ?? {}),
+    }),
     "process-workflow": ({ data }) => {
       if (!data.workflow) throw new TypeError("A documented process workflow is required.");
       return { contentType: "image/svg+xml", content: buildProcessWorkflowSvg(data.workflow) };
