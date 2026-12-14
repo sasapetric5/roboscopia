@@ -70,8 +70,15 @@ test("format renderers independently enforce PUBLIC_DISPLAY permission", async (
     publicationRights: { decisionRef: "rights-1", permissions: { PROCESS: true } },
   };
   const selection = engine.select({ objectType: "cnc-machine", data: blocked });
-  await assert.rejects(
-    engine.render({ selection, presentationTypeId: "technical-specification", formatId: "technical-specification-pdf", data: blocked }),
+  assert.equal(selection.presentations.find(item => item.id === "technical-specification").status, "blocked_rights");
+  const result = await engine.render({
+    selection, presentationTypeId: "technical-specification",
+    formatId: "technical-specification-pdf", data: blocked,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "BLOCKED_RIGHTS");
+  assert.throws(
+    () => createRoboscopiaVisualRenderers()["technical-specification-pdf"]({ data: blocked }),
     /PUBLIC_DISPLAY_RIGHTS_REQUIRED/,
   );
 });
