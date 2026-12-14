@@ -31,7 +31,7 @@ Missing source or verification metadata blocks generation. Values, units, source
 
 ## Artifact integrity
 
-Each generator returns the content, MIME type, SHA-256 digest, and a JSON manifest. The manifest includes:
+Each generator returns the content, MIME type, SHA-256 digest, and a JSON manifest. Given the same input and the same explicit `generatedAt` timestamp, the output bytes and hashes are reproducible. The input data snapshot hash is stable independently of the generation timestamp. The manifest includes:
 - object and configuration identity;
 - sorted source references;
 - per-claim source, locator and verification status;
