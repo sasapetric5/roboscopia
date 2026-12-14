@@ -1,13 +1,24 @@
 # ECharts visualization adapter
 
-This adapter defines the Roboscopia boundary for Apache ECharts without introducing a CDN dependency or silently loading a third-party script at runtime.
+Roboscopia uses Apache ECharts as a locally served visualization runtime. The browser does not fetch ECharts from a third-party CDN.
 
-## Current integration stage
+## Pinned runtime
 
-- Apache ECharts 6.1.0 is the reviewed upstream target; upstream declares Apache-2.0.
-- The adapter accepts an explicitly supplied ECharts instance. It does not download code, access a CDN, or alter the static Pages build.
-- Until a locally vendored, license-attributed distribution is added, the adapter renders a safe accessible data-table fallback.
-- The production bundle is intentionally not claimed as delivered in this stage.
+- Upstream: Apache ECharts 6.1.0
+- Source tag: https://github.com/apache/echarts/tree/6.1.0
+- Distribution: upstream `dist/echarts.min.js`, copied without local edits
+- Runtime SHA-256: `b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0`
+- Main license and attribution: `vendor/echarts/LICENSE`, `vendor/echarts/NOTICE`
+- Bundled D3 license: `vendor/echarts/licenses/LICENSE-d3`
+- Exact source and digest record: `vendor/echarts/UPSTREAM.md`
+
+The repository test suite verifies the pinned runtime bytes, release version, and license files. Do not replace or minify the distribution without updating the source record, digest, and review.
+
+## Integration
+
+The CNC Workspace page loads `vendor/echarts/echarts.min.js` locally and passes the runtime to `mountEChartsVisualization`. Its live chart uses only the Haas VF-2SS X/Y/Z travel claims when all three values have numeric values, the same unit, one machine configuration, and source + verification metadata. The current catalog status remains `source_linked_unverified`; the chart does not imply independent verification.
+
+If the runtime is unavailable, the adapter renders a semantic HTML data table. The chart panel also displays the configuration ID, source IDs, and verification statuses.
 
 ## Supported chart contracts
 
@@ -20,14 +31,8 @@ All chart rows must retain source IDs and verification states. `source_linked_un
 
 ## Rendering and accessibility
 
-The ECharts instance is initialized with the SVG renderer. If no instance is supplied, a semantic HTML table is rendered instead. This is an intentional offline-safe fallback, not a claim that ECharts itself has already been bundled into the website.
+The ECharts instance is initialized with the SVG renderer and ARIA enabled. If no instance is supplied, a semantic HTML table is rendered instead. The CNC chart uses a resize observer and disposes the chart when the page rerenders.
 
 ## License and attribution
 
-Apache ECharts is a third-party project maintained by the Apache Software Foundation and is licensed under Apache License 2.0. The adapter code in this repository is original integration code; no ECharts source or compiled distribution is copied in this change.
-
-Upstream:
-- https://github.com/apache/echarts
-- https://echarts.apache.org/en/handbook/en/basics/import/
-
-Before vendoring a distribution, include the exact upstream LICENSE and NOTICE files, pinned version, upstream URL, SHA-256, and a reproducible build/import record.
+Apache ECharts is maintained by the Apache Software Foundation and is licensed under Apache License 2.0. The upstream LICENSE, NOTICE, and bundled D3 license are retained alongside the runtime. This change does not add a paid service, CDN dependency, or new backend.
