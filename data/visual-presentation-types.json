@@ -1,0 +1,481 @@
+{
+  "schemaVersion": "1.0.0",
+  "title": "Roboscopia Visual Intelligence — canonical presentation types and output channels",
+  "status": "design_contract",
+  "canonicalPresentationTypeCount": 18,
+  "presentationTypes": [
+    {
+      "id": "technical-specification",
+      "title": "Technical specification dashboard",
+      "formatIds": [
+        "specification-dashboard"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory",
+        "system"
+      ],
+      "requiredData": [
+        "specifications",
+        "configurationId",
+        "sourceId"
+      ],
+      "selectionRule": "Show sourced values with units and verification labels; omit unavailable fields.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "product-comparison",
+      "title": "Product and configuration comparison",
+      "formatIds": [
+        "comparison-matrix"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory"
+      ],
+      "requiredData": [
+        "specifications",
+        "configurationId",
+        "sourceId"
+      ],
+      "selectionRule": "Compare only compatible configurations and equivalent units.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "capability-profile",
+      "title": "Capability and capability radar",
+      "formatIds": [
+        "radar-profile"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling"
+      ],
+      "requiredData": [
+        "normalizedMetrics",
+        "normalizationMethod",
+        "sourceId"
+      ],
+      "selectionRule": "Require comparable dimensions and disclose normalization method.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "performance-analysis",
+      "title": "Performance and reliability analysis",
+      "formatIds": [
+        "performance-curves",
+        "performance-heatmap",
+        "statistical-distribution",
+        "pareto-analysis",
+        "reliability-curve"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "system"
+      ],
+      "requiredData": [
+        "measuredSeriesOrSamples",
+        "units",
+        "conditions",
+        "sourceId"
+      ],
+      "selectionRule": "Use only sourced measurements; retain sample size, conditions and method.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "precision-and-surface-quality",
+      "title": "Precision, tolerance and surface quality",
+      "formatIds": [
+        "tolerance-envelope",
+        "surface-finish-comparison"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling"
+      ],
+      "requiredData": [
+        "metric",
+        "unit",
+        "conditions",
+        "sourceId"
+      ],
+      "selectionRule": "Keep accuracy, repeatability, resolution and roughness metrics distinct.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "mechanical-assembly",
+      "title": "Mechanical assembly and internal structure",
+      "formatIds": [
+        "exploded-view",
+        "cutaway-section"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory"
+      ],
+      "requiredData": [
+        "partsList",
+        "componentLabels",
+        "licensedCADOrOriginalVector"
+      ],
+      "selectionRule": "Use rights-cleared geometry or label generated reconstruction as explanatory.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "kinematic-structure",
+      "title": "Kinematic chain and degrees of freedom",
+      "formatIds": [
+        "kinematic-chain"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component"
+      ],
+      "requiredData": [
+        "jointTypes",
+        "axisCount",
+        "coordinateFrames",
+        "configurationId"
+      ],
+      "selectionRule": "Require configuration-bound axis and joint data.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "workspace-and-reach",
+      "title": "Workspace, reach and machine envelope",
+      "formatIds": [
+        "workspace-envelope"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component"
+      ],
+      "requiredData": [
+        "jointLimits",
+        "linkGeometry",
+        "configurationId"
+      ],
+      "selectionRule": "Require validated geometry and limits; simulations must be labelled.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "system-architecture",
+      "title": "System architecture and component blocks",
+      "formatIds": [
+        "system-block-diagram"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system",
+        "component"
+      ],
+      "requiredData": [
+        "components",
+        "interfaces",
+        "sourceId"
+      ],
+      "selectionRule": "Display only documented components and interfaces.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "connectivity-and-signal-flow",
+      "title": "Connectivity, network and signal flow",
+      "formatIds": [
+        "signal-flow",
+        "network-topology"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system"
+      ],
+      "requiredData": [
+        "nodesOrSignals",
+        "linksOrInterfaces",
+        "protocols",
+        "sourceId"
+      ],
+      "selectionRule": "Do not expose credentials or sensitive network addresses.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "process-workflow",
+      "title": "Operational and manufacturing process workflow",
+      "formatIds": [
+        "workflow-process",
+        "machining-process"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system",
+        "tooling",
+        "accessory"
+      ],
+      "requiredData": [
+        "steps",
+        "inputs",
+        "outputs",
+        "conditions"
+      ],
+      "selectionRule": "Distinguish documented instructions from explanatory process summaries.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "safety-and-control-logic",
+      "title": "Safety zones, states and decision logic",
+      "formatIds": [
+        "safety-zones",
+        "state-machine",
+        "decision-tree"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system"
+      ],
+      "requiredData": [
+        "manufacturerSafetyDocsOrStateData",
+        "configurationId",
+        "sourceId"
+      ],
+      "selectionRule": "Never substitute for risk assessment, certified safety documents or validated operating instructions.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "cnc-machine-layout",
+      "title": "CNC axes, spindle and tool magazine",
+      "formatIds": [
+        "machine-axis-map",
+        "tool-magazine-map"
+      ],
+      "objectTypes": [
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory"
+      ],
+      "requiredData": [
+        "axisNamesOrSpindleData",
+        "travelOrMagazineData",
+        "configurationId"
+      ],
+      "selectionRule": "Preserve machine configuration and axis naming.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "industry-applications",
+      "title": "Industry and geographic application map",
+      "formatIds": [
+        "application-map",
+        "geospatial-application-map"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system"
+      ],
+      "requiredData": [
+        "industryTaxonomy",
+        "applicationEvidence",
+        "locationPrecision"
+      ],
+      "selectionRule": "Only map evidenced applications and permitted location data.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "lifecycle-and-maintenance",
+      "title": "Lifecycle and maintenance roadmap",
+      "formatIds": [
+        "lifecycle-timeline",
+        "maintenance-roadmap"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory",
+        "system"
+      ],
+      "requiredData": [
+        "maintenanceSchedule",
+        "serviceEvidence",
+        "configurationId"
+      ],
+      "selectionRule": "Intervals and tasks must be source-backed and configuration-specific.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "media-storyboard",
+      "title": "Rights-cleared media storyboard",
+      "formatIds": [
+        "media-storyboard"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "tooling",
+        "accessory",
+        "system"
+      ],
+      "requiredData": [
+        "assetId",
+        "sha256",
+        "license",
+        "attribution",
+        "operationPermissions"
+      ],
+      "selectionRule": "Each asset must pass operation-specific acquisition, storage and display rights checks.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "digital-twin",
+      "title": "Interactive digital twin",
+      "formatIds": [
+        "digital-twin"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "component",
+        "system"
+      ],
+      "requiredData": [
+        "validatedGeometry",
+        "kinematicModel",
+        "simulationAssumptions",
+        "configurationId"
+      ],
+      "selectionRule": "Label simulation assumptions, model version and limitations; no safety certification claim.",
+      "generatorStatus": "contract_only"
+    },
+    {
+      "id": "resource-flow-analysis",
+      "title": "Material, energy and information flow",
+      "formatIds": [
+        "sankey-flow"
+      ],
+      "objectTypes": [
+        "robot",
+        "cnc-machine",
+        "system",
+        "process"
+      ],
+      "requiredData": [
+        "nodes",
+        "flows",
+        "quantity",
+        "unit",
+        "measurementBasis"
+      ],
+      "selectionRule": "Flow widths require compatible units and a disclosed measurement basis.",
+      "generatorStatus": "contract_only"
+    }
+  ],
+  "contentChannels": [
+    {
+      "id": "text",
+      "title": "Text",
+      "purpose": "Technical descriptions, summaries, structured facts and contextual explanations.",
+      "rightsRequired": true,
+      "provenanceRequired": true
+    },
+    {
+      "id": "images",
+      "title": "Images",
+      "purpose": "Photographs, diagrams, drawings and image galleries.",
+      "rightsRequired": true,
+      "assetHashRequired": true,
+      "provenanceRequired": true
+    },
+    {
+      "id": "video",
+      "title": "Video",
+      "purpose": "Demonstrations, operating sequences, tutorials and video excerpts.",
+      "rightsRequired": true,
+      "assetHashRequired": true,
+      "provenanceRequired": true
+    },
+    {
+      "id": "pdf",
+      "title": "PDF documents",
+      "purpose": "Original manuals, datasheets, catalogs, certificates and generated reports.",
+      "rightsRequired": true,
+      "assetHashRequired": true,
+      "provenanceRequired": true
+    },
+    {
+      "id": "infographics",
+      "title": "Infographics",
+      "purpose": "Generated visual summaries combining sourced facts, diagrams and explanatory labels.",
+      "rightsRequired": "Generated graphics use sourced data; embedded third-party assets require separate clearance.",
+      "provenanceRequired": true
+    }
+  ],
+  "selectionPolicy": {
+    "automaticSelection": true,
+    "multipleTypesPerObject": true,
+    "multipleChannelsPerObject": true,
+    "selectionInputs": [
+      "objectType",
+      "componentClassification",
+      "configurationId",
+      "availableEvidence",
+      "availableAssets",
+      "units",
+      "verificationStates",
+      "rightsDecisions",
+      "userContext"
+    ],
+    "rules": [
+      "Select only formats whose required data is present and configuration-compatible.",
+      "Generate more than one presentation type when each adds distinct explanatory value.",
+      "Do not fabricate missing values, geometry, measurements, diagrams, photos or video.",
+      "Mark unverified and conflicting claims visibly and preserve their source context.",
+      "Do not acquire, store, display, transform or redistribute an external asset unless the rights gate authorizes that exact operation.",
+      "When a format is ineligible, use a truthful simpler fallback or report that source material is missing.",
+      "All generated outputs retain source references, evidence states, configuration identity, units and rights decision references."
+    ],
+    "fallbackOrder": [
+      "text",
+      "specification-dashboard",
+      "comparison-matrix",
+      "generated-infographic"
+    ],
+    "humanReviewTriggers": [
+      "ambiguous evidence",
+      "configuration mismatch",
+      "unclear rights holder or license",
+      "third-party content embedded in an asset",
+      "commercial or redistribution permission not explicit"
+    ]
+  },
+  "generationStatus": {
+    "registryAndContracts": "planned_or_partially_registered",
+    "automaticSelector": "not_implemented",
+    "renderers": "not_implemented",
+    "contentChannelPipelines": "not_implemented",
+    "note": "This file defines the target contract. It does not assert that generators, acquisition executors or frontend renderers are shipped."
+  }
+}
