@@ -117,6 +117,32 @@
           ],
           "renderer": "SVG Pareto chart",
           "guard": "Requires actual measured data and disclosed sampling period."
+        },
+        {
+          "id": "technical-specification-pdf",
+          "title": "Technical specification PDF dossier",
+          "purpose": "Generate a multi-page, searchable technical report retaining configuration, units, source locators and verification states.",
+          "data": [
+            "specifications",
+            "configurationId",
+            "sourceId",
+            "verificationStatus",
+            "publicationRights"
+          ],
+          "renderer": "Generated PDF with SHA-256 artifact and manifest"
+        },
+        {
+          "id": "technical-infographic-svg",
+          "title": "Technical specification infographic",
+          "purpose": "Generate an accessible vector summary of sourced claims with units, source locators and verification states.",
+          "data": [
+            "specifications",
+            "configurationId",
+            "sourceId",
+            "verificationStatus",
+            "publicationRights"
+          ],
+          "renderer": "Generated SVG with SHA-256 artifact and manifest"
         }
       ]
     },
