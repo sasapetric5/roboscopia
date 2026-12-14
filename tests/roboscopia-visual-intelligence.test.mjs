@@ -6,6 +6,7 @@ test("factory loads the canonical registry and composes the built-in renderers",
   const engine = await loadRoboscopiaVisualIntelligenceEngine();
   const data = {
     id: "robot-pilot", model: "Pilot robot", configurationId: "cfg-1",
+    publicationRights: { decisionRef: "rights-pilot-1", permissions: { PUBLIC_DISPLAY: true } },
     specifications: [{ name: "Payload", value: 14, unit: "kg", sourceId: "source-1", provenance: { verificationStatus: "source_linked_unverified" } }],
   };
   const selection = engine.select({ objectType: "robot", data });
