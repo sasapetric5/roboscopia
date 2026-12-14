@@ -53,8 +53,11 @@ export function buildVideoAssetManifest({
   if (!source || !isRecord(source) || !document || !isRecord(document)) {
     return fail("VIDEO_SOURCE_AND_DOCUMENT_REQUIRED", "An exact canonical source and video document are required.");
   }
-  if (!nonBlank(document.assetId) || !nonBlank(document.id) || document.sourceId !== source.id) {
-    return fail("VIDEO_ASSET_SOURCE_IDENTITY_MISMATCH", "The document must carry an exact asset ID, document ID and matching canonical source ID.");
+  if (!nonBlank(source.id) || !nonBlank(document.assetId) || !nonBlank(document.id) || document.sourceId !== source.id) {
+    return fail("VIDEO_ASSET_SOURCE_IDENTITY_MISMATCH", "The source and document must carry exact IDs, and the document must reference that canonical source.");
+  }
+  if (!isRecord(contextByOperation)) {
+    return fail("VIDEO_OPERATION_CONTEXT_INVALID", "Operation contexts must be supplied as a keyed object.");
   }
   if (!Buffer.isBuffer(assetBytes) && !(assetBytes instanceof Uint8Array)) {
     return fail("VIDEO_BYTES_REQUIRED", "Provide the already acquired local video bytes; this pipeline does not fetch media.");
@@ -103,7 +106,8 @@ export function buildVideoAssetManifest({
       dependency.operation === "PUBLIC_DISPLAY" && ["APPROVED", "RESTRICTED"].includes(dependency.status)
     )
   );
-  const status = blocked.length ? "QUARANTINED" :
+  const status = blocked.length && allowed.length ? "PARTIALLY_ELIGIBLE" :
+    blocked.length ? "QUARANTINED" :
     allowed.some(decision => decision.status === "RESTRICTED") ? "RESTRICTED" : "APPROVED_FOR_REQUESTED_OPERATIONS";
   const visualIntelligenceAsset = {
     id: document.assetId,
@@ -157,7 +161,7 @@ export function buildVideoAssetManifest({
   };
   const manifestSha256 = sha256(Buffer.from(canonical(manifest), "utf8"));
   return {
-    ok: blocked.length === 0,
+    ok: allowed.length > 0,
     status,
     reasonCodes: blocked.flatMap(decision => decision.reasonCodes ?? []),
     approvedOrRestrictedOperations: manifest.approvedOrRestrictedOperations,
