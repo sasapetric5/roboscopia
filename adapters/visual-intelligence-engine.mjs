@@ -142,23 +142,30 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
         },
       };
     },
-    async render({ selection, presentationTypeId, data } = {}) {
+    async render({ selection, presentationTypeId, formatId, data } = {}) {
       if (!selection?.ok || !isObject(data)) return { ok: false, code: "INVALID_VISUAL_RENDER_INPUT" };
       const candidate = selection.presentations.find(item => item.id === presentationTypeId);
       if (!candidate) return { ok: false, code: "PRESENTATION_NOT_SELECTED" };
       if (candidate.status !== "renderer_available") return { ok: false, code: candidate.status.toUpperCase(), missingData: candidate.missingData };
       const type = presentationTypes.find(item => item.id === presentationTypeId);
-      const renderer = renderers[presentationTypeId] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
+      if (formatId && !type.formatIds.includes(formatId)) return { ok: false, code: "FORMAT_NOT_SUPPORTED" };
+      const renderer = formatId
+        ? renderers[formatId]
+        : renderers[presentationTypeId] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
+      if (typeof renderer !== "function") return { ok: false, code: "FORMAT_RENDERER_UNAVAILABLE" };
       const rendered = await renderer({ data, objectId: selection.objectId, configurationId: selection.configurationId });
       return { ok: true, artifact: {
         schemaVersion: "1.0.0", objectId: selection.objectId, configurationId: selection.configurationId,
-        presentationTypeId, formatIds: [...type.formatIds], rendererVersion: "1.0.0",
+        presentationTypeId, formatId: formatId ?? type.formatIds.find(id => renderers[id] === renderer) ?? presentationTypeId,
+        formatIds: [...type.formatIds], rendererVersion: "1.1.0",
         sourceReferences: selection.provenance.sourceReferences,
         claimVerificationStates: selection.provenance.claimVerificationStates,
         units: selection.provenance.units, dataSnapshotHash: selection.provenance.dataSnapshotHash,
         rightsDecisionRefs: selection.provenance.rightsDecisionRefs,
         contentType: rendered?.contentType ?? "application/octet-stream",
         content: rendered?.content ?? rendered,
+        sha256: rendered?.sha256 ?? null,
+        manifest: rendered?.manifest ?? null,
       }};
     },
   });
