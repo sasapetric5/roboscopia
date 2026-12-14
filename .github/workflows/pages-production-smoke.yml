@@ -125,5 +125,5 @@ jobs:
 
       - name: Wait for and test Cloudflare Preview
         env:
-          PREVIEW_BASE_URL: https://staging-echarts-local-runtime.roboscopia-dpw.pages.dev
+          PREVIEW_BASE_URL: https://staging-echarts-local-runtim.roboscopia-dpw.pages.dev
         run: node scripts/check-cnc-echarts-preview.mjs
