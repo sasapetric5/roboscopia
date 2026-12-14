@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { buildVideoAssetManifest } from "../adapters/video-asset-manifest-pipeline.mjs";
+import { loadRoboscopiaVisualIntelligenceEngine } from "../adapters/roboscopia-visual-intelligence.mjs";
 
 const NOW = "2026-12-14T00:00:00.000Z";
 const EVIDENCE_HASH = "a".repeat(64);
@@ -191,4 +192,30 @@ test("provider authorization remains separate from video download permission", (
   assert.equal(result.publicDisplayAllowed, false);
   assert.equal(result.reasonCodes[0], "VIDEO_EMBED_PROVIDER_TERMS_NOT_CLEARED");
   assert.equal(result.downloadPerformed, false);
+});
+
+test("video manifest feeds the Visual Intelligence Engine video channel only after PUBLIC_DISPLAY clearance", async () => {
+  const result = buildVideoAssetManifest({
+    source, document: document(), assetBytes: bytes,
+    operations: ["video_embed"], contextByOperation: contexts, now: NOW,
+  });
+  const engine = await loadRoboscopiaVisualIntelligenceEngine();
+  const selection = engine.select({
+    objectType: "cnc-machine",
+    data: {
+      id: "cnc-video-profile",
+      configurationId: "cnc-config-1",
+      assets: [result.manifest.visualIntelligenceAsset],
+    },
+  });
+  assert.equal(selection.channels.find(channel => channel.id === "video").status, "eligible");
+  const blockedAsset = {
+    ...result.manifest.visualIntelligenceAsset,
+    rights: { decisionRef: "video-rights-decision-001", permissions: { PUBLIC_DISPLAY: false } },
+  };
+  const blocked = engine.select({
+    objectType: "cnc-machine",
+    data: { id: "cnc-video-profile", configurationId: "cnc-config-1", assets: [blockedAsset] },
+  });
+  assert.equal(blocked.channels.find(channel => channel.id === "video").status, "blocked_rights");
 });
