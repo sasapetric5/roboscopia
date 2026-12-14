@@ -16,32 +16,82 @@ main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;lette
 .workspace-controls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px;margin-bottom:14px}.workspace-controls label{display:grid;gap:7px;color:#b9ccdf;font-size:12px;font-weight:700}
 .workspace-controls select,.workspace-controls input{width:100%;min-height:40px;border:1px solid #34536e;border-radius:7px;background:#071522;color:#eff6ff;padding:8px;font:inherit}
 .workspace-stage{width:100%;min-height:300px;overflow:auto;border:1px solid #203d56;border-radius:10px;background:#081827}.workspace-stage svg{display:block;width:100%;min-width:480px;height:auto}.workspace-canvas{display:block;width:100%;height:auto;min-height:300px;cursor:grab}.workspace-canvas:active{cursor:grabbing}.workspace-reset{border:1px solid #34536e;border-radius:7px;background:#102b43;color:#eff6ff;padding:8px 12px;font:inherit;cursor:pointer}.workspace-provenance{margin-top:12px;color:#a9bfd2;font-size:12px}.workspace-provenance summary{cursor:pointer;font-weight:700}.workspace-provenance ul{padding-left:22px}
-.workspace-note,.workspace-empty{color:#91a9c0;font-size:12px;margin:12px 2px 0}.notice{margin-top:18px;padding:14px;border:1px solid #725f3a;border-radius:9px;background:#241f16;color:#e6d2a8;font-size:12px}
-@media(max-width:650px){.workspace-controls{grid-template-columns:1fr}.panel{padding:12px}main{padding-top:28px}}
+.workspace-note,.workspace-empty{color:#91a9c0;font-size:12px;margin:12px 2px 0}
+.spindle-profile{display:block;width:100%;height:auto;min-width:480px}.spindle-scroll{overflow-x:auto}
+.motion-controls{display:grid;grid-template-columns:1.4fr 2fr auto auto;gap:12px;align-items:end;margin-bottom:14px}
+.motion-controls label{display:grid;gap:6px;color:#b9ccdf;font-size:12px;font-weight:700}
+.motion-controls select,.motion-controls input{width:100%;min-height:40px;border:1px solid #34536e;border-radius:7px;background:#071522;color:#eff6ff;padding:8px;font:inherit}
+.motion-controls button{min-height:40px;border:1px solid #34536e;border-radius:7px;background:#102b43;color:#eff6ff;padding:8px 14px;font:inherit;cursor:pointer}
+.cnc-motion-preview h2{font-size:20px;margin:0 0 14px}
+#spindle-profile{overflow-x:auto}
+.notice{margin-top:18px;padding:14px;border:1px solid #725f3a;border-radius:9px;background:#241f16;color:#e6d2a8;font-size:12px}
+@media(max-width:760px){.motion-controls{grid-template-columns:1fr 1fr}.motion-controls label:first-child,.motion-controls label:nth-child(2){grid-column:1/-1}}\n@media(max-width:650px){.workspace-controls{grid-template-columns:1fr}.panel{padding:12px}main{padding-top:28px}}
 </style>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="index.html">ROBOSCOPIA</a><span><a href="cnc-process-workflows.html">CNC Process Workflows</a> · <a href="mechanical-assembly.html">Exploded Assembly</a> · <a href="knowledge-base.html">Knowledge Base</a></span></nav></header>
+<header><nav class="wrap"><a class="brand" href="index.html">ROBOSCOPIA</a><span><button id="languageToggle" type="button" aria-label="Switch language">SR</button> · <a href="cnc-process-workflows.html">CNC Process Workflows</a> · <a href="mechanical-assembly.html">Exploded Assembly</a> · <a href="knowledge-base.html">Knowledge Base</a></span></nav></header>
 <main class="wrap">
 <p style="color:var(--cyan);font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800">CNC Intelligence · Interactive Viewer</p>
 <h1>CNC Workspace Explorer</h1>
-<p class="intro">Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.</p>
+<p class="intro" id="pageIntro">Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.</p>
 <section class="panel" aria-label="Interactive CNC workspace">
 <div id="workspace" aria-live="polite">Loading CNC catalog…</div>
 </section>
-<p class="notice"><strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.</p>
+<section class="panel" aria-label="CNC spindle specifications">
+<h2 id="spindleHeading">Spindle capability · source-linked claims</h2>
+<div id="spindle-profile" class="spindle-scroll" aria-live="polite">Loading spindle data…</div>
+</section>
+<section class="panel" aria-label="Illustrative CNC axis motion">
+<div id="motion-preview">Loading motion preview…</div>
+</section>
+<p class="notice" id="pageNotice"><strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.</p>
 </main>
 <script type="module">
-import { mountCncWorkspaceViewer } from "./adapters/cnc-workspace-viewer.mjs";
+import { mountCncWorkspaceViewer, buildCncWorkspaceMachines } from "./adapters/cnc-workspace-viewer.mjs";
+import { buildCncSpindleProfileSvg } from "./adapters/cnc-spindle-profile-svg.mjs";
+import { mountCncMotionPreview } from "./adapters/cnc-motion-preview.mjs";
 const root = document.getElementById("workspace");
-try {
-  const response = await fetch("./data/cnc.json", { headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error("Catalog request failed: " + response.status);
-  const catalog = await response.json();
-  mountCncWorkspaceViewer(root, catalog);
-} catch (error) {
-  root.textContent = "CNC workspace data could not be loaded. " + String(error?.message ?? error);
+const languageToggle = document.getElementById("languageToggle");
+let catalog, cleanups = [];
+let language = "en";
+const copy = {
+  en: { title: "CNC Workspace Explorer", intro: "Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.", spindle: "Spindle capability · source-linked claims", motion: "Illustrative axis motion", notice: "<strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.", loading: "CNC catalog could not be loaded. " },
+  sr: { title: "CNC pregled radnog prostora", intro: "Istražite proporcionalni X/Y/Z radni prostor na osnovu kataloških vrednosti sa izvorima. Izaberite mašinu, rotirajte prikaz i menjajte uvećanje. Nedostajuće dimenzije se ne izvode, niti se kombinuju različite jedinice.", spindle: "Karakteristike vretena · tvrdnje sa izvorima", motion: "Ilustrativno kretanje osa", notice: "<strong>Važno:</strong> Ovo je ilustrativni omotač radnog prostora, a ne zvanični CAD model proizvođača, verifikovana geometrija mašine, simulacija sudara ili garancija obrade. Vrednosti zadržavaju registrovani izvor i status provere.", loading: "CNC katalog nije moguće učitati. " }
+};
+async function initialize() {
+  try {
+    const response = await fetch("./data/cnc.json", { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Catalog request failed: " + response.status);
+    catalog = await response.json();
+    render();
+  } catch (error) {
+    root.textContent = copy[language].loading + String(error?.message ?? error);
+  }
 }
+function render() {
+  cleanups.forEach((cleanup) => cleanup?.());
+  cleanups = [];
+  document.documentElement.lang = language;
+  document.querySelector("h1").textContent = copy[language].title;
+  document.getElementById("pageIntro").textContent = copy[language].intro;
+  document.getElementById("spindleHeading").textContent = copy[language].spindle;
+  document.querySelector("#motion-preview").setAttribute("aria-label", copy[language].motion);
+  document.getElementById("pageNotice").innerHTML = copy[language].notice;
+  languageToggle.textContent = language === "en" ? "SR" : "EN";
+  languageToggle.setAttribute("aria-label", language === "en" ? "Prebaci na srpski" : "Switch to English");
+  const machines = buildCncWorkspaceMachines(catalog);
+  cleanups.push(mountCncWorkspaceViewer(root, catalog, { language }));
+  const spindleRoot = document.getElementById("spindle-profile");
+  const spindleSvg = buildCncSpindleProfileSvg(catalog, { language });
+  if (spindleSvg) spindleRoot.innerHTML = spindleSvg;
+  else spindleRoot.textContent = language === "sr" ? "Nema numeričkih tvrdnji o karakteristikama vretena." : "No numeric spindle capability claims are available.";
+  cleanups.push(mountCncMotionPreview(document.getElementById("motion-preview"), machines, { language }));
+}
+languageToggle.addEventListener("click", () => {
+  language = language === "en" ? "sr" : "en";
+  if (catalog) render();
+});
+initialize();
 </script>
 </body>
 </html>

@@ -19,6 +19,8 @@ const NUMERIC_RANGE = /^[0-9][0-9,. ]*(?:[–—-][0-9][0-9,. ]*)?(?:\/[0-9][0-9
  */
 export function buildCncSpindleProfileSvg(catalog, options = {}) {
   const records = Array.isArray(catalog?.records) ? catalog.records : [];
+  const sr = options.language === "sr";
+  const labels = sr ? { speed: "Brzina vretena", power: "Snaga vretena", torque: "Obrtni moment vretena", title: "Profili karakteristika CNC vretena", desc: "Pozitivne vrednosti brzine, snage i obrtnog momenta vretena po mašini. Vrednosti i eksplicitni opsezi prikazani su bez konverzije; jedinica, izvor i status provere ostaju sačuvani." } : { speed: "Spindle speed", power: "Spindle power", torque: "Spindle torque", title: "CNC spindle capability profiles", desc: "Positive spindle speed, power and torque claims per machine. Numeric values and explicitly supplied numeric ranges are shown without conversion; each preserves its unit, source and verification state." };
   const profiles = records.map((record) => {
     const manufacturer = catalog.manufacturers?.find((item) => item.id === record?.manufacturerId)?.name
       ?? record?.manufacturerId ?? "Manufacturer unspecified";
@@ -36,6 +38,7 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
       if (!claim || !displayValue || typeof claim.unit !== "string" || !claim.unit.trim()) return [];
       return [{
         ...metric,
+        label: labels[metric.id],
         value: displayValue,
         unit: claim.unit.trim(),
         sourceId: claim.sourceId ?? claim.provenance?.sourceId ?? "source_unspecified",
@@ -81,8 +84,8 @@ export function buildCncSpindleProfileSvg(catalog, options = {}) {
   }).join("");
 
   return `<svg xmlns="${SVG_NS}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="spindle-title spindle-desc">
-    <title id="spindle-title">CNC spindle capability profiles</title>
-    <desc id="spindle-desc">Positive spindle speed, power and torque claims per machine. Numeric values and explicitly supplied numeric ranges are shown without conversion; each preserves its unit, source and verification state.</desc>
+    <title id="spindle-title">${esc(labels.title)}</title>
+    <desc id="spindle-desc">${esc(labels.desc)}</desc>
     <style>
       .model{fill:#eff7ff;font:600 15px system-ui,sans-serif}.config{fill:#9bb5c9;font:11px system-ui,sans-serif}
       .tile{fill:#102a40;stroke:#426985;stroke-width:1.2}.metric{fill:#a9c8dd;font:12px system-ui,sans-serif}

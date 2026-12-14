@@ -86,3 +86,11 @@ test("escapes untrusted labels and rejects oversized machine sets", () => {
   }));
   assert.throws(() => buildCncSpindleProfileSvg({ records }), /at most 12/);
 });
+
+test("localizes spindle profile title and metric labels to Serbian", () => {
+  const svg = buildCncSpindleProfileSvg(catalog, { language: "sr" });
+  assert.match(svg, /Profili karakteristika CNC vretena/);
+  assert.match(svg, /Brzina vretena/);
+  assert.match(svg, /Snaga vretena/);
+  assert.match(svg, /Obrtni moment vretena/);
+});
