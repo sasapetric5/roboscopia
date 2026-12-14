@@ -112,6 +112,8 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
   return Object.freeze({
     select({ objectType, data = {} } = {}) {
       if (!OBJECT_TYPES.has(objectType) || !isObject(data)) return { ok: false, code: "INVALID_VISUAL_SELECTION_INPUT" };
+      const publicationRights = data.publicationRights ?? data.contentRights ?? {};
+      const publicationDecisionRef = publicationRights.decisionRef ?? data.publicationRightsDecisionRef;
       const presentations = presentationTypes.filter(type => type.objectTypes.includes(objectType)).map(type => {
         const missing = type.requiredData.filter(key => !requirementAvailable(key, data));
         const renderer = renderers[type.id] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
