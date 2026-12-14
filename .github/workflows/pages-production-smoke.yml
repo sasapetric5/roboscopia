@@ -12,6 +12,11 @@ on:
       - "adapters/cnc-workspace-viewer.mjs"
       - "adapters/cnc-spindle-profile-svg.mjs"
       - "adapters/cnc-motion-preview.mjs"
+      - "adapters/echarts-visualization-adapter.mjs"
+      - "vendor/echarts/**"
+      - "tests/echarts-vendor.test.mjs"
+      - "tests/cnc-workspace-echarts-integration.test.mjs"
+      - "scripts/check-cnc-echarts-preview.mjs"
       - "data/cnc-process-workflows.json"
       - "adapters/process-workflow-svg.mjs"
       - ".github/workflows/pages-production-smoke.yml"
@@ -44,6 +49,9 @@ jobs:
 
       - name: Check JavaScript syntax
         run: node --check scripts/check-pages-production.mjs
+
+      - name: Check ECharts browser acceptance script syntax
+        run: node --check scripts/check-cnc-echarts-preview.mjs
 
       - name: Confirm tracked HTML inventory is non-empty
         run: |
@@ -94,3 +102,28 @@ jobs:
         env:
           PREVIEW_BASE_URL: https://staging-cnc-workspace-spindl.roboscopia-dpw.pages.dev
         run: node scripts/check-cnc-workspace-preview.mjs
+
+  echarts-preview-browser-acceptance:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 20
+    name: Verify local ECharts runtime, provenance, fallback and mobile chart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install temporary browser-test dependency
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for and test Cloudflare Preview
+        env:
+          PREVIEW_BASE_URL: https://staging-echarts-local-runtim.roboscopia-dpw.pages.dev
+        run: node scripts/check-cnc-echarts-preview.mjs

@@ -17,6 +17,8 @@ main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;lette
 .workspace-controls select,.workspace-controls input{width:100%;min-height:40px;border:1px solid #34536e;border-radius:7px;background:#071522;color:#eff6ff;padding:8px;font:inherit}
 .workspace-stage{width:100%;min-height:300px;overflow:auto;border:1px solid #203d56;border-radius:10px;background:#081827}.workspace-stage svg{display:block;width:100%;min-width:480px;height:auto}.workspace-canvas{display:block;width:100%;height:auto;min-height:300px;cursor:grab}.workspace-canvas:active{cursor:grabbing}.workspace-reset{border:1px solid #34536e;border-radius:7px;background:#102b43;color:#eff6ff;padding:8px 12px;font:inherit;cursor:pointer}.workspace-provenance{margin-top:12px;color:#a9bfd2;font-size:12px}.workspace-provenance summary{cursor:pointer;font-weight:700}.workspace-provenance ul{padding-left:22px}
 .workspace-note,.workspace-empty{color:#91a9c0;font-size:12px;margin:12px 2px 0}
+.chart-stage{height:360px;min-height:320px;width:100%;overflow:hidden}.chart-note{color:#a9bfd2;font-size:12px;margin:10px 2px 0}
+@media(max-width:650px){.chart-stage{height:300px;min-height:280px}}
 .spindle-profile{display:block;width:100%;height:auto;min-width:480px}.spindle-scroll{overflow-x:auto}
 .motion-controls{display:grid;grid-template-columns:1.4fr 2fr auto auto;gap:12px;align-items:end;margin-bottom:14px}
 .motion-controls label{display:grid;gap:6px;color:#b9ccdf;font-size:12px;font-weight:700}
@@ -37,6 +39,7 @@ main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;lette
 <section class="panel" aria-label="Interactive CNC workspace">
 <div id="workspace" aria-live="polite">Loading CNC catalog…</div>
 </section>
+<section class="panel" aria-label="CNC axis travel chart"><h2 id="travelChartHeading">Axis travel comparison · source-linked values</h2><div id="cnc-travel-chart" class="chart-stage" aria-live="polite">Loading chart…</div><p class="chart-note" id="travelChartNote">Only numeric X/Y/Z travel claims from the same machine configuration and unit are shown. Values remain source-linked and unverified.</p><p class="chart-note" id="travelChartProvenance" aria-live="polite"></p></section>
 <section class="panel" aria-label="CNC spindle specifications">
 <h2 id="spindleHeading">Spindle capability · source-linked claims</h2>
 <div id="spindle-profile" class="spindle-scroll" aria-live="polite">Loading spindle data…</div>
@@ -46,17 +49,20 @@ main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;lette
 </section>
 <p class="notice" id="pageNotice"><strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.</p>
 </main>
+<script src="./vendor/echarts/echarts.min.js"></script>
 <script type="module">
+import { mountEChartsVisualization } from "./adapters/echarts-visualization-adapter.mjs";
 import { mountCncWorkspaceViewer, buildCncWorkspaceMachines } from "./adapters/cnc-workspace-viewer.mjs";
 import { buildCncSpindleProfileSvg } from "./adapters/cnc-spindle-profile-svg.mjs";
 import { mountCncMotionPreview } from "./adapters/cnc-motion-preview.mjs";
 const root = document.getElementById("workspace");
+const chartRoot = document.getElementById("cnc-travel-chart");
 const languageToggle = document.getElementById("languageToggle");
 let catalog, cleanups = [];
 let language = "en";
 const copy = {
-  en: { title: "CNC Workspace Explorer", intro: "Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.", spindle: "Spindle capability · source-linked claims", motion: "Illustrative axis motion", notice: "<strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.", loading: "CNC catalog could not be loaded. " },
-  sr: { title: "CNC pregled radnog prostora", intro: "Istražite proporcionalni X/Y/Z radni prostor na osnovu kataloških vrednosti sa izvorima. Izaberite mašinu, rotirajte prikaz i menjajte uvećanje. Nedostajuće dimenzije se ne izvode, niti se kombinuju različite jedinice.", spindle: "Karakteristike vretena · tvrdnje sa izvorima", motion: "Ilustrativno kretanje osa", notice: "<strong>Važno:</strong> Ovo je ilustrativni omotač radnog prostora, a ne zvanični CAD model proizvođača, verifikovana geometrija mašine, simulacija sudara ili garancija obrade. Vrednosti zadržavaju registrovani izvor i status provere.", loading: "CNC katalog nije moguće učitati. " }
+  en: { title: "CNC Workspace Explorer", intro: "Explore a proportional X/Y/Z travel envelope using source-linked catalog values. Choose a machine, rotate the view and zoom. The viewer does not infer missing dimensions or combine different units.", spindle: "Spindle capability · source-linked claims", chart: "Axis travel comparison · source-linked values", chartNote: "Only numeric X/Y/Z travel claims from the same machine configuration and unit are shown. Values remain source-linked and unverified.", motion: "Illustrative axis motion", notice: "<strong>Important:</strong> This is an illustrative workspace envelope, not an official manufacturer CAD model, verified machine geometry, collision simulation or machining guarantee. Values retain their registered source and verification state.", loading: "CNC catalog could not be loaded. " },
+  sr: { title: "CNC pregled radnog prostora", intro: "Istražite proporcionalni X/Y/Z radni prostor na osnovu kataloških vrednosti sa izvorima. Izaberite mašinu, rotirajte prikaz i menjajte uvećanje. Nedostajuće dimenzije se ne izvode, niti se kombinuju različite jedinice.", spindle: "Karakteristike vretena · tvrdnje sa izvorima", chart: "Poređenje hoda osa · vrednosti sa izvorima", chartNote: "Prikazuju se samo numeričke tvrdnje o hodu X/Y/Z osa iz iste konfiguracije mašine i iste jedinice. Vrednosti ostaju povezane sa izvorom i neverifikovane.", motion: "Ilustrativno kretanje osa", notice: "<strong>Važno:</strong> Ovo je ilustrativni omotač radnog prostora, a ne zvanični CAD model proizvođača, verifikovana geometrija mašine, simulacija sudara ili garancija obrade. Vrednosti zadržavaju registrovani izvor i status provere.", loading: "CNC katalog nije moguće učitati. " }
 };
 async function initialize() {
   try {
@@ -68,6 +74,25 @@ async function initialize() {
     root.textContent = copy[language].loading + String(error?.message ?? error);
   }
 }
+function buildCncTravelChartData(catalog) {
+  const machine = catalog.records.find((record) => record.id === "haas-vf-2ss");
+  if (!machine) return null;
+  const points = (machine.specifications || []).filter((spec) =>
+    /^[XYZ]-axis travel$/.test(spec.name) && Number.isFinite(spec.value) &&
+    spec.provenance?.sourceId && spec.provenance?.verificationStatus
+  );
+  const units = new Set(points.map((point) => point.unit));
+  if (points.length !== 3 || units.size !== 1) return null;
+  return {
+    configurationId: machine.id + ":" + machine.configurationScope,
+    unit: points[0].unit,
+    items: points.map((point) => ({
+      name: point.name, value: point.value,
+      sourceId: point.provenance.sourceId,
+      verificationStatus: point.provenance.verificationStatus
+    }))
+  };
+}
 function render() {
   cleanups.forEach((cleanup) => cleanup?.());
   cleanups = [];
@@ -75,6 +100,8 @@ function render() {
   document.querySelector("h1").textContent = copy[language].title;
   document.getElementById("pageIntro").textContent = copy[language].intro;
   document.getElementById("spindleHeading").textContent = copy[language].spindle;
+  document.getElementById("travelChartHeading").textContent = copy[language].chart;
+  document.getElementById("travelChartNote").textContent = copy[language].chartNote;
   document.querySelector("#motion-preview").setAttribute("aria-label", copy[language].motion);
   document.getElementById("pageNotice").innerHTML = copy[language].notice;
   languageToggle.textContent = language === "en" ? "SR" : "EN";
@@ -85,6 +112,21 @@ function render() {
   const spindleSvg = buildCncSpindleProfileSvg(catalog, { language });
   if (spindleSvg) spindleRoot.innerHTML = spindleSvg;
   else spindleRoot.textContent = language === "sr" ? "Nema numeričkih tvrdnji o karakteristikama vretena." : "No numeric spindle capability claims are available.";
+  const travelData = buildCncTravelChartData(catalog);
+  if (travelData) {
+    const mountedChart = mountEChartsVisualization(chartRoot, { type: "bar", data: travelData, echarts: window.echarts });
+    document.getElementById("travelChartProvenance").textContent = "Configuration: " + travelData.configurationId + " · " + travelData.items.map((item) => item.sourceId + " · " + item.verificationStatus).join(" | ");
+    if (mountedChart.chart && typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(() => mountedChart.chart.resize());
+      observer.observe(chartRoot);
+      cleanups.push(() => { observer.disconnect(); mountedChart.dispose(); });
+    } else cleanups.push(() => mountedChart.dispose());
+  } else {
+    document.getElementById("travelChartProvenance").textContent = "";
+    chartRoot.textContent = language === "sr"
+      ? "Nema potpunog skupa numeričkih tvrdnji o hodu X/Y/Z osa sa zajedničkom jedinicom i izvorima."
+      : "No complete numeric X/Y/Z travel claim set with a shared unit and source is available.";
+  }
   cleanups.push(mountCncMotionPreview(document.getElementById("motion-preview"), machines, { language }));
 }
 languageToggle.addEventListener("click", () => {
