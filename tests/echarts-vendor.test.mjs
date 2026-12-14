@@ -19,6 +19,7 @@ test("vendored Apache ECharts runtime matches pinned upstream bytes and license"
   assert.match(license, /Apache License\s+Version 2\.0/);
   assert.match(notice, /Apache ECharts/);
   assert.match(d3License, /Copyright/);
-  assert.match(d3License, /MIT License/);
+  assert.match(d3License, /All rights reserved/);
+  assert.match(d3License, /Redistribution and use in source and binary forms/);
   assert.match(upstream, new RegExp(expectedSha256));
 });
