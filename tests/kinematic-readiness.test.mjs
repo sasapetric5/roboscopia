@@ -60,3 +60,15 @@ test("kinematic SVG requires verified source-backed joints and labels the diagra
     joints: [joint("base", 0), { ...joint("elbow", 1), verificationStatus: "source_linked_unverified" }],
   }), /JOINT_2_NOT_VERIFIED/);
 });
+
+
+test("registered Visual Intelligence renderer exposes the verified kinematic chain", async () => {
+  const { createRoboscopiaVisualRenderers } = await import("../adapters/roboscopia-visual-renderers.mjs");
+  const renderer = createRoboscopiaVisualRenderers()["kinematic-structure"];
+  assert.equal(typeof renderer, "function");
+  const output = renderer({ data: { kinematicModel: {
+    configurationId: valid.configurationId, axisCount: 2, joints: valid.kinematicModel.joints,
+  }}});
+  assert.equal(output.contentType, "image/svg+xml");
+  assert.match(output.content, /Kinematic chain/);
+});
