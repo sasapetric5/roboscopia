@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const present = value => typeof value === "string" ? value.trim().length > 0 : value !== null && value !== undefined;
 
@@ -26,7 +28,15 @@ export function evaluateDigitalTwinReadiness(data = {}) {
     blockers.push("VALIDATED_GEOMETRY_MISSING");
   } else {
     if (geometry.validationStatus !== "validated") blockers.push("GEOMETRY_NOT_VALIDATED");
-    if (!present(geometry.sha256) || !/^[a-f0-9]{64}$/i.test(geometry.sha256)) blockers.push("GEOMETRY_SHA256_INVALID");
+    const validGeometryHash = present(geometry.sha256) && /^[a-f0-9]{64}$/i.test(geometry.sha256);
+    if (!validGeometryHash) blockers.push("GEOMETRY_SHA256_INVALID");
+    const geometryBytes = geometry.bytes;
+    if (!(geometryBytes instanceof Uint8Array) || geometryBytes.byteLength === 0) {
+      blockers.push("GEOMETRY_BYTES_MISSING_OR_INVALID");
+    } else if (validGeometryHash) {
+      const actualSha256 = createHash("sha256").update(geometryBytes).digest("hex");
+      if (actualSha256 !== geometry.sha256.toLowerCase()) blockers.push("GEOMETRY_SHA256_MISMATCH");
+    }
     if (!present(geometry.sourceId) || !present(geometry.evidenceRef)) blockers.push("GEOMETRY_PROVENANCE_MISSING");
     const rights = geometry.rights ?? {};
     if (rights.permissions?.PUBLIC_DISPLAY !== true || !present(rights.decisionRef)) {
