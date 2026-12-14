@@ -39,7 +39,7 @@ main{padding:38px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;lette
 <section class="panel" aria-label="Interactive CNC workspace">
 <div id="workspace" aria-live="polite">Loading CNC catalog…</div>
 </section>
-<section class="panel" aria-label="CNC axis travel chart"><h2 id="travelChartHeading">Axis travel comparison · source-linked values</h2><div id="cnc-travel-chart" class="chart-stage" aria-live="polite">Loading chart…</div><p class="chart-note" id="travelChartNote">Only numeric X/Y/Z travel claims from the same machine configuration and unit are shown. Values remain source-linked and unverified.</p></section>
+<section class="panel" aria-label="CNC axis travel chart"><h2 id="travelChartHeading">Axis travel comparison · source-linked values</h2><div id="cnc-travel-chart" class="chart-stage" aria-live="polite">Loading chart…</div><p class="chart-note" id="travelChartNote">Only numeric X/Y/Z travel claims from the same machine configuration and unit are shown. Values remain source-linked and unverified.</p><p class="chart-note" id="travelChartProvenance" aria-live="polite"></p></section>
 <section class="panel" aria-label="CNC spindle specifications">
 <h2 id="spindleHeading">Spindle capability · source-linked claims</h2>
 <div id="spindle-profile" class="spindle-scroll" aria-live="polite">Loading spindle data…</div>
@@ -115,12 +115,14 @@ function render() {
   const travelData = buildCncTravelChartData(catalog);
   if (travelData) {
     const mountedChart = mountEChartsVisualization(chartRoot, { type: "bar", data: travelData, echarts: window.echarts });
+    document.getElementById("travelChartProvenance").textContent = "Configuration: " + travelData.configurationId + " · " + travelData.items.map((item) => item.sourceId + " · " + item.verificationStatus).join(" | ");
     if (mountedChart.chart && typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(() => mountedChart.chart.resize());
       observer.observe(chartRoot);
       cleanups.push(() => { observer.disconnect(); mountedChart.dispose(); });
     } else cleanups.push(() => mountedChart.dispose());
   } else {
+    document.getElementById("travelChartProvenance").textContent = "";
     chartRoot.textContent = language === "sr"
       ? "Nema potpunog skupa numeričkih tvrdnji o hodu X/Y/Z osa sa zajedničkom jedinicom i izvorima."
       : "No complete numeric X/Y/Z travel claim set with a shared unit and source is available.";
