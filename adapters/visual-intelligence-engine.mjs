@@ -150,7 +150,7 @@ export function createVisualIntelligenceEngine({ presentationTypes, renderers = 
       const type = presentationTypes.find(item => item.id === presentationTypeId);
       if (formatId && !type.formatIds.includes(formatId)) return { ok: false, code: "FORMAT_NOT_SUPPORTED" };
       const renderer = formatId
-        ? renderers[formatId]
+        ? renderers[formatId] || (formatId === type.formatIds[0] ? renderers[presentationTypeId] : undefined)
         : renderers[presentationTypeId] || type.formatIds.map(id => renderers[id]).find(fn => typeof fn === "function");
       if (typeof renderer !== "function") return { ok: false, code: "FORMAT_RENDERER_UNAVAILABLE" };
       const rendered = await renderer({ data, objectId: selection.objectId, configurationId: selection.configurationId });
