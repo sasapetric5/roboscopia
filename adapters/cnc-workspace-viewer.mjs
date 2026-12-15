@@ -155,15 +155,34 @@ function drawWorkspace3D(canvas, model, camera) {
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
   const distance = 3.6 / camera.zoom;
-  const scale = Math.min(width, height) * 0.72;
-  const project = (px, py, pz) => {
+  const projectRaw = (px, py, pz) => {
     const rx = px * cosY - py * sinY;
     const ry = px * sinY + py * cosY;
     const rz = pz;
     const vy = ry * cosP - rz * sinP;
     const vz = ry * sinP + rz * cosP;
     const perspective = distance / Math.max(0.45, distance - vz);
-    return { x: width / 2 + rx * scale * perspective, y: height * 0.56 - vy * scale * perspective };
+    return { x: rx * perspective, y: vy * perspective };
+  };
+  const rawCorners = [
+    [0,0,0],[x,0,0],[x,y,0],[0,y,0],
+    [0,0,z],[x,0,z],[x,y,z],[0,y,z]
+  ].map((p) => projectRaw(...p));
+  const minX = Math.min(...rawCorners.map((p) => p.x));
+  const maxX = Math.max(...rawCorners.map((p) => p.x));
+  const minY = Math.min(...rawCorners.map((p) => p.y));
+  const maxY = Math.max(...rawCorners.map((p) => p.y));
+  const rangeX = Math.max(0.01, maxX - minX);
+  const rangeY = Math.max(0.01, maxY - minY);
+  const marginX = Math.min(42, width * 0.12);
+  const marginY = Math.min(68, height * 0.18);
+  const fitScale = Math.min((width - marginX * 2) / rangeX, (height - marginY * 2) / rangeY) * 0.92 * camera.zoom;
+  const project = (px, py, pz) => {
+    const raw = projectRaw(px, py, pz);
+    return {
+      x: width / 2 + (raw.x - (minX + maxX) / 2) * fitScale,
+      y: height * 0.53 - (raw.y - (minY + maxY) / 2) * fitScale
+    };
   };
   const corners = [
     [0,0,0],[x,0,0],[x,y,0],[0,y,0],
