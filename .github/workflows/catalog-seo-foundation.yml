@@ -46,6 +46,10 @@ jobs:
           const kb=fs.readFileSync('knowledge-base.html','utf8');
           assert.ok(kb.includes('<section class="results" id="results"') && kb.includes('<article class="card">'), 'knowledge base needs server-rendered model cards');
           assert.match(kb, new RegExp('<strong>' + catalog.records.length + '</strong> catalog profiles'));
+          assert.ok(kb.includes('<link rel="canonical" href="https://roboscopia.com/knowledge-base">'));
+          assert.ok(kb.includes('<meta name="robots" content="index,follow">'));
+          assert.ok(kb.includes('<meta property="og:image"'));
+          assert.ok(kb.includes('<meta name="twitter:card" content="summary_large_image">'));
           const metrics=kb.match(/<section class="metrics" aria-label="Catalog overview">([\s\S]*?)<\/section>/)?.[1];
           assert.ok(metrics, 'catalog metrics must be server-rendered');
           const metricValues=[...metrics.matchAll(/<b(?:\s+[^>]*)?>(\d+)<\/b>/g)].map(match=>Number(match[1]));
