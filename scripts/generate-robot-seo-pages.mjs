@@ -57,4 +57,4 @@ for (const [file, content] of pages) {
   else { fs.mkdirSync(path.dirname(target), {recursive:true}); fs.writeFileSync(target, content); }
 }
 if (check && stale.length) { console.error("Generated SEO/catalog files are missing or stale:\n" + stale.map(x => " - " + x).join("\n")); process.exit(1); }
-console.log(`Catalog/SEO ${check ? "verified" : "generated"}: ${records.length} static model profiles, ${categories.size} categories, ${manufacturers.size} manufacturers, ${sourceIds.size} source IDs, sitemap.xml and robots.txt`);
+console.log(`Catalog/SEO ${check ? "verified" : "generated"}: ${records.length} static model profiles, ${categories.size} categories, ${manufacturers.size} manufacturers, ${sourceCount} registered sources, sitemap.xml and robots.txt`);
