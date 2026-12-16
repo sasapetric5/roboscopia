@@ -6,7 +6,11 @@ const catalog = JSON.parse(fs.readFileSync(path.join(root, "data/robots.json"), 
 const base = "https://roboscopia.com";
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pages = new Map();
-for (const robot of catalog.records) {
+const records = catalog.records || [];
+const categories = new Set(records.map(r => r.category).filter(Boolean));
+const manufacturers = new Set(records.map(r => r.manufacturer).filter(Boolean));
+const sourceIds = new Set(records.flatMap(r => (r.specifications || []).map(s => s.sourceId).filter(Boolean)));
+for (const robot of records) {
   const url = `${base}/robots/${encodeURIComponent(robot.id)}/`;
   const specs = (robot.specifications || []).map(s => `<tr><th scope="row">${esc(s.name)}</th><td>${esc(s.value)} ${esc(s.unit)}</td><td><a href="${esc(s.source)}" rel="noopener noreferrer">${esc(s.sourceId)}</a></td><td>${esc(s.provenance?.verificationStatus || "unverified")}</td></tr>`).join("");
   const sources = (robot.sources || []).map(s => `<li><a href="${esc(s.url)}" rel="noopener noreferrer">${esc(s.label || s.url)}</a></li>`).join("");
@@ -26,14 +30,31 @@ for (const robot of catalog.records) {
 <section><h2>Official and recorded sources</h2><ul>${sources}</ul></section><footer class="muted">Catalog schema ${esc(catalog.schemaVersion)} · Model ID: ${esc(robot.id)} · <a href="/">Roboscopia home</a></footer></main></body></html>`;
   pages.set(`robots/${robot.id}/index.html`, html);
 }
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.keys()].map(p=>`  <url><loc>${base}/${p.replace(/index\.html$/,"")}</loc></url>`).join("\n")}\n</urlset>\n`;
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.keys()].map(p=>`  <url><loc>${base}/${p.replace(/index\\.html$/,"")}</loc></url>`).join("\n")}\n</urlset>\n`;
 pages.set("sitemap.xml", sitemap);
+pages.set("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
+
+const fallbackCards = records.map((r, index) => {
+  const url = `/robots/${encodeURIComponent(r.id)}/`;
+  const specs = (r.specifications || []).slice(0,3).map(s => `<div class="spec"><b>${esc((s.value ?? "—") + (s.unit ? " " + s.unit : ""))}</b><small>${esc(s.name)}</small></div>`).join("");
+  return `<article class="card"><div class="card-body"><div class="card-top"><span class="category">${esc(r.category)}</span><span class="verified">Source-linked · not independently verified</span></div><h2>${esc(r.model)}</h2><div class="maker">${esc(r.manufacturer)}</div><p class="desc">${esc(r.summary || "")}</p><div class="specs">${specs}</div><div class="card-foot"><span class="source-state">Source-linked</span><a href="${url}" class="details">Open model profile</a></div></div></article>`;
+}).join("\n");
+const metricSection = `<section class="metrics" aria-label="Catalog overview"><div class="metric"><b id="metricProfiles">${records.length}</b><small data-en="Catalog profiles" data-sr="Profila u katalogu">Catalog profiles</small></div><div class="metric"><b>${categories.size}</b><small data-en="Robot categories" data-sr="Kategorija robota">Robot categories</small></div><div class="metric"><b>${manufacturers.size}</b><small data-en="Manufacturers" data-sr="Proizvođača">Manufacturers</small></div><div class="metric"><b>${sourceIds.size}</b><small data-en="Sources" data-sr="Izvora">Sources</small></div></section>`;
+let knowledgeBase = fs.readFileSync(path.join(root, "knowledge-base.html"), "utf8");
+const metricPattern = /<section class="metrics" aria-label="Catalog overview">[\s\S]*?<\/section>/;
+const resultsPattern = /<section class="results" id="results" aria-live="polite">[\s\S]*?<\/section>/;
+if (!metricPattern.test(knowledgeBase)) throw new Error("Could not locate catalog metrics section in knowledge-base.html");
+if (!resultsPattern.test(knowledgeBase)) throw new Error("Could not locate catalog results section in knowledge-base.html");
+knowledgeBase = knowledgeBase.replace(metricPattern, metricSection);
+knowledgeBase = knowledgeBase.replace(resultsPattern, `<section class="results" id="results" aria-live="polite">\n${fallbackCards}\n</section>`);
+pages.set("knowledge-base.html", knowledgeBase);
+
 const check = process.argv.includes("--check");
-let stale = [];
+const stale = [];
 for (const [file, content] of pages) {
   const target = path.join(root, file);
-  if (check) { if (!fs.existsSync(target) || fs.readFileSync(target,"utf8") !== content) stale.push(file); }
+  if (check) { if (!fs.existsSync(target) || fs.readFileSync(target, "utf8") !== content) stale.push(file); }
   else { fs.mkdirSync(path.dirname(target), {recursive:true}); fs.writeFileSync(target, content); }
 }
-if (check && stale.length) { console.error("Generated SEO pages are missing or stale:\n"+stale.map(x=>" - "+x).join("\n")); process.exit(1); }
-console.log(`SEO pages ${check ? "verified" : "generated"}: ${pages.size-1} model pages, sitemap.xml`);
+if (check && stale.length) { console.error("Generated SEO/catalog files are missing or stale:\n" + stale.map(x => " - " + x).join("\n")); process.exit(1); }
+console.log(`Catalog/SEO ${check ? "verified" : "generated"}: ${records.length} static model profiles, ${categories.size} categories, ${manufacturers.size} manufacturers, ${sourceIds.size} source IDs, sitemap.xml and robots.txt`);
