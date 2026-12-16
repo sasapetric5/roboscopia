@@ -1,0 +1,67 @@
+name: ROBOSCOPIA Catalog Integrity and SEO Foundation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roboscopia-catalog-seo-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  catalog-seo:
+    name: Validate catalog and static model pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate catalog schema and provenance links
+        run: node scripts/validate-robots-catalog.mjs
+      - name: Test registry membership and model/source URL matching
+        run: node scripts/test-robots-catalog-validator.mjs
+      - name: Verify generated static SEO pages are committed and current
+        run: node scripts/generate-robot-seo-pages.mjs --check
+      - name: Verify HTML is crawlable without JavaScript
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const catalog=JSON.parse(fs.readFileSync('data/robots.json','utf8'));
+          for(const robot of catalog.records){
+            const file=`robots/${robot.id}/index.html`;
+            assert.ok(fs.existsSync(file), `missing ${file}`);
+            const html=fs.readFileSync(file,'utf8');
+            assert.ok(html.includes('<h1>') && html.includes('</h1>'), `${file}: missing server-rendered heading`);
+            assert.ok(html.includes('<link rel="canonical" href="https://roboscopia.com/robots/'));
+            assert.ok(html.includes('<meta name="robots" content="index,follow">'));
+            assert.ok(html.includes('<script type="application/ld+json">'));
+            assert.ok(!html.includes('<script type="module"'), `${file}: page must not depend on JS for primary content`);
+            assert.ok(html.includes(robot.model), `${file}: model text missing`);
+          }
+          const sitemap=fs.readFileSync('sitemap.xml','utf8');
+          for(const robot of catalog.records) assert.ok(sitemap.includes(`/robots/${robot.id}/`), `sitemap missing ${robot.id}`);
+          const kb=fs.readFileSync('knowledge-base.html','utf8');
+          assert.ok(kb.includes('<section class="results" id="results"') && kb.includes('<article class="card">'), 'knowledge base needs server-rendered model cards');
+          assert.ok(kb.includes(`<strong>${catalog.records.length}</strong> catalog profiles`));
+          assert.ok(kb.includes('<link rel="canonical" href="https://roboscopia.com/knowledge-base">'));
+          assert.ok(kb.includes('<meta name="robots" content="index,follow">'));
+          assert.ok(kb.includes('<meta property="og:image"'));
+          assert.ok(kb.includes('<meta name="twitter:card" content="summary_large_image">'));
+          const metricsStart=kb.indexOf('<section class="metrics" aria-label="Catalog overview">');
+          const metricsEnd=kb.indexOf('</section>',metricsStart);
+          assert.ok(metricsStart>=0 && metricsEnd>metricsStart, 'catalog metrics must be server-rendered');
+          const metricHtml=kb.slice(metricsStart,metricsEnd);
+          const metricValues=[...metricHtml.matchAll(new RegExp('<b[^>]*>([0-9]+)</b>','g'))].map(match=>Number(match[1]));
+          const expectedMetrics=[catalog.records.length,new Set(catalog.records.map(r=>r.category)).size,new Set(catalog.records.map(r=>r.manufacturer)).size,Array.isArray(catalog.sources)?catalog.sources.length:0];
+          assert.deepEqual(metricValues,expectedMetrics,'catalog metrics must derive from robots.json');
+          for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
+          const robotsTxt=fs.readFileSync('robots.txt','utf8');
+          assert.ok(robotsTxt.includes('User-agent: *'));
+          assert.ok(robotsTxt.includes("Sitemap: https://roboscopia.com/sitemap.xml"));
+          console.log(`Verified ${catalog.records.length} static model pages, server-rendered knowledge base, robots.txt and sitemap.`);
+          NODE
