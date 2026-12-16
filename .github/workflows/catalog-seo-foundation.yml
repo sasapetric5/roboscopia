@@ -43,5 +43,12 @@ jobs:
           }
           const sitemap=fs.readFileSync('sitemap.xml','utf8');
           for(const robot of catalog.records) assert.ok(sitemap.includes(`/robots/${robot.id}/`), `sitemap missing ${robot.id}`);
-          console.log(`Verified ${catalog.records.length} static model pages and sitemap.`);
+          const kb=fs.readFileSync('knowledge-base.html','utf8');
+          assert.match(kb, /<section class="results" id="results"[^>]*>[\\s\\S]*?<article class="card">/, 'knowledge base needs server-rendered model cards');
+          assert.match(kb, new RegExp('<strong>' + catalog.records.length + '</strong> catalog profiles'));
+          for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
+          const robotsTxt=fs.readFileSync('robots.txt','utf8');
+          assert.match(robotsTxt, /User-agent: \\*/);
+          assert.match(robotsTxt, /Sitemap: https:\\/\\/roboscopia\\.com\\/sitemap\\.xml/);
+          console.log(`Verified ${catalog.records.length} static model pages, server-rendered knowledge base, robots.txt and sitemap.`);
           NODE
