@@ -30,7 +30,7 @@ for (const robot of records) {
 <section><h2>Official and recorded sources</h2><ul>${sources}</ul></section><footer class="muted">Catalog schema ${esc(catalog.schemaVersion)} · Model ID: ${esc(robot.id)} · <a href="/">Roboscopia home</a></footer></main></body></html>`;
   pages.set(`robots/${robot.id}/index.html`, html);
 }
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.keys()].map(p=>`  <url><loc>${base}/${p.replace(/index\\.html$/,"")}</loc></url>`).join("\n")}\n</urlset>\n`;
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...pages.keys()].map(p=>`  <url><loc>${base}/${p.replace(/index\.html$/,"")}</loc></url>`).join("\n")}\n</urlset>\n`;
 pages.set("sitemap.xml", sitemap);
 pages.set("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${base}/sitemap.xml\n`);
 
