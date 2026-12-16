@@ -46,6 +46,11 @@ jobs:
           const kb=fs.readFileSync('knowledge-base.html','utf8');
           assert.match(kb, /<section class="results" id="results"[^>]*>[\\s\\S]*?<article class="card">/, 'knowledge base needs server-rendered model cards');
           assert.match(kb, new RegExp('<strong>' + catalog.records.length + '</strong> catalog profiles'));
+          const metrics=kb.match(/<section class="metrics" aria-label="Catalog overview">([\\s\\S]*?)<\\/section>/)?.[1];
+          assert.ok(metrics, 'catalog metrics must be server-rendered');
+          const metricValues=[...metrics.matchAll(/<b(?:\\s+[^>]*)?>(\\d+)<\\/b>/g)].map(match=>Number(match[1]));
+          const expectedMetrics=[catalog.records.length,new Set(catalog.records.map(r=>r.category)).size,new Set(catalog.records.map(r=>r.manufacturer)).size,Array.isArray(catalog.sources)?catalog.sources.length:0];
+          assert.deepEqual(metricValues,expectedMetrics,'catalog metrics must derive from robots.json');
           for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
           const robotsTxt=fs.readFileSync('robots.txt','utf8');
           assert.match(robotsTxt, /User-agent: \\*/);
