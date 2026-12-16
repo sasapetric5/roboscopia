@@ -56,7 +56,7 @@ jobs:
           const metricsEnd=kb.indexOf('</section>',metricsStart);
           assert.ok(metricsStart>=0 && metricsEnd>metricsStart, 'catalog metrics must be server-rendered');
           const metricHtml=kb.slice(metricsStart,metricsEnd);
-          const metricValues=[...metricHtml.matchAll(/<b[^>]*>([0-9]+)<\\/b>/g)].map(match=>Number(match[1]));
+          const metricValues=[...metricHtml.matchAll(new RegExp('<b[^>]*>([0-9]+)</b>','g'))].map(match=>Number(match[1]));
           const expectedMetrics=[catalog.records.length,new Set(catalog.records.map(r=>r.category)).size,new Set(catalog.records.map(r=>r.manufacturer)).size,Array.isArray(catalog.sources)?catalog.sources.length:0];
           assert.deepEqual(metricValues,expectedMetrics,'catalog metrics must derive from robots.json');
           for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
