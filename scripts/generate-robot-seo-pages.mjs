@@ -9,7 +9,7 @@ const pages = new Map();
 const records = catalog.records || [];
 const categories = new Set(records.map(r => r.category).filter(Boolean));
 const manufacturers = new Set(records.map(r => r.manufacturer).filter(Boolean));
-const sourceIds = new Set(records.flatMap(r => (r.specifications || []).map(s => s.sourceId).filter(Boolean)));
+const sourceCount = Array.isArray(catalog.sources) ? catalog.sources.length : 0;
 for (const robot of records) {
   const url = `${base}/robots/${encodeURIComponent(robot.id)}/`;
   const specs = (robot.specifications || []).map(s => `<tr><th scope="row">${esc(s.name)}</th><td>${esc(s.value)} ${esc(s.unit)}</td><td><a href="${esc(s.source)}" rel="noopener noreferrer">${esc(s.sourceId)}</a></td><td>${esc(s.provenance?.verificationStatus || "unverified")}</td></tr>`).join("");
@@ -39,7 +39,7 @@ const fallbackCards = records.map((r, index) => {
   const specs = (r.specifications || []).slice(0,3).map(s => `<div class="spec"><b>${esc((s.value ?? "—") + (s.unit ? " " + s.unit : ""))}</b><small>${esc(s.name)}</small></div>`).join("");
   return `<article class="card"><div class="card-body"><div class="card-top"><span class="category">${esc(r.category)}</span><span class="verified">Source-linked · not independently verified</span></div><h2>${esc(r.model)}</h2><div class="maker">${esc(r.manufacturer)}</div><p class="desc">${esc(r.summary || "")}</p><div class="specs">${specs}</div><div class="card-foot"><span class="source-state">Source-linked</span><a href="${url}" class="details">Open model profile</a></div></div></article>`;
 }).join("\n");
-const metricSection = `<section class="metrics" aria-label="Catalog overview"><div class="metric"><b id="metricProfiles">${records.length}</b><small data-en="Catalog profiles" data-sr="Profila u katalogu">Catalog profiles</small></div><div class="metric"><b>${categories.size}</b><small data-en="Robot categories" data-sr="Kategorija robota">Robot categories</small></div><div class="metric"><b>${manufacturers.size}</b><small data-en="Manufacturers" data-sr="Proizvođača">Manufacturers</small></div><div class="metric"><b>${sourceIds.size}</b><small data-en="Sources" data-sr="Izvora">Sources</small></div></section>`;
+const metricSection = `<section class="metrics" aria-label="Catalog overview"><div class="metric"><b id="metricProfiles">${records.length}</b><small data-en="Catalog profiles" data-sr="Profila u katalogu">Catalog profiles</small></div><div class="metric"><b>${categories.size}</b><small data-en="Robot categories" data-sr="Kategorija robota">Robot categories</small></div><div class="metric"><b>${manufacturers.size}</b><small data-en="Manufacturers" data-sr="Proizvođača">Manufacturers</small></div><div class="metric"><b>${sourceCount}</b><small data-en="Sources" data-sr="Izvora">Sources</small></div></section>`;
 let knowledgeBase = fs.readFileSync(path.join(root, "knowledge-base.html"), "utf8");
 const metricPattern = /<section class="metrics" aria-label="Catalog overview">[\s\S]*?<\/section>/;
 const resultsPattern = /<section class="results" id="results" aria-live="polite">[\s\S]*?<\/section>/;
