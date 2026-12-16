@@ -1,0 +1,47 @@
+name: ROBOSCOPIA Catalog Integrity and SEO Foundation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roboscopia-catalog-seo-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  catalog-seo:
+    name: Validate catalog and static model pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate catalog schema and provenance links
+        run: node scripts/validate-robots-catalog.mjs
+      - name: Verify generated static SEO pages are committed and current
+        run: node scripts/generate-robot-seo-pages.mjs --check
+      - name: Verify HTML is crawlable without JavaScript
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const catalog=JSON.parse(fs.readFileSync('data/robots.json','utf8'));
+          for(const robot of catalog.records){
+            const file=`robots/${robot.id}/index.html`;
+            assert.ok(fs.existsSync(file), `missing ${file}`);
+            const html=fs.readFileSync(file,'utf8');
+            assert.match(html, /<h1>[^<]+<\/h1>/, `${file}: missing server-rendered heading`);
+            assert.match(html, /<link rel="canonical" href="https:\/\/roboscopia\.com\/robots\//);
+            assert.match(html, /<meta name="robots" content="index,follow">/);
+            assert.match(html, /<script type="application\/ld\+json">/);
+            assert.doesNotMatch(html, /<script[^>]+type="module"/, `${file}: page must not depend on JS for primary content`);
+            assert.ok(html.includes(robot.model), `${file}: model text missing`);
+          }
+          const sitemap=fs.readFileSync('sitemap.xml','utf8');
+          for(const robot of catalog.records) assert.ok(sitemap.includes(`/robots/${robot.id}/`), `sitemap missing ${robot.id}`);
+          console.log(`Verified ${catalog.records.length} static model pages and sitemap.`);
+          NODE
