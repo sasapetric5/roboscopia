@@ -46,6 +46,7 @@ const resultsPattern = /<section class="results" id="results" aria-live="polite"
 if (!metricPattern.test(knowledgeBase)) throw new Error("Could not locate catalog metrics section in knowledge-base.html");
 if (!resultsPattern.test(knowledgeBase)) throw new Error("Could not locate catalog results section in knowledge-base.html");
 knowledgeBase = knowledgeBase.replace(metricPattern, metricSection);
+knowledgeBase = knowledgeBase.replace(/<div class="result-count" id="count" aria-live="polite"><strong>[^<]*<\/strong> catalog profiles<\/div>/, `<div class="result-count" id="count" aria-live="polite"><strong>${records.length}</strong> catalog profiles</div>`);
 knowledgeBase = knowledgeBase.replace(resultsPattern, `<section class="results" id="results" aria-live="polite">\n${fallbackCards}\n</section>`);
 pages.set("knowledge-base.html", knowledgeBase);
 
