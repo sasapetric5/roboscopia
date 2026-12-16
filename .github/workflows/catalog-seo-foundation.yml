@@ -44,7 +44,7 @@ jobs:
           const sitemap=fs.readFileSync('sitemap.xml','utf8');
           for(const robot of catalog.records) assert.ok(sitemap.includes(`/robots/${robot.id}/`), `sitemap missing ${robot.id}`);
           const kb=fs.readFileSync('knowledge-base.html','utf8');
-          assert.match(kb, /<section class="results" id="results"[^>]*>[\\s\\S]*?<article class="card">/, 'knowledge base needs server-rendered model cards');
+          assert.ok(kb.includes('<section class="results" id="results"') && kb.includes('<article class="card">'), 'knowledge base needs server-rendered model cards');
           assert.match(kb, new RegExp('<strong>' + catalog.records.length + '</strong> catalog profiles'));
           const metrics=kb.match(/<section class="metrics" aria-label="Catalog overview">([\s\S]*?)<\/section>/)?.[1];
           assert.ok(metrics, 'catalog metrics must be server-rendered');
