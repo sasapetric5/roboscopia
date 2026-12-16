@@ -1,0 +1,21 @@
+/* Shared mobile fit corrections for the technical visualization pages. */
+.workflow-stage{width:100%;max-width:100%;overflow:hidden}
+.workflow-stage svg{display:block;width:100%;min-width:0!important;max-width:100%;height:auto}
+.workspace-stage{width:100%;max-width:100%;overflow:hidden}
+.workspace-stage svg{display:block;width:100%;max-width:100%;min-width:0!important;height:auto}
+.workspace-canvas{display:block;width:100%;max-width:100%;height:auto;min-height:0}
+.workspace-fallback{max-width:100%;overflow:hidden}
+.workspace-fallback svg{display:block;width:100%;max-width:100%;height:auto;min-width:0}
+.spindle-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.spindle-profile{width:100%;max-width:100%;min-width:0!important}
+.assembly-stage{width:100%;max-width:100%;overflow:hidden}
+.assembly-stage svg{display:block;width:100%;max-width:100%;height:auto;min-height:0!important}
+@media(max-width:650px){
+  .wrap{width:min(100% - 24px,1100px)}
+  .panel{min-width:0;padding:12px}
+  .workflow-stage svg{min-width:0}
+  .workspace-controls,.motion-controls{min-width:0;grid-template-columns:minmax(0,1fr)}
+  .workspace-controls>* ,.motion-controls>*{min-width:0;max-width:100%}
+  .assembly-controls label{min-width:0;width:100%}
+  .assembly-parts{grid-template-columns:minmax(0,1fr)}
+}
