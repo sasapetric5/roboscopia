@@ -17,7 +17,7 @@ for (const robot of catalog.records) {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${url}"><meta name="robots" content="index,follow">
-<link rel="alternate" hreflang="en" href="${url}"><link rel="alternate" hreflang="sr" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
+<link rel="alternate" hreflang="en" href="${url}"><link rel="alternate" hreflang="x-default" href="${url}">
 <meta property="og:type" content="article"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${url}">
 <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g,"\\u003c")}</script>
 <style>body{margin:0;background:#071321;color:#edf5ff;font:16px/1.6 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:32px 20px}a{color:#8ed4ff}header,section{border:1px solid #29445e;border-radius:12px;padding:18px;margin:18px 0;background:#0c1c2e}h1{line-height:1.15}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid #29445e;vertical-align:top}small,.muted{color:#a9bbce}.status{color:#f0cf8a}</style></head>
