@@ -22,6 +22,8 @@ jobs:
           node-version: 22
       - name: Validate catalog schema and provenance links
         run: node scripts/validate-robots-catalog.mjs
+      - name: Test registry membership and model/source URL matching
+        run: node scripts/test-robots-catalog-validator.mjs
       - name: Verify generated static SEO pages are committed and current
         run: node scripts/generate-robot-seo-pages.mjs --check
       - name: Verify HTML is crawlable without JavaScript
@@ -34,10 +36,10 @@ jobs:
             const file=`robots/${robot.id}/index.html`;
             assert.ok(fs.existsSync(file), `missing ${file}`);
             const html=fs.readFileSync(file,'utf8');
-            assert.match(html, /<h1>[^<]+<\/h1>/, `${file}: missing server-rendered heading`);
-            assert.match(html, /<link rel="canonical" href="https:\/\/roboscopia\.com\/robots\//);
+            assert.match(html, /<h1>[^<]+<\\/h1>/, `${file}: missing server-rendered heading`);
+            assert.match(html, /<link rel="canonical" href="https:\\/\\/roboscopia\\.com\\/robots\\//);
             assert.match(html, /<meta name="robots" content="index,follow">/);
-            assert.match(html, /<script type="application\/ld\+json">/);
+            assert.match(html, /<script type="application\\/ld\\+json">/);
             assert.doesNotMatch(html, /<script[^>]+type="module"/, `${file}: page must not depend on JS for primary content`);
             assert.ok(html.includes(robot.model), `${file}: model text missing`);
           }
@@ -50,14 +52,14 @@ jobs:
           assert.ok(kb.includes('<meta name="robots" content="index,follow">'));
           assert.ok(kb.includes('<meta property="og:image"'));
           assert.ok(kb.includes('<meta name="twitter:card" content="summary_large_image">'));
-          const metrics=kb.match(/<section class="metrics" aria-label="Catalog overview">([\s\S]*?)<\/section>/)?.[1];
+          const metrics=kb.match(/<section class="metrics" aria-label="Catalog overview">([\\s\\S]*?)<\\/section>/)?.[1];
           assert.ok(metrics, 'catalog metrics must be server-rendered');
-          const metricValues=[...metrics.matchAll(/<b(?:\s+[^>]*)?>(\d+)<\/b>/g)].map(match=>Number(match[1]));
+          const metricValues=[...metrics.matchAll(/<b(?:\\s+[^>]*)?>(\\d+)<\\/b>/g)].map(match=>Number(match[1]));
           const expectedMetrics=[catalog.records.length,new Set(catalog.records.map(r=>r.category)).size,new Set(catalog.records.map(r=>r.manufacturer)).size,Array.isArray(catalog.sources)?catalog.sources.length:0];
           assert.deepEqual(metricValues,expectedMetrics,'catalog metrics must derive from robots.json');
           for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
           const robotsTxt=fs.readFileSync('robots.txt','utf8');
-          assert.match(robotsTxt, /User-agent: \\*/);
+          assert.match(robotsTxt, /User-agent: \\\\*/);
           assert.ok(robotsTxt.includes("Sitemap: https://roboscopia.com/sitemap.xml"));
           console.log(`Verified ${catalog.records.length} static model pages, server-rendered knowledge base, robots.txt and sitemap.`);
           NODE
