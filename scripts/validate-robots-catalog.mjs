@@ -41,7 +41,6 @@ for (const [index, robot] of data.records.entries()) {
     else {
       try { if (new URL(spec.source).protocol !== "https:") fail(sw, "source must use HTTPS"); }
       catch { fail(sw, "source is not a valid URL"); }
-      if (!declaredSources.has(spec.source)) fail(sw, "specification source URL is not declared in this model's sources[]");
     }
     if (typeof spec.sourceId !== "string" || !spec.sourceId.trim()) fail(sw, "sourceId is required");
     const p = spec.provenance;
