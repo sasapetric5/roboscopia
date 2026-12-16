@@ -54,6 +54,6 @@ jobs:
           for(const robot of catalog.records) assert.ok(kb.includes(`/robots/${robot.id}/`), `knowledge base missing model link ${robot.id}`);
           const robotsTxt=fs.readFileSync('robots.txt','utf8');
           assert.match(robotsTxt, /User-agent: \\*/);
-          assert.match(robotsTxt, /Sitemap: https:\\/\\/roboscopia\\.com\\/sitemap\\.xml/);
+          assert.ok(robotsTxt.includes("Sitemap: https://roboscopia.com/sitemap.xml"));
           console.log(`Verified ${catalog.records.length} static model pages, server-rendered knowledge base, robots.txt and sitemap.`);
           NODE
