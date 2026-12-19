@@ -19,6 +19,20 @@ export function bindAcquisitionToExtraction({ acquisitionReport, extractionRepor
   if (!source.sourceId || !source.evidenceDocumentId) reasons.push("REGISTERED_SOURCE_OR_DOCUMENT_ID_MISSING");
   if (!SHA256.test(String(local.sha256 ?? ""))) reasons.push("LOCAL_DOCUMENT_HASH_INVALID");
   if (verification.catalogMutation !== false || verification.factualVerification !== "not_performed") reasons.push("ACQUISITION_POLICY_FLAGS_INVALID");
+  const captureMethod = local.sourceCaptureMethod;
+  const captureTimestamp = local.sourceCaptureTimestamp;
+  const allowedCaptureMethods = new Set([
+    "manufacturer_provided_download", "written_permission_export",
+    "other_authorized_copy", "user_supplied_library_copy"
+  ]);
+  if ((captureMethod !== null && captureMethod !== undefined) ||
+      (captureTimestamp !== null && captureTimestamp !== undefined)) {
+    if (!allowedCaptureMethods.has(captureMethod) ||
+        typeof captureTimestamp !== "string" ||
+        !Number.isFinite(Date.parse(captureTimestamp))) {
+      reasons.push("ACQUISITION_CAPTURE_PROVENANCE_INVALID");
+    }
+  }
   if (!extraction || !Array.isArray(extraction.candidates)) reasons.push("EXTRACTION_REPORT_MISSING");
   else if (extraction.candidates.length === 0) reasons.push("NO_EXTRACTION_CANDIDATES");
   if (!document.documentId || document.documentId !== source.evidenceDocumentId) reasons.push("DOCUMENT_ID_MISMATCH");
