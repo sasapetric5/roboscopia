@@ -43,7 +43,7 @@ function readyEnv() {
 test("registry contains exactly the six owner-listed API credential slots", () => {
   const items = listRoboscopiaProviderDefinitions();
   assert.deepEqual(items.map(item => item.credentialId), expectedCredentials);
-  assert.equal(new Set(items.map(item => item.providerId)).size, 5);
+  assert.equal(new Set(items.map(item => item.providerId)).size, 4);
 });
 
 test("NVIDIA API credential slots support Nemotron and Kimi K3.1 Pro model IDs", () => {
