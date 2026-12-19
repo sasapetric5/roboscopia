@@ -1,0 +1,128 @@
+import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
+
+function parseHttps(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return url;
+  } catch { return null; }
+}
+
+/**
+ * Joins discovered URLs to canonical source/document/model records.
+ * This is a read-only planning stage: it never downloads, processes, mutates,
+ * or publishes. Only an exact document URL match can become download-eligible.
+ */
+export function buildAutomatedDocumentIntakePlan({
+  sourceRegistry, documentRegistry, discoveryReport, now = new Date().toISOString()
+} = {}) {
+  if (!Array.isArray(sourceRegistry?.sources) || !Array.isArray(sourceRegistry?.records)) {
+    throw new TypeError("CANONICAL_SOURCE_AND_MODEL_REGISTRY_REQUIRED");
+  }
+  if (!Array.isArray(documentRegistry?.sources)) throw new TypeError("CANONICAL_DOCUMENT_REGISTRY_REQUIRED");
+  if (!Array.isArray(discoveryReport?.candidates)) throw new TypeError("DISCOVERY_CANDIDATES_REQUIRED");
+
+  const policy = documentRegistry.policy ?? {};
+  const seenUrls = new Set();
+  const items = discoveryReport.candidates.map(candidate => {
+    const url = parseHttps(candidate?.url);
+    if (!url || candidate?.robotsAllowed !== true) {
+      return { url: candidate?.url ?? null, status: "QUARANTINED_UNSAFE_DISCOVERY", reasonCodes: ["UNSAFE_URL_OR_ROBOTS_NOT_ALLOWED"], downloadEligible: false, parol6DispatchEligible: false };
+    }
+    const normalizedUrl = url.toString();
+    if (seenUrls.has(normalizedUrl)) {
+      return { url: normalizedUrl, status: "DUPLICATE_DISCOVERY_CANDIDATE", reasonCodes: ["DUPLICATE_URL_IN_DISCOVERY_BATCH"], downloadEligible: false, parol6DispatchEligible: false };
+    }
+    seenUrls.add(normalizedUrl);
+
+    const source = sourceRegistry.sources.find(entry => entry?.id === candidate.sourceId);
+    if (!source) return { url: normalizedUrl, sourceId: candidate.sourceId ?? null, status: "QUARANTINED_SOURCE_IDENTITY", reasonCodes: ["CANONICAL_SOURCE_NOT_FOUND"], downloadEligible: false, parol6DispatchEligible: false };
+
+    const exactDocs = documentRegistry.sources.filter(doc =>
+      doc?.canonicalSourceId === source.id && doc?.downloadUrl === normalizedUrl &&
+      doc?.officialHost === url.hostname
+    );
+    const document = candidate.documentId
+      ? exactDocs.find(doc => doc.id === candidate.documentId)
+      : exactDocs.length === 1 ? exactDocs[0] : null;
+    if (exactDocs.length !== 1 || !document) {
+      return {
+        url: normalizedUrl, sourceId: source.id,
+        status: "QUARANTINED_DOCUMENT_IDENTITY",
+        reasonCodes: [exactDocs.length > 1 ? "MULTIPLE_EXACT_DOCUMENT_MATCHES" : "NO_UNIQUE_EXACT_DOCUMENT_MATCH"],
+        downloadEligible: false, parol6DispatchEligible: false
+      };
+    }
+
+    const modelIds = Array.isArray(document.modelIds) ? document.modelIds : [];
+    const modelMatches = modelIds.map(id => sourceRegistry.records.filter(record => record?.id === id));
+    if (!modelIds.length || modelMatches.some(matches => matches.length !== 1)) {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "QUARANTINED_MODEL_IDENTITY", reasonCodes: ["MODEL_ID_NOT_UNIQUELY_REGISTERED"], downloadEligible: false, parol6DispatchEligible: false };
+    }
+
+    if (document.acquisition?.status === "processed") {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "ALREADY_PROCESSED_NO_REDOWNLOAD", reasonCodes: [], downloadEligible: false, parol6DispatchEligible: false };
+    }
+    if (document.acquisition?.sha256 && sourceRegistry.sources.some(entry =>
+      documentRegistry.sources.some(other => other.id !== document.id && other.acquisition?.sha256 === document.acquisition.sha256)
+    )) {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "DUPLICATE_CONTENT_HASH", reasonCodes: ["SHA256_ALREADY_REGISTERED"], downloadEligible: false, parol6DispatchEligible: false };
+    }
+
+    const blocked = [];
+    if (policy.networkAutomation !== true) blocked.push("NETWORK_AUTOMATION_DISABLED_BY_REGISTRY_POLICY");
+    if (policy.scraping === true) blocked.push("SCRAPING_DISABLED_BY_REGISTRY_POLICY");
+    if (policy.automaticPdfDownload !== true) blocked.push("AUTOMATIC_PDF_DOWNLOAD_DISABLED_BY_REGISTRY_POLICY");
+    if (source.reviewStatus !== "verified") blocked.push("SOURCE_NOT_VERIFIED");
+    if (source.authorityTier !== "manufacturer_primary" && source.authorityTier !== "independent_primary") blocked.push("SOURCE_AUTHORITY_NOT_APPROVED");
+    if (source.rights?.processingPermitted !== true) blocked.push("SOURCE_PROCESSING_NOT_PERMITTED");
+    if (source.rights?.automatedAccessPermitted !== true) blocked.push("SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED");
+    if (document.acquisition?.processingPermission !== true) blocked.push("DOCUMENT_PROCESSING_PERMISSION_NOT_CONFIRMED");
+    if (blocked.length) {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "BLOCKED_BY_POLICY_OR_SOURCE_RIGHTS", reasonCodes: blocked, downloadEligible: false, parol6DispatchEligible: false };
+    }
+
+    const rightsDecision = evaluateRightsDecision({
+      source,
+      document: {
+        id: document.id, sourceId: source.id, assetId: document.assetId,
+        url: normalizedUrl, rightsEvidence: document.rightsEvidence
+      },
+      operation: "DOWNLOAD",
+      context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
+      now
+    });
+    if (!["APPROVED", "RESTRICTED"].includes(rightsDecision.status)) {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "BLOCKED_EXACT_DOWNLOAD_RIGHTS", reasonCodes: rightsDecision.reasonCodes, downloadEligible: false, parol6DispatchEligible: false };
+    }
+
+    return {
+      url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds,
+      status: "READY_FOR_EXISTING_DOWNLOAD_GATE",
+      reasonCodes: [], rightsDecision, downloadEligible: true,
+      parol6DispatchEligible: false,
+      nextGate: "After authorized download, bind actual SHA-256 and independently approve PROCESS rights before PAROL6 dispatch."
+    };
+  });
+
+  const counts = {};
+  for (const item of items) counts[item.status] = (counts[item.status] ?? 0) + 1;
+  return {
+    schemaVersion: "1.0.0",
+    mode: "automated_intake_plan_only",
+    status: "completed",
+    candidateCount: items.length,
+    counts,
+    items,
+    policy: {
+      networkRequestsMadeByPlanner: false,
+      downloadsPerformed: false,
+      processingPerformed: false,
+      rightsGranted: false,
+      catalogMutation: false,
+      publicationAllowed: false,
+      parol6DispatchRequiresActualHashAndSeparateProcessRights: true,
+      humanReviewOnlyForUnresolvedIdentityOrRightsExceptions: true
+    }
+  };
+}
