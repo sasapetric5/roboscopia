@@ -1,4 +1,5 @@
 import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
+import { discoverManufacturerDocuments } from "./source-discovery-acquisition.mjs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,6 +10,65 @@ function parseHttps(value) {
     if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
     return url;
   } catch { return null; }
+}
+
+/**
+ * Performs network discovery only when the global policy and every source/document
+ * gate explicitly authorize automated access and download for the exact URL.
+ */
+export async function runPolicyAwareDocumentDiscovery({
+  sourceRegistry, documentRegistry, fetchImpl = fetch, userAgent
+} = {}) {
+  if (!Array.isArray(sourceRegistry?.sources) || !Array.isArray(documentRegistry?.sources)) {
+    throw new TypeError("CANONICAL_REGISTRIES_REQUIRED");
+  }
+  const policy = documentRegistry.policy ?? {};
+  const policyBlocks = [];
+  if (policy.networkAutomation !== true) policyBlocks.push("NETWORK_AUTOMATION_DISABLED_BY_REGISTRY_POLICY");
+  if (policy.scraping === true) policyBlocks.push("SCRAPING_DISABLED_BY_REGISTRY_POLICY");
+  if (policy.automaticPdfDownload !== true) policyBlocks.push("AUTOMATIC_PDF_DOWNLOAD_DISABLED_BY_REGISTRY_POLICY");
+  if (policyBlocks.length) {
+    return { schemaVersion: "1.0.0", status: "NOT_RUN_POLICY_BLOCKED", candidates: [], rejected: [],
+      policy: { networkRequestsMade: false, reasonCodes: policyBlocks } };
+  }
+
+  const authorizedSources = [];
+  const rejected = [];
+  for (const source of sourceRegistry.sources) {
+    const docs = documentRegistry.sources.filter(doc =>
+      doc?.canonicalSourceId === source?.id && doc?.sourcePageUrl === (source?.canonicalUrl ?? source?.url) &&
+      typeof doc?.downloadUrl === "string" && doc?.officialHost
+    );
+    for (const doc of docs) {
+      const reasons = [];
+      if (source.reviewStatus !== "verified") reasons.push("SOURCE_NOT_VERIFIED");
+      if (!["manufacturer_primary", "independent_primary"].includes(source.authorityTier)) reasons.push("SOURCE_AUTHORITY_NOT_APPROVED");
+      if (source.rights?.processingPermitted !== true) reasons.push("SOURCE_PROCESSING_NOT_PERMITTED");
+      if (source.rights?.automatedAccessPermitted !== true) reasons.push("SOURCE_AUTOMATED_ACCESS_NOT_PERMITTED");
+      if (doc.acquisition?.processingPermission !== true) reasons.push("DOCUMENT_PROCESSING_PERMISSION_NOT_CONFIRMED");
+      if (doc.rightsEvidence?.documentUrl !== doc.downloadUrl) reasons.push("RIGHTS_EVIDENCE_URL_MISMATCH");
+      if (doc.rightsEvidence?.permissions?.automatedAccess !== true) reasons.push("DOCUMENT_AUTOMATED_ACCESS_NOT_EXPLICITLY_PERMITTED");
+      if (doc.rightsEvidence?.permissions?.download !== true) reasons.push("DOCUMENT_DOWNLOAD_NOT_EXPLICITLY_PERMITTED");
+      let download;
+      try { download = new URL(doc.downloadUrl); } catch { download = null; }
+      if (!download || download.protocol !== "https:" || download.hostname !== doc.officialHost) reasons.push("UNSAFE_OR_UNREGISTERED_DOWNLOAD_HOST");
+      if (reasons.length) {
+        rejected.push({ sourceId: source.id, documentId: doc.id, reasonCodes: reasons });
+        continue;
+      }
+      authorizedSources.push({
+        id: source.id, url: source.canonicalUrl ?? source.url,
+        documentId: doc.id, documentUrl: doc.downloadUrl
+      });
+    }
+  }
+  if (!authorizedSources.length) {
+    return { schemaVersion: "1.0.0", status: "NO_SOURCE_WITH_EXPLICIT_AUTOMATION_AUTHORIZATION",
+      candidates: [], rejected, policy: { networkRequestsMade: false, authorizedSourceCount: 0 } };
+  }
+  const report = await discoverManufacturerDocuments({ sourceUrls: authorizedSources, fetchImpl, userAgent });
+  return { ...report, status: "DISCOVERY_COMPLETED", rejected: [...rejected, ...(report.rejected ?? [])],
+    policy: { ...report.policy, networkRequestsMade: true, authorizedSourceCount: authorizedSources.length } };
 }
 
 /**
