@@ -27,9 +27,10 @@ export function bindAcquisitionToExtraction({ acquisitionReport, extractionRepor
   ]);
   if ((captureMethod !== null && captureMethod !== undefined) ||
       (captureTimestamp !== null && captureTimestamp !== undefined)) {
-    if (!allowedCaptureMethods.has(captureMethod) ||
-        typeof captureTimestamp !== "string" ||
-        !Number.isFinite(Date.parse(captureTimestamp))) {
+    const timestampStatus = local.sourceCaptureTimestampStatus;
+    const timestampRecorded = typeof captureTimestamp === "string" && Number.isFinite(Date.parse(captureTimestamp)) && timestampStatus !== "not_recorded";
+    const timestampExplicitlyUnavailable = captureTimestamp === null && timestampStatus === "not_recorded";
+    if (!allowedCaptureMethods.has(captureMethod) || (!timestampRecorded && !timestampExplicitlyUnavailable)) {
       reasons.push("ACQUISITION_CAPTURE_PROVENANCE_INVALID");
     }
   }
