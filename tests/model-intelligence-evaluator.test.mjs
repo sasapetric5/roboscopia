@@ -62,7 +62,7 @@ test("aggregates only per task family and returns no_winner with insufficient ca
   assert.equal(report[0].recommendation, "no_winner");
 });
 
-test("supports a winner only with three independent fixtures and margin over runner-up", () => {
+test("returns no_winner when equally qualified models tie on independent fixtures", () => {
   const runs = [];
   for (const [index, reach] of [900, 910, 920].entries()) {
     const item = fixture({ caseId: `synthetic-spec-${index + 1}`, inputRef: `fixtures/synthetic/spec-${index + 1}.json`, expectedOutputRef: `fixtures/golden/spec-${index + 1}.json`, criticalChecks: [
@@ -72,13 +72,13 @@ test("supports a winner only with three independent fixtures and margin over run
       { id: "source", path: "claims.reach.sourceLocator", operator: "exists" }
     ] });
     const outputA = { model: "DemoArm-X", claims: { reach: { value: reach, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
-    const outputB = { model: "DemoArm-X", claims: { reach: { value: reach + 1, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
+    const outputB = { model: "DemoArm-X", claims: { reach: { value: reach, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
     runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-a", output: outputA }));
     runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-b", output: outputB }));
   }
   const report = aggregateBenchmarkRuns(runs);
-  assert.equal(report[0].winner, "demo/model-a");
-  assert.equal(report[0].recommendation, "winner_supported");
+  assert.equal(report[0].winner, null);
+  assert.equal(report[0].recommendation, "no_winner");
 });
 
 test("rejects duplicate case/model runs instead of inflating sample counts", () => {
@@ -90,6 +90,14 @@ test("does not select a winner when the runner-up has no eligible samples", () =
   const aRuns = [1, 2, 3].map(index => evaluateBenchmarkRun({ benchmarkCase: fixture({ caseId: `good-${index}` }), modelId: "demo/model-a", output: good }));
   const bad = evaluateBenchmarkRun({ benchmarkCase: fixture({ caseId: "bad-runner-up" }), modelId: "demo/model-b", output: {} });
   const report = aggregateBenchmarkRuns([...aRuns, bad]);
+  assert.equal(report[0].winner, null);
+  assert.equal(report[0].recommendation, "no_winner");
+});
+
+
+test("does not claim a winner when only one model was evaluated", () => {
+  const runs = [1, 2, 3].map(index => evaluateBenchmarkRun({ benchmarkCase: fixture({ caseId: `single-${index}` }), modelId: "demo/model-a", output: good }));
+  const report = aggregateBenchmarkRuns(runs);
   assert.equal(report[0].winner, null);
   assert.equal(report[0].recommendation, "no_winner");
 });
