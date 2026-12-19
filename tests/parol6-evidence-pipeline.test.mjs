@@ -221,7 +221,8 @@ test("fails closed if the extraction report belongs to a different PDF", async (
   });
   extractionReport.document.sha256 = "0".repeat(64);
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /acquisition-to-extraction binding failed/);
 });
 
