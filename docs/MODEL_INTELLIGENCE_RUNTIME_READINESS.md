@@ -6,7 +6,7 @@ This layer defines a deterministic, fail-closed execution plan for task-specific
 
 ## Current implementation
 
-- `ai/model-runtime-readiness.mjs` creates a plan only; it does not send HTTP requests.
+- `ai/model-runtime-readiness.mjs` creates a plan only; it does not send HTTP requests. It always returns `executionAllowed: false`; `planReady` means only that prerequisites are satisfied, not that inference can run.
 - Runtime activation and live inference authorization are separate explicit flags and both default to false.
 - Every candidate must pass the provider registry gates, have a task-specific `winner_supported` benchmark result, have healthy provider state, confirmed free quota and a zero-dollar spend ceiling.
 - A provider adapter must be explicitly present. Missing adapters block execution.
