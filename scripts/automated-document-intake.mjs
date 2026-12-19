@@ -199,11 +199,10 @@ async function main() {
   const [sourceText, documentText] = await Promise.all([
     readFile(sourcePath, "utf8"), readFile(documentPath, "utf8")
   ]);
-  const report = buildAutomatedDocumentIntakePlan({
-    sourceRegistry: JSON.parse(sourceText),
-    documentRegistry: JSON.parse(documentText),
-    discoveryReport: { status: "NOT_RUN_CI_PLANNING_ONLY", candidates: [] }
-  });
+  const sourceRegistry = JSON.parse(sourceText);
+  const documentRegistry = JSON.parse(documentText);
+  const discoveryReport = await runPolicyAwareDocumentDiscovery({ sourceRegistry, documentRegistry });
+  const report = buildAutomatedDocumentIntakePlan({ sourceRegistry, documentRegistry, discoveryReport });
   process.stdout.write(json ? JSON.stringify(report, null, 2) + "\n" :
     "Automated Document Intake: " + report.status + "\nCandidates: " + report.candidateCount + "\n");
 }
