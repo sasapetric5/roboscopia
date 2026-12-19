@@ -124,3 +124,17 @@ test("duplicate acquired content hashes are quarantined", () => {
   const report = buildAutomatedDocumentIntakePlan(fixture);
   assert.equal(report.items[0].status, "DUPLICATE_CONTENT_HASH");
 });
+
+test("expired or revoked rights evidence blocks network discovery", async () => {
+  const fixture = fixtures();
+  fixture.documentRegistry.sources[0].rightsEvidence.permissions.automatedAccess = true;
+  fixture.documentRegistry.sources[0].rightsEvidence.revokedAt = "2026-12-01T00:00:00.000Z";
+  let calls = 0;
+  const report = await runPolicyAwareDocumentDiscovery({
+    ...fixture,
+    fetchImpl: async () => { calls++; throw new Error("must not fetch revoked material"); }
+  });
+  assert.equal(report.status, "NO_SOURCE_WITH_EXPLICIT_AUTOMATION_AUTHORIZATION");
+  assert.equal(calls, 0);
+  assert.ok(report.rejected[0].reasonCodes.some(code => code.includes("RIGHTS_ENGINE_RIGHTS_REVOKED")));
+});
