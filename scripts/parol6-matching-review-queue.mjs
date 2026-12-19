@@ -2,14 +2,16 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { evaluateAutomationFirstPolicy } from "./automation-first-review-policy.mjs";
 
 const sha256Pattern = /^[a-f0-9]{64}$/i;
 const idFor = (matchId) => createHash("sha256").update(`parol6|matching-review|${matchId}`).digest("hex").slice(0, 24);
 
 /**
- * Build a separate review queue for the PAROL6 pilot.
- * Cross-model comparisons remain in the matching audit but are deliberately
- * excluded from this model's human-review queue.
+ * Build an audit queue for exact-scope PAROL6 results.
+ * Routine exact matches are routed to automated processing; only unresolved
+ * exception classes are sent to the human-review queue. No item is approved
+ * or written to the canonical catalog by this adapter.
  */
 export function buildParol6MatchingReviewQueue(matchingReport, {
   modelId = "parol6",
@@ -38,6 +40,8 @@ export function buildParol6MatchingReviewQueue(matchingReport, {
     if (!sha256Pattern.test(match.evidence.documentSha256 ?? "")) {
       throw new Error("A scoped PAROL6 result is missing a valid document SHA-256.");
     }
+    const automation = evaluateAutomationFirstPolicy(match);
+    const reviewed = Boolean(match.humanReview);
     return {
       id: idFor(match.matchId),
       matchId: match.matchId,
@@ -53,27 +57,46 @@ export function buildParol6MatchingReviewQueue(matchingReport, {
       catalog: match.catalog,
       evidence: match.evidence,
       matchingStatus: match.status,
-      status: match.humanReview ? "reviewed" : "open",
-      reviewRequired: true,
+      action: automation.action,
+      reasonCode: automation.reasonCode,
+      status: reviewed ? "reviewed" :
+        automation.humanReviewRequired ? "human_review_required" :
+        automation.action === "AUTOMATED_PROCESSING" ? "automated_processing" :
+        automation.action === "AUTO_REFRESH_SOURCE" ? "automatic_refresh_pending" : "automatic_hold_retry",
+      reviewRequired: automation.humanReviewRequired && !reviewed,
       catalogMutationAllowed: false,
       automaticApproval: false,
+      publicDisplayAllowed: false,
+      publicDisplayRequiresExplicitRights: true,
       humanReview: match.humanReview ?? null,
     };
   });
   const counts = {
     total: items.length,
-    open: items.filter((item) => item.status === "open").length,
+    automatedProcessing: items.filter((item) => item.action === "AUTOMATED_PROCESSING").length,
+    automaticHoldRetry: items.filter((item) => item.action === "AUTO_HOLD_RETRY").length,
+    automaticRefresh: items.filter((item) => item.action === "AUTO_REFRESH_SOURCE").length,
+    exceptionReview: items.filter((item) => item.reviewRequired).length,
     reviewed: items.filter((item) => item.status === "reviewed").length,
     valueMatchUnverified: items.filter((item) => item.matchingStatus === "value_match_unverified").length,
     nonScalarReview: items.filter((item) => item.matchingStatus === "non_scalar_review").length,
   };
   return {
-    queueVersion: "1.0.0",
+    queueVersion: "1.1.0",
     queueType: "evidence_matching_review",
     modelId,
     documentId,
     generatedAt: new Date().toISOString(),
-    policy: { readOnly: true, catalogMutation: false, automaticApproval: false, crossModelComparisonsExcluded: true },
+    policy: {
+      name: "Automation First, Human Review by Exception",
+      version: "1.0.0",
+      readOnly: true,
+      catalogMutation: false,
+      automaticApproval: false,
+      publicDisplay: false,
+      explicitPublicDisplayRightsRequired: true,
+      crossModelComparisonsExcluded: true,
+    },
     counts,
     items,
   };
@@ -90,7 +113,7 @@ async function main() {
   const report = JSON.parse(await readFile(inputPath, "utf8"));
   const queue = buildParol6MatchingReviewQueue(report);
   await writeFile(outputPath, JSON.stringify(queue, null, 2) + "\n");
-  process.stdout.write(JSON.stringify({ status: "REVIEW_QUEUE_READY", ...queue.counts, outputPath, catalogMutation: false, automaticApproval: false }, null, 2) + "\n");
+  process.stdout.write(JSON.stringify({ status: "AUTOMATION_POLICY_APPLIED", ...queue.counts, outputPath, catalogMutation: false, automaticApproval: false }, null, 2) + "\n");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
