@@ -124,8 +124,8 @@ export function buildAutomatedDocumentIntakePlan({
       return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "QUARANTINED_MODEL_IDENTITY", reasonCodes: ["MODEL_ID_NOT_UNIQUELY_REGISTERED"], downloadEligible: false, parol6DispatchEligible: false };
     }
 
-    if (document.acquisition?.status === "processed") {
-      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: "ALREADY_PROCESSED_NO_REDOWNLOAD", reasonCodes: [], downloadEligible: false, parol6DispatchEligible: false };
+    if (["acquired", "processed"].includes(document.acquisition?.status)) {
+      return { url: normalizedUrl, sourceId: source.id, documentId: document.id, modelIds, status: document.acquisition.status === "processed" ? "ALREADY_PROCESSED_NO_REDOWNLOAD" : "ALREADY_ACQUIRED_NO_REDOWNLOAD", reasonCodes: [], downloadEligible: false, parol6DispatchEligible: false };
     }
     if (document.acquisition?.sha256 && sourceRegistry.sources.some(entry =>
       documentRegistry.sources.some(other => other.id !== document.id && other.acquisition?.sha256 === document.acquisition.sha256)
