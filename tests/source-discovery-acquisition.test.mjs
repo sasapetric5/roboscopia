@@ -25,9 +25,27 @@ test("discovers same-host PDFs while leaving rights unestablished", async () => 
   const report = await discoverManufacturerDocuments({ sourceUrls: [{ id: "src-test-001", documentId: "doc-test-001", url: "https://maker.example/product" }], fetchImpl });
   assert.equal(report.candidates.length, 1);
   assert.equal(report.candidates[0].sourceId, "src-test-001");
+  assert.equal(report.candidates[0].documentId, null, "a landing-page document ID must not be copied onto a different sitemap PDF");
+  assert.equal(report.candidates[0].eligibleForDownload, false);
+});
+test("binds a discovered PDF only when its URL exactly matches the declared document URL", async () => {
+  const fetchImpl = async url => url.pathname === "/robots.txt"
+    ? response("User-agent: *\nAllow: /\nSitemap: https://maker.example/sitemap.xml")
+    : response("<urlset><url><loc>https://maker.example/files/manual.pdf</loc></url></urlset>");
+  const report = await discoverManufacturerDocuments({
+    sourceUrls: [{
+      id: "src-test-001",
+      documentId: "doc-test-001",
+      url: "https://maker.example/product",
+      documentUrl: "https://maker.example/files/manual.pdf"
+    }],
+    fetchImpl
+  });
+  assert.equal(report.candidates.length, 1);
   assert.equal(report.candidates[0].documentId, "doc-test-001");
   assert.equal(report.candidates[0].eligibleForDownload, false);
 });
+
 test("fails closed when robots.txt is unavailable", async () => {
   const report = await discoverManufacturerDocuments({ sourceUrls: ["https://maker.example/product"], fetchImpl: async () => { throw new Error("offline"); } });
   assert.equal(report.candidates.length, 0);

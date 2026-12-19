@@ -101,6 +101,12 @@ export async function discoverManufacturerDocuments({
   for (const sourceEntry of sourceUrls) {
     const sourceUrl = typeof sourceEntry === "string" ? sourceEntry : sourceEntry?.url;
     const sourceId = typeof sourceEntry === "object" && sourceEntry ? sourceEntry.id : null;
+    const declaredDocumentId = typeof sourceEntry === "object" && sourceEntry ? sourceEntry.documentId : null;
+    const declaredDocumentUrl = publicHttps(
+      typeof sourceEntry === "object" && sourceEntry
+        ? (sourceEntry.documentUrl ?? sourceEntry.url)
+        : sourceEntry
+    );
     const source = publicHttps(sourceUrl);
     if (!source) { rejected.push({ url: sourceUrl, reason: "UNSAFE_SOURCE_URL" }); continue; }
     const origin = source.origin;
@@ -146,7 +152,10 @@ export async function discoverManufacturerDocuments({
         url: url.toString(),
         host: url.hostname,
         sourceId,
-        documentId: typeof sourceEntry === "object" && sourceEntry ? sourceEntry.documentId : null,
+        // A document ID is valid only for its exact registered document URL.
+        // Sibling PDFs found in the sitemap remain unbound until registry matching.
+        documentId: declaredDocumentId && declaredDocumentUrl?.toString() === url.toString()
+          ? declaredDocumentId : null,
         discoveredFrom: source.toString(),
         robotsAllowed: true,
         rightsStatus: "not_established",
