@@ -12,7 +12,7 @@ function parseHttps(value) {
 
 function hostWithin(host, domain) {
   const h = String(host || "").toLowerCase();
-  const d = String(domain || "").toLowerCase().replace(/^\\.+|\\.+$/g, "");
+  const d = String(domain || "").toLowerCase().replace(/^\.+|\.+$/g, "");
   return Boolean(d) && (h === d || h.endsWith("." + d));
 }
 
@@ -157,11 +157,11 @@ async function main() {
     sourceRegistry: JSON.parse(sourceText),
     documentRegistry: JSON.parse(documentText)
   });
-  process.stdout.write(json ? JSON.stringify(report, null, 2) + "\\n" :
-    "Document Intake Readiness: " + report.status + "\\n" +
-    "Documents: " + report.documentCount + "\\n" +
-    Object.entries(report.counts).map(([key, value]) => key + ": " + value).join("\\n") + "\\n");
+  process.stdout.write(json ? JSON.stringify(report, null, 2) + "\n" :
+    "Document Intake Readiness: " + report.status + "\n" +
+    "Documents: " + report.documentCount + "\n" +
+    Object.entries(report.counts).map(([key, value]) => key + ": " + value).join("\n") + "\n");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch(error => { process.stderr.write("Document intake readiness failed: " + error.message + "\\n"); process.exitCode = 2; });
+  main().catch(error => { process.stderr.write("Document intake readiness failed: " + error.message + "\n"); process.exitCode = 2; });
 }
