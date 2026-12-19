@@ -21,6 +21,7 @@ function blockers(c,task,benchmark,quotas,health) {
  for (const k of ["credentialId","providerId","modelId","quotaGroup","secretBinding"]) if(typeof c[k]!=="string"||!c[k].trim()) b.push("CANDIDATE_FIELD_MISSING:"+k);
  if(c.ready!==true||c.secretConfigured!==true||c.modelVerified!==true||c.freeUseConfirmed!==true||c.freeUseEligible!==true||c.paidUseAllowed!==false)b.push("PROVIDER_REGISTRY_GATE_NOT_PASSED");
  if(c.adapterAvailable!==true)b.push("PROVIDER_ADAPTER_MISSING");
+ if(c.providerId==="openrouter"&&c.modelId!=="openrouter/free")b.push("OPENROUTER_FREE_MODEL_ONLY");
  if(!qualified(benchmark,c.modelId,task))b.push("TASK_BENCHMARK_NOT_QUALIFIED");
  const q=quotas[c.quotaGroup];
  if(!plain(q)||q.status!=="available"||q.billingMode!=="free"||q.spendCeilingUsd!==0||!Number.isInteger(q.remainingRequests)||q.remainingRequests<1)b.push("FREE_QUOTA_NOT_CONFIRMED");
