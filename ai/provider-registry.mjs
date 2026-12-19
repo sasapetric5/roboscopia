@@ -17,8 +17,10 @@ const CREDENTIALS = freeze([
     providerName: "NVIDIA",
     secretBinding: "ROBO_NVIDIA_API_KEY_1",
     quotaGroup: "nvidia-account",
-    requestedModelId: "nvidia/nemotron-3-ultra-550b-a55",
+    requestedModelId: "nvidia/nemotron-3-ultra-550b-a55b",
     modelBinding: "ROBO_AI_MODEL_NVIDIA",
+    freeUseEligible: true,
+    billingRequirement: "NVIDIA hosted endpoint advertises a free API endpoint; account quota and terms must be confirmed.",
     priority: 10
   },
   {
@@ -27,8 +29,10 @@ const CREDENTIALS = freeze([
     providerName: "NVIDIA",
     secretBinding: "ROBO_NVIDIA_API_KEY_2",
     quotaGroup: "nvidia-account",
-    requestedModelId: "nvidia/nemotron-3-ultra-550b-a55",
+    requestedModelId: "nvidia/nemotron-3-ultra-550b-a55b",
     modelBinding: "ROBO_AI_MODEL_NVIDIA",
+    freeUseEligible: true,
+    billingRequirement: "NVIDIA hosted endpoint advertises a free API endpoint; account quota and terms must be confirmed.",
     priority: 20
   },
   {
@@ -37,8 +41,11 @@ const CREDENTIALS = freeze([
     providerName: "Moonshot AI",
     secretBinding: "ROBO_MOONSHOT_API_KEY",
     quotaGroup: "moonshot-account",
-    requestedModelId: "moonshotai/kimi-k3.1-pro",
+    requestedModelId: "kimi-k3.1-pro",
+    openRouterModelAlias: "moonshotai/kimi-k3.1-pro",
     modelBinding: "ROBO_AI_MODEL_MOONSHOT",
+    freeUseEligible: false,
+    billingRequirement: "Kimi K3.1 Pro API requires a successful account top-up (minimum USD 1); paid activation is blocked.",
     priority: 10
   },
   {
@@ -49,6 +56,8 @@ const CREDENTIALS = freeze([
     quotaGroup: "gemini-account",
     requestedModelId: null,
     modelBinding: "ROBO_AI_MODEL_GEMINI",
+    freeUseEligible: true,
+    billingRequirement: "Free-tier eligibility and model-specific quota must be confirmed for the Roboscopia Google project; billing is not enabled.",
     priority: 10
   },
   {
@@ -59,6 +68,8 @@ const CREDENTIALS = freeze([
     quotaGroup: "gemini-account",
     requestedModelId: null,
     modelBinding: "ROBO_AI_MODEL_GEMINI",
+    freeUseEligible: true,
+    billingRequirement: "Free-tier eligibility and model-specific quota must be confirmed for the Roboscopia Google project; billing is not enabled.",
     priority: 20
   },
   {
@@ -69,6 +80,8 @@ const CREDENTIALS = freeze([
     quotaGroup: "mistral-account",
     requestedModelId: null,
     modelBinding: "ROBO_AI_MODEL_MISTRAL",
+    freeUseEligible: false,
+    billingRequirement: "Mistral Free mode excludes API inference; API use requires an eligible Pro/Team allowance or prepaid credits.",
     priority: 10
   },
   {
@@ -77,8 +90,10 @@ const CREDENTIALS = freeze([
     providerName: "OpenRouter",
     secretBinding: "ROBO_OPENROUTER_API_KEY",
     quotaGroup: "openrouter-account",
-    requestedModelId: null,
+    requestedModelId: "openrouter/free",
     modelBinding: "ROBO_AI_MODEL_OPENROUTER",
+    freeUseEligible: true,
+    billingRequirement: "Use only the zero-priced openrouter/free router; enforce the current no-credit free limit of 50 requests/day and do not purchase credits.",
     priority: 10
   }
 ]);
@@ -133,6 +148,7 @@ export function getRoboscopiaProviderInventory(env = {}) {
     if (!secretConfigured) status = "credential_missing";
     else if (!enabled) status = "disabled";
     else if (!modelVerified || !modelId) status = "model_unverified";
+    else if (!item.freeUseEligible) status = "paid_activation_blocked";
     else if (!freeUseConfirmed) status = "free_use_unconfirmed";
     else status = "ready";
 
@@ -143,7 +159,10 @@ export function getRoboscopiaProviderInventory(env = {}) {
       secretBinding: item.secretBinding,
       quotaGroup: item.quotaGroup,
       requestedModelId: item.requestedModelId,
+      openRouterModelAlias: item.openRouterModelAlias ?? null,
       modelId,
+      freeUseEligible: item.freeUseEligible,
+      billingRequirement: item.billingRequirement,
       secretConfigured,
       enabled,
       modelVerified,
@@ -159,6 +178,7 @@ export function getRoboscopiaProviderInventory(env = {}) {
 /**
  * Returns only candidates that have an owner-configured secret, an explicit
  * enable switch, a verified model ID and an explicit free-use confirmation.
+ * Paid-only providers are blocked even if their enable flags are set.
  * The returned object contains a secret binding name, never the secret itself.
  */
 export function getRoboscopiaEligibleProviderCandidates(env = {}) {
