@@ -11,7 +11,7 @@ function fixtures({ policy = {}, sourceOverrides = {}, docOverrides = {}, candid
     ...sourceOverrides
   };
   const doc = {
-    id: "doc-1", canonicalSourceId: "src-1", downloadUrl: url, officialHost: "maker.example",
+    id: "doc-1", canonicalSourceId: "src-1", sourcePageUrl: url, downloadUrl: url, officialHost: "maker.example",
     modelIds: ["robot-1"], acquisition: { status: "not_acquired", processingPermission: true },
     rightsEvidence: { documentId: "doc-1", documentUrl: url, url: "https://maker.example/license",
       sha256: "a".repeat(64), locator: "License section 2", evidenceKind: "official_license_text",
