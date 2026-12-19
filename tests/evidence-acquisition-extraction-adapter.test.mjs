@@ -78,7 +78,7 @@ test("changed review state cannot be treated as extracted-unverified evidence", 
 });
 
 
-test("user-supplied library provenance binds only with a valid capture timestamp", () => {
+test("user-supplied library provenance distinguishes recorded and explicitly unavailable capture time", () => {
   const valid = fixture();
   valid.acquisitionReport.localDocument.sourceCaptureMethod = "user_supplied_library_copy";
   valid.acquisitionReport.localDocument.sourceCaptureTimestamp = "2026-12-18T10:30:00.000Z";
@@ -89,6 +89,12 @@ test("user-supplied library provenance binds only with a valid capture timestamp
   const rejected = bindAcquisitionToExtraction(missingTimestamp);
   assert.equal(rejected.status, "quarantined");
   assert.ok(rejected.reasonCodes.includes("ACQUISITION_CAPTURE_PROVENANCE_INVALID"));
+
+  const unavailableButDeclared = fixture();
+  unavailableButDeclared.acquisitionReport.localDocument.sourceCaptureMethod = "user_supplied_library_copy";
+  unavailableButDeclared.acquisitionReport.localDocument.sourceCaptureTimestamp = null;
+  unavailableButDeclared.acquisitionReport.localDocument.sourceCaptureTimestampStatus = "not_recorded";
+  assert.equal(bindAcquisitionToExtraction(unavailableButDeclared).status, "bound_for_review");
 
   const unknownMethod = fixture();
   unknownMethod.acquisitionReport.localDocument.sourceCaptureMethod = "unverified_download";
