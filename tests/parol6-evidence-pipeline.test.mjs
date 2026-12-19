@@ -245,7 +245,8 @@ test("fails closed if a candidate has a different source identity", async () => 
   });
   extractionReport.candidates[0].sourceId = "src-other";
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /source\/model identity or locator/);
 });
 
