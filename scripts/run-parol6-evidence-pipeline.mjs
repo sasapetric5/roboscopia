@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { extractEvidenceCandidates } from "./technical-evidence-extraction-engine.mjs";
 import { runParol6EvidencePipeline } from "./parol6-evidence-pipeline.mjs";
+import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
 import { buildParol6PdfReproducibilityReport } from "./parol6-pdf-reproducibility.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -36,6 +37,73 @@ function argsFrom(argv) {
     args[token.slice(2)] = value;
   }
   return args;
+}
+
+/**
+ * Create a receipt from the exact locally processed bytes and canonical registry.
+ * Capture time is copied only from explicit package provenance; it is never
+ * inferred from libraryAddedAt or processedAt.
+ */
+export function buildParol6AcquisitionReceipt({
+  evidencePackage, canonicalSource, actualSha256, byteSize, pageCount,
+  extractionReport, processedAt = new Date().toISOString(),
+} = {}) {
+  if (!evidencePackage?.document || !canonicalSource || !extractionReport ||
+      !/^[a-f0-9]{64}$/i.test(String(actualSha256 ?? "")) ||
+      !Number.isSafeInteger(byteSize) || byteSize < 8 ||
+      !Number.isSafeInteger(pageCount) || pageCount < 1 ||
+      actualSha256.toLowerCase() !== evidencePackage.document.sha256?.toLowerCase() ||
+      canonicalSource.id !== evidencePackage.document.sourceId) {
+    throw new Error("Cannot issue PAROL6 acquisition receipt: exact document/source identity is incomplete or mismatched.");
+  }
+  const rightsDecision = evaluateEvidencePackageRights({
+    evidencePackage, canonicalSource, operation: "PROCESS", now: processedAt,
+  });
+  if (rightsDecision.status !== "APPROVED") {
+    throw new Error("Cannot issue PAROL6 acquisition receipt: PROCESS rights are not approved (" +
+      rightsDecision.reasonCodes.join(", ") + ").");
+  }
+  const rights = canonicalSource.rights;
+  return {
+    schemaVersion: "1.0.0",
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: {
+      sourceId: canonicalSource.id,
+      evidenceDocumentId: evidencePackage.id,
+      manufacturer: canonicalSource.manufacturer ?? null,
+      title: evidencePackage.document.title,
+      sourcePageUrl: canonicalSource.canonicalUrl ?? canonicalSource.url,
+      downloadUrl: canonicalSource.url ?? canonicalSource.canonicalUrl,
+      registryRevision: evidencePackage.document.revision ?? null,
+      registryExpectedLocator: null,
+    },
+    localDocument: {
+      fileName: evidencePackage.document.localFileName,
+      byteSize,
+      sha256: actualSha256.toLowerCase(),
+      sourceCaptureTimestamp: evidencePackage.document.sourceCaptureTimestamp ?? null,
+      sourceCaptureTimestampStatus: evidencePackage.document.sourceCaptureTimestampStatus ?? null,
+      sourceCaptureMethod: evidencePackage.document.sourceCaptureMethod ?? null,
+      processedAt,
+      contentType: "application/pdf",
+      pageCount,
+    },
+    rightsReview: {
+      processingPermitted: true,
+      reviewer: rights.reviewedBy,
+      note: rights.basis,
+      redistribution: rights.redistributionPermitted ?? "unknown",
+      reviewedAt: rights.reviewedAt,
+    },
+    extraction: extractionReport,
+    verification: {
+      factualVerification: "not_performed",
+      exactSourceLocatorReview: "required",
+      humanApproval: "pending_exception_only",
+      catalogMutation: false,
+      originalPdfCopiedToRepository: false,
+    },
+  };
 }
 
 // Read-only pilot runner; the matching workflow downloads the PDF ephemerally and uploads reports only.
@@ -100,7 +168,12 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
       candidateFields: [...new Set(scopedCandidates.map((candidate) => candidate.field))],
     },
   };
-  const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport });
+  const acquisitionReport = buildParol6AcquisitionReceipt({
+    evidencePackage, canonicalSource, actualSha256: actualSha,
+    byteSize: bytes.length, pageCount: extractionReport.document.pageCount,
+    extractionReport,
+  });
+  const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport, acquisitionReport });
   // Keep configuration identity out of the catalog matcher (the canonical record has no
   // normalized configuration entity yet), but independently verify it for PDF locators.
   const reproducibilityExtractionReport = extractEvidenceCandidates({
