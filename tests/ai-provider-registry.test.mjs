@@ -40,15 +40,16 @@ function readyEnv() {
   };
 }
 
-test("registry contains exactly the seven owner-listed credential slots", () => {
+test("registry contains exactly the six owner-listed API credential slots", () => {
   const items = listRoboscopiaProviderDefinitions();
   assert.deepEqual(items.map(item => item.credentialId), expectedCredentials);
   assert.equal(new Set(items.map(item => item.providerId)).size, 5);
 });
 
-test("NVIDIA Nemotron model identifier is corrected and Kimi direct/API aliases are distinct", () => {
+test("NVIDIA API credential slots support Nemotron and Kimi K3.1 Pro model IDs", () => {
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
   assert.ok(getRoboscopiaProviderDefinition("nvidia-1").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"));
+  assert.ok(getRoboscopiaProviderDefinition("nvidia-2").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"));
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
 });
 
@@ -60,7 +61,6 @@ test("OpenRouter defaults to the zero-priced free router, not the paid Kimi mode
 test("requested models remain unverified until an explicit model check", () => {
   const inventory = getRoboscopiaProviderInventory({});
   assert.equal(inventory.find(item => item.credentialId === "nvidia-1").modelId, null);
-
 });
 
 test("no provider is eligible by default, even if secrets happen to exist", () => {
