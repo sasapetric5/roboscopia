@@ -40,7 +40,13 @@ export function validateBenchmarkCases(cases) {
   for (const item of cases) {
     if (!plain(item)) throw new TypeError("BENCHMARK_CASE_MUST_BE_OBJECT");
     const required = ["caseId", "taskId", "inputRef", "promptVersion", "expectedOutputRef", "criticalChecks", "allowedDataClass", "language", "fixtureVersion"];
-    for (const key of required) if (typeof item[key] !== "string" || !item[key].trim()) throw new Error("BENCHMARK_CASE_FIELD_INVALID:" + key);
+    for (const key of required) {
+      if (key === "criticalChecks") {
+        if (!Array.isArray(item[key]) || item[key].length === 0) throw new Error("BENCHMARK_CRITICAL_CHECKS_REQUIRED");
+      } else if (typeof item[key] !== "string" || !item[key].trim()) {
+        throw new Error("BENCHMARK_CASE_FIELD_INVALID:" + key);
+      }
+    }
     if (ids.has(item.caseId)) throw new Error("BENCHMARK_CASE_ID_DUPLICATE:" + item.caseId);
     ids.add(item.caseId);
     if (!TASKS.has(item.taskId)) throw new Error("BENCHMARK_TASK_UNKNOWN:" + item.taskId);
@@ -90,11 +96,17 @@ export function aggregateBenchmarkRuns(runs, { minimumCases = 3, minimumMargin =
     throw new Error("BENCHMARK_AGGREGATION_OPTIONS_INVALID");
   }
   const groups = new Map();
+  const seenRuns = new Set();
   for (const run of runs) {
-    if (!plain(run) || typeof run.taskId !== "string" || typeof run.modelId !== "string" ||
-        !["passed", "disqualified"].includes(run.status) || !Number.isFinite(run.checkAccuracy)) {
+    if (!plain(run) || typeof run.caseId !== "string" || !run.caseId.trim() ||
+        typeof run.taskId !== "string" || typeof run.modelId !== "string" ||
+        !["passed", "disqualified"].includes(run.status) || !Number.isFinite(run.checkAccuracy) ||
+        run.checkAccuracy < 0 || run.checkAccuracy > 1) {
       throw new Error("BENCHMARK_RUN_INVALID");
     }
+    const uniqueKey = run.taskId + "\u0000" + run.modelId + "\u0000" + run.caseId;
+    if (seenRuns.has(uniqueKey)) throw new Error("BENCHMARK_RUN_DUPLICATE_CASE_MODEL");
+    seenRuns.add(uniqueKey);
     const key = run.taskId + "\u0000" + run.modelId;
     const list = groups.get(key) ?? [];
     list.push(run); groups.set(key, list);
@@ -112,9 +124,10 @@ export function aggregateBenchmarkRuns(runs, { minimumCases = 3, minimumMargin =
     models.sort((a, b) => (b.meanCheckAccuracy ?? -1) - (a.meanCheckAccuracy ?? -1) || a.modelId.localeCompare(b.modelId));
     const top = models[0], next = models[1];
     const enough = top && top.sampleCount >= minimumCases && top.passedCount >= minimumCases;
-    const margin = top?.meanCheckAccuracy !== null && next?.meanCheckAccuracy !== null && next
+    const margin = next && top?.meanCheckAccuracy !== null && top?.meanCheckAccuracy !== undefined &&
+      next.meanCheckAccuracy !== null && next.meanCheckAccuracy !== undefined
       ? top.meanCheckAccuracy - next.meanCheckAccuracy : null;
-    const winner = enough && (!next || (next.sampleCount >= minimumCases && margin > minimumMargin)) ? top.modelId : null;
+    const winner = enough && (!next || (next.sampleCount >= minimumCases && margin !== null && margin > minimumMargin)) ? top.modelId : null;
     return { taskId, models, winner, recommendation: winner ? "winner_supported" : "no_winner",
       minimumCases, minimumMargin, observedMargin: margin };
   });
