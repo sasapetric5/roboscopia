@@ -148,6 +148,7 @@ test("requires acquisition receipt and binds its capture provenance to the packa
 
   const receipt = acquisitionReceipt(evidencePackage, extractionReport);
   receipt.localDocument.sourceCaptureTimestamp = "2026-11-22T08:00:00.000Z";
+  receipt.localDocument.sourceCaptureTimestampStatus = "recorded";
   assert.throws(() => runParol6EvidencePipeline({
     evidencePackage, canonicalSource, db, extractionReport, acquisitionReport: receipt, now: NOW,
   }), /capture provenance differs/);
@@ -200,7 +201,8 @@ test("rejects caller-supplied rights that differ from the canonical Source Regis
   forgedSource.rights.automatedAccessPermitted = true;
   forgedSource.rights.processingPermitted = false;
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource: forgedSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource: forgedSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /differs from the canonical Source Registry record/);
 });
 
@@ -265,6 +267,7 @@ test("fails closed if scoped processing rights are not approved", async () => {
   const changed = structuredClone(evidencePackage);
   changed.rights.operationScope = ["PROCESS", "DOWNLOAD"];
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage: changed, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage: changed, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /Rights Decision Engine/);
 });
