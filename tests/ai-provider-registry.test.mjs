@@ -40,7 +40,7 @@ function readyEnv() {
     ROBO_AI_FREE_CONFIRMED_OPENROUTER: "true",
     ROBO_AI_MODEL_GEMINI: "gemini-flash-latest",
     ROBO_AI_MODEL_MISTRAL: "mistral-small-latest",
-    ROBO_AI_MODEL_OPENROUTER: "meta-llama/llama-3.3-70b-instruct:free"
+    ROBO_AI_MODEL_OPENROUTER: "openrouter/free"
   };
 }
 
@@ -50,9 +50,18 @@ test("registry contains exactly the seven owner-listed credential slots", () => 
   assert.equal(new Set(items.map(item => item.providerId)).size, 5);
 });
 
-test("requested NVIDIA and Kimi model IDs are retained as unverified requests", () => {
-  assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55");
-  assert.equal(getRoboscopiaProviderDefinition("moonshot-1").requestedModelId, "moonshotai/kimi-k3.1-pro");
+test("NVIDIA Nemotron model identifier is corrected and Kimi direct/API aliases are distinct", () => {
+  assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
+  assert.equal(getRoboscopiaProviderDefinition("moonshot-1").requestedModelId, "kimi-k3.1-pro");
+  assert.equal(getRoboscopiaProviderDefinition("moonshot-1").openRouterModelAlias, "moonshotai/kimi-k3.1-pro");
+});
+
+test("OpenRouter defaults to the zero-priced free router, not the paid Kimi model", () => {
+  assert.equal(getRoboscopiaProviderDefinition("openrouter-1").requestedModelId, "openrouter/free");
+  assert.notEqual(getRoboscopiaProviderDefinition("openrouter-1").requestedModelId, "moonshotai/kimi-k3.1-pro");
+});
+
+test("requested models remain unverified until an explicit model check", () => {
   const inventory = getRoboscopiaProviderInventory({});
   assert.equal(inventory.find(item => item.credentialId === "nvidia-1").modelId, null);
   assert.equal(inventory.find(item => item.credentialId === "moonshot-1").modelId, null);
@@ -68,15 +77,24 @@ test("no provider is eligible by default, even if secrets happen to exist", () =
   assert.deepEqual(getRoboscopiaEligibleProviderCandidates(env), []);
 });
 
-test("provider activation requires secret, exact enable flag, verified model and free-use confirmation", () => {
+test("only free-eligible, fully confirmed providers can enter the candidate pool", () => {
   const env = readyEnv();
   const candidates = getRoboscopiaEligibleProviderCandidates(env);
-  assert.equal(candidates.length, 7);
+  assert.equal(candidates.length, 5);
+  assert.deepEqual(candidates.map(item => item.credentialId).sort(),
+    ["gemini-1", "gemini-2", "nvidia-1", "nvidia-2", "openrouter-1"]);
   assert.ok(candidates.every(item => item.paidUseAllowed === false));
-  assert.equal(candidates.find(item => item.credentialId === "openrouter-1").modelId, "meta-llama/llama-3.3-70b-instruct:free");
+  assert.equal(candidates.find(item => item.credentialId === "openrouter-1").modelId, "openrouter/free");
+});
 
-  delete env.ROBO_AI_FREE_CONFIRMED_OPENROUTER;
-  assert.equal(getRoboscopiaEligibleProviderCandidates(env).some(item => item.providerId === "openrouter"), false);
+test("Moonshot Kimi Pro and Mistral Free mode remain blocked even when all flags are true", () => {
+  const env = readyEnv();
+  const inventory = getRoboscopiaProviderInventory(env);
+  assert.equal(inventory.find(item => item.credentialId === "moonshot-1").status, "paid_activation_blocked");
+  assert.equal(inventory.find(item => item.credentialId === "mistral-1").status, "paid_activation_blocked");
+  const candidates = getRoboscopiaEligibleProviderCandidates(env);
+  assert.equal(candidates.some(item => item.providerId === "moonshot"), false);
+  assert.equal(candidates.some(item => item.providerId === "mistral"), false);
 });
 
 test("truthy non-string values cannot activate a provider", () => {
