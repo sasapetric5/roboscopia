@@ -56,8 +56,8 @@ jobs:
           assert nms(boxes,scores,0.5).tolist()==[0]
           print("CPU Torch/TorchVision operators verified:",torch.__version__,torchvision.__version__)
           PY
-      - name: Prepare Phase 1 report directory
-        run: mkdir -p artifacts/phase1
+      - name: Prepare Phase 1 and Phase 2 report directories
+        run: mkdir -p artifacts/phase1 artifacts/phase2
       - name: Record PAROL6 source-not-provided status
         run: |
           node scripts/parol6-ci-status-reports.mjs --output-dir artifacts/phase1
@@ -217,6 +217,21 @@ jobs:
           (root/"artifact-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
           print(json.dumps({"manifestFiles":len(declared),"checksummedFiles":len(entries),"status":"verified"},indent=2))
           PY
+      - name: Generate Phase 2 document freshness report
+        run: node scripts/document-freshness-engine.mjs --json > artifacts/phase2/document-freshness-report.json
+      - name: Validate Phase 2 freshness report policy
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync('artifacts/phase2/document-freshness-report.json', 'utf8'));
+          if (report.policy.networkRequestsMade || report.policy.downloadsPerformed || report.policy.rightsGranted || report.policy.catalogMutation || report.policy.publicationAllowed) {
+            throw new Error('Document freshness report exceeded metadata-only policy');
+          }
+          if (report.items.some(item => item.networkCheckPermitted !== false || item.humanReviewRequired !== false)) {
+            throw new Error('Document freshness item violated policy');
+          }
+          console.log(JSON.stringify({status: report.status, documents: report.documentCount, retryQueue: report.retryQueueCount, counts: report.counts}, null, 2));
+          NODE
       - name: Validate extraction CLI
         run: node scripts/technical-evidence-extraction-engine.mjs --help
       - name: Validate acquisition CLI
@@ -226,6 +241,13 @@ jobs:
         with:
           name: roboscopia-phase1-audit-reports
           path: artifacts/phase1/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Phase 2 automation readiness
+        uses: actions/upload-artifact@v4
+        with:
+          name: roboscopia-phase2-automation-readiness
+          path: artifacts/phase2/document-freshness-report.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload parser benchmark report
