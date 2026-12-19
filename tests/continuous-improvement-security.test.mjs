@@ -7,17 +7,17 @@ const source = await readFile(new URL("../agents/continuous-improvement.mjs", im
 
 test("analyzer source contains no dynamic execution, process access, or network primitives", () => {
   for (const pattern of [
-    /\\beval\\s*\\(/,
-    /\\bnew\\s+Function\\s*\\(/,
-    /\\bFunction\\s*\\(/,
-    /\\bfetch\\s*\\(/,
-    /\\bXMLHttpRequest\\b/,
-    /\\bWebSocket\\b/,
-    /\\bprocess\\s*\\./,
-    /\\bchild_process\\b/,
-    /\\bnode:child_process\\b/,
-    /\\bnode:net\\b/,
-    /\\bnode:http\\b/,
+    /\beval\s*\(/,
+    /\bnew\s+Function\s*\(/,
+    /\bFunction\s*\(/,
+    /\bfetch\s*\(/,
+    /\bXMLHttpRequest\b/,
+    /\bWebSocket\b/,
+    /\bprocess\s*\./,
+    /\bchild_process\b/,
+    /\bnode:child_process\b/,
+    /\bnode:net\b/,
+    /\bnode:http\b/,
   ]) assert.equal(pattern.test(source), false, `forbidden capability pattern: ${pattern}`);
 });
 
