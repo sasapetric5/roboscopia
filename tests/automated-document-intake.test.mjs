@@ -96,7 +96,7 @@ test("permitted source discovery runs only after explicit source and document pe
   fixture.documentRegistry.sources[0].rightsEvidence.permissions.automatedAccess = true;
   const fetchImpl = async requestUrl => {
     const parsed = new URL(requestUrl);
-    if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\\nAllow: /\\nSitemap: https://maker.example/sitemap.xml");
+    if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\nSitemap: https://maker.example/sitemap.xml");
     return new Response("<urlset><url><loc>https://maker.example/manual.pdf</loc></url></urlset>");
   };
   const report = await runPolicyAwareDocumentDiscovery({ ...fixture, fetchImpl });
