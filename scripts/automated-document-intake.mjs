@@ -49,6 +49,7 @@ export async function runPolicyAwareDocumentDiscovery({
       if (doc.rightsEvidence?.documentUrl !== doc.downloadUrl) reasons.push("RIGHTS_EVIDENCE_URL_MISMATCH");
       if (doc.rightsEvidence?.permissions?.automatedAccess !== true) reasons.push("DOCUMENT_AUTOMATED_ACCESS_NOT_EXPLICITLY_PERMITTED");
       if (doc.rightsEvidence?.permissions?.download !== true) reasons.push("DOCUMENT_DOWNLOAD_NOT_EXPLICITLY_PERMITTED");
+      if (!/^([a-f0-9]{64})$/i.test(doc.rightsEvidence?.sha256 ?? "") || !doc.rightsEvidence?.locator || !doc.rightsEvidence?.evidenceKind || !doc.rightsEvidence?.licenseId || !parseHttps(doc.rightsEvidence?.url)) reasons.push("DOCUMENT_RIGHTS_EVIDENCE_PROVENANCE_INCOMPLETE");
       let download;
       try { download = new URL(doc.downloadUrl); } catch { download = null; }
       if (!download || download.protocol !== "https:" || download.hostname !== doc.officialHost) reasons.push("UNSAFE_OR_UNREGISTERED_DOWNLOAD_HOST");
