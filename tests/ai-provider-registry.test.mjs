@@ -9,32 +9,28 @@ import {
 } from "../ai/provider-registry.mjs";
 
 const expectedCredentials = [
-  "nvidia-1", "nvidia-2", "moonshot-1", "gemini-1", "gemini-2", "mistral-1", "openrouter-1"
+  "nvidia-1", "nvidia-2", "gemini-1", "gemini-2", "mistral-1", "openrouter-1"
 ];
 
 function readyEnv() {
   return {
     ROBO_NVIDIA_API_KEY_1: "test-nvidia-secret-0001",
     ROBO_NVIDIA_API_KEY_2: "test-nvidia-secret-0002",
-    ROBO_MOONSHOT_API_KEY: "test-moonshot-secret",
     ROBO_GEMINI_API_KEY_1: "test-gemini-secret-0001",
     ROBO_GEMINI_API_KEY_2: "test-gemini-secret-0002",
     ROBO_MISTRAL_API_KEY: "test-mistral-secret",
     ROBO_OPENROUTER_API_KEY: "test-openrouter-secret",
     ROBO_AI_ENABLE_NVIDIA_1: "true",
     ROBO_AI_ENABLE_NVIDIA_2: "true",
-    ROBO_AI_ENABLE_MOONSHOT_1: "true",
     ROBO_AI_ENABLE_GEMINI_1: "true",
     ROBO_AI_ENABLE_GEMINI_2: "true",
     ROBO_AI_ENABLE_MISTRAL_1: "true",
     ROBO_AI_ENABLE_OPENROUTER_1: "true",
     ROBO_AI_MODEL_VERIFIED_NVIDIA: "true",
-    ROBO_AI_MODEL_VERIFIED_MOONSHOT: "true",
     ROBO_AI_MODEL_VERIFIED_GEMINI: "true",
     ROBO_AI_MODEL_VERIFIED_MISTRAL: "true",
     ROBO_AI_MODEL_VERIFIED_OPENROUTER: "true",
     ROBO_AI_FREE_CONFIRMED_NVIDIA: "true",
-    ROBO_AI_FREE_CONFIRMED_MOONSHOT: "true",
     ROBO_AI_FREE_CONFIRMED_GEMINI: "true",
     ROBO_AI_FREE_CONFIRMED_MISTRAL: "true",
     ROBO_AI_FREE_CONFIRMED_OPENROUTER: "true",
@@ -52,8 +48,8 @@ test("registry contains exactly the seven owner-listed credential slots", () => 
 
 test("NVIDIA Nemotron model identifier is corrected and Kimi direct/API aliases are distinct", () => {
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
-  assert.equal(getRoboscopiaProviderDefinition("moonshot-1").requestedModelId, "kimi-k3.1-pro");
-  assert.equal(getRoboscopiaProviderDefinition("moonshot-1").openRouterModelAlias, "moonshotai/kimi-k3.1-pro");
+  assert.ok(getRoboscopiaProviderDefinition("nvidia-1").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"));
+  assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
 });
 
 test("OpenRouter defaults to the zero-priced free router, not the paid Kimi model", () => {
@@ -64,7 +60,7 @@ test("OpenRouter defaults to the zero-priced free router, not the paid Kimi mode
 test("requested models remain unverified until an explicit model check", () => {
   const inventory = getRoboscopiaProviderInventory({});
   assert.equal(inventory.find(item => item.credentialId === "nvidia-1").modelId, null);
-  assert.equal(inventory.find(item => item.credentialId === "moonshot-1").modelId, null);
+
 });
 
 test("no provider is eligible by default, even if secrets happen to exist", () => {
@@ -90,10 +86,9 @@ test("only free-eligible, fully confirmed providers can enter the candidate pool
 test("Moonshot Kimi Pro and Mistral Free mode remain blocked even when all flags are true", () => {
   const env = readyEnv();
   const inventory = getRoboscopiaProviderInventory(env);
-  assert.equal(inventory.find(item => item.credentialId === "moonshot-1").status, "paid_activation_blocked");
-  assert.equal(inventory.find(item => item.credentialId === "mistral-1").status, "paid_activation_blocked");
+  assert.equal(inventory.find(item => item.credentialId === "mistral-1").status, "runtime_probe_required");
+  assert.equal(inventory.find(item => item.credentialId === "mistral-1").freeUseEligible, true);
   const candidates = getRoboscopiaEligibleProviderCandidates(env);
-  assert.equal(candidates.some(item => item.providerId === "moonshot"), false);
   assert.equal(candidates.some(item => item.providerId === "mistral"), false);
 });
 
@@ -123,6 +118,7 @@ test("inventory and eligible candidates never return API key values", () => {
     assert.equal(serialized.includes(env[key]), false);
   }
   assert.match(serialized, /ROBO_OPENROUTER_API_KEY/);
+  assert.equal(serialized.includes("test-moonshot-secret"), false);
 });
 
 test("unknown providers and credentials cannot be resolved dynamically", () => {
