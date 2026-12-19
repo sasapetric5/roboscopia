@@ -114,6 +114,7 @@ export function buildAutomatedDocumentIntakePlan({
     schemaVersion: "1.0.0",
     mode: "automated_intake_plan_only",
     status: "completed",
+    discoveryStatus: discoveryReport.status ?? "candidates_supplied",
     candidateCount: items.length,
     counts,
     items,
@@ -141,11 +142,11 @@ async function main() {
   const report = buildAutomatedDocumentIntakePlan({
     sourceRegistry: JSON.parse(sourceText),
     documentRegistry: JSON.parse(documentText),
-    discoveryReport: { candidates: [] }
+    discoveryReport: { status: "NOT_RUN_CI_PLANNING_ONLY", candidates: [] }
   });
-  process.stdout.write(json ? JSON.stringify(report, null, 2) + "\\n" :
-    "Automated Document Intake: " + report.status + "\\nCandidates: " + report.candidateCount + "\\n");
+  process.stdout.write(json ? JSON.stringify(report, null, 2) + "\n" :
+    "Automated Document Intake: " + report.status + "\nCandidates: " + report.candidateCount + "\n");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch(error => { process.stderr.write("Automated document intake failed: " + error.message + "\\n"); process.exitCode = 2; });
+  main().catch(error => { process.stderr.write("Automated document intake failed: " + error.message + "\n"); process.exitCode = 2; });
 }
