@@ -118,7 +118,8 @@ export function buildModelRuntimePlan({
   return Object.freeze({
     taskFamily,
     status: ready ? "ready" : "blocked",
-    executionAllowed: ready,
+    planReady: ready,
+    executionAllowed: false,
     mode: "plan_only",
     globalBlockers,
     policy: {
