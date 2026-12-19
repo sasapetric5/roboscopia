@@ -48,7 +48,7 @@ test("thresholds produce deterministic warnings and critical recommendations", (
 
 test("higher-is-better thresholds and lower-is-better thresholds use correct ordering", () => {
   const result = analyzeContinuousImprovement(snapshot([
-    { id: "autoEnrichmentSuccessRate", value: 45 },
+    { id: "autoEnrichmentSuccessRate", value: 35 },
     { id: "ciFailureRate", value: 8 },
   ]), {
     thresholds: {
