@@ -101,6 +101,7 @@ jobs:
       - name: Generate Phase 1 audit reports
         run: |
           node scripts/data-quality-audit.mjs --json > artifacts/phase1/data-quality-audit.json
+          node scripts/document-intake-readiness.mjs --json > artifacts/phase1/document-intake-readiness.json
           node scripts/data-quality-review-queue.mjs --json > artifacts/phase1/review-queue.json
           node scripts/source-verification-engine.mjs --json > artifacts/phase1/source-verification-report.json
           node scripts/evidence-package-matching-adapter.mjs --source-report artifacts/phase1/source-verification-report.json
