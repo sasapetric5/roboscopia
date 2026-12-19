@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter.mjs";
+import { bindAcquisitionToExtraction } from "./evidence-acquisition-extraction-adapter.mjs";
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
 
@@ -54,7 +55,7 @@ function toMatchingClaims(evidencePackage) {
 
 /**
  * Read-only PAROL6 pilot bridge:
- * Evidence Package -> scoped Rights Decision -> Extraction report -> Matching -> Review Queue.
+ * Evidence Package -> scoped Rights Decision -> Acquisition Binding -> Extraction -> Matching -> Review Queue.
  * The caller must provide extraction output generated from the exact local PDF.
  */
 export function runParol6EvidencePipeline({
@@ -62,11 +63,12 @@ export function runParol6EvidencePipeline({
   canonicalSource,
   db,
   extractionReport,
+  acquisitionReport,
   now = new Date().toISOString(),
 } = {}) {
   if (!evidencePackage?.document || !Array.isArray(evidencePackage?.extraction?.claims) ||
-      !canonicalSource || !db || !extractionReport?.document || !Array.isArray(extractionReport.candidates)) {
-    throw new TypeError("PAROL6 pipeline requires the package, canonical source, database, and extraction report.");
+      !canonicalSource || !db || !extractionReport?.document || !Array.isArray(extractionReport.candidates) || !acquisitionReport) {
+    throw new TypeError("PAROL6 pipeline requires the package, canonical source, database, acquisition receipt, and extraction report.");
   }
 
   // Resolve rights only from the canonical database supplied to this run.
@@ -91,6 +93,20 @@ export function runParol6EvidencePipeline({
   }
 
   const expectedSha = evidencePackage.document.sha256?.toLowerCase();
+  const acquisitionBinding = bindAcquisitionToExtraction({ acquisitionReport, extractionReport });
+  if (acquisitionBinding.status !== "bound_for_review") {
+    throw new Error("PAROL6 acquisition-to-extraction binding failed: " +
+      acquisitionBinding.reasonCodes.join(", ") + "; quarantinedCandidates=" +
+      acquisitionBinding.candidateCounts.quarantined + ".");
+  }
+  if (acquisitionBinding.sourceId !== evidencePackage.document.sourceId ||
+      acquisitionBinding.documentId !== evidencePackage.id ||
+      acquisitionBinding.documentSha256 !== expectedSha ||
+      acquisitionReport.localDocument?.sourceCaptureMethod !== evidencePackage.document.sourceCaptureMethod ||
+      acquisitionReport.localDocument?.sourceCaptureTimestamp !== evidencePackage.document.sourceCaptureTimestamp ||
+      acquisitionReport.localDocument?.sourceCaptureTimestampStatus !== evidencePackage.document.sourceCaptureTimestampStatus) {
+    throw new Error("PAROL6 acquisition receipt identity or capture provenance differs from the Evidence Package.");
+  }
   const extractedSha = extractionReport.document.sha256?.toLowerCase();
   if (!expectedSha || expectedSha !== extractedSha) {
     throw new Error("PAROL6 extraction report does not match the Evidence Package document SHA-256.");
@@ -155,6 +171,12 @@ export function runParol6EvidencePipeline({
     sourceId: evidencePackage.document.sourceId,
     documentSha256: expectedSha,
     rightsDecision,
+    acquisitionBinding: {
+      status: acquisitionBinding.status,
+      boundCandidates: acquisitionBinding.candidateCounts.boundForReview,
+      quarantinedCandidates: acquisitionBinding.candidateCounts.quarantined,
+      publicationEligible: acquisitionBinding.policy.publicationEligible,
+    },
     extraction: {
       pages: extractionReport.counts.pages,
       candidates: extractionReport.counts.candidates,
