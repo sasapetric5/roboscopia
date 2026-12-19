@@ -28,7 +28,8 @@ test("runtime remains disabled and unauthorised by default", () => {
 test("execution plan requires explicit independent authorisation and all gates", () => {
   const plan = buildModelRuntimePlan(readyInputs());
   assert.equal(plan.status, "ready");
-  assert.equal(plan.executionAllowed, true);
+  assert.equal(plan.planReady, true);
+  assert.equal(plan.executionAllowed, false);
   assert.equal(plan.mode, "plan_only");
   assert.equal(plan.attempts.length, 1);
   assert.equal(plan.policy.spendCeilingUsd, 0);
