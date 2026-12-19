@@ -18,11 +18,24 @@ const CREDENTIALS = freeze([
     secretBinding: "ROBO_NVIDIA_API_KEY_1",
     quotaGroup: "nvidia-account",
     requestedModelId: "nvidia/nemotron-3-ultra-550b-a55b",
-    supportedModelIds: ["nvidia/nemotron-3-ultra-550b-a55b", "moonshotai/kimi-k3.1-pro"],
+    supportedModelIds: ["nvidia/nemotron-3-ultra-550b-a55b"],
     modelBinding: "ROBO_AI_MODEL_NVIDIA",
     freeUseEligible: true,
     billingRequirement: "NVIDIA hosted trial endpoint; respect account-specific rate and token quotas.",
     priority: 10
+  },
+  {
+    credentialId: "kimi-1",
+    providerId: "nvidia",
+    providerName: "NVIDIA hosted Kimi",
+    secretBinding: "ROBO_NVIDIA_KIMI_API_KEY",
+    quotaGroup: "nvidia-kimi-account",
+    requestedModelId: "moonshotai/kimi-k3.1-pro",
+    supportedModelIds: ["moonshotai/kimi-k3.1-pro"],
+    modelBinding: "ROBO_AI_MODEL_KIMI",
+    freeUseEligible: true,
+    billingRequirement: "Owner-confirmed NVIDIA package access; enforce the account's stated token quota and verify endpoint availability before activation.",
+    priority: 15
   },
   {
     credentialId: "nvidia-2",
