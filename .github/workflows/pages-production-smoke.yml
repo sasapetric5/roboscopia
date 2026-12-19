@@ -78,6 +78,31 @@ jobs:
       - name: Check production HTML routes
         run: node scripts/check-pages-production.mjs
 
+  mobile-visualization-fit-browser-acceptance:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 27
+    name: Verify CNC visualizations at mobile and desktop widths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install temporary browser-test dependency
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Wait for and test CNC visualization Preview
+        env:
+          PREVIEW_BASE_URL: https://staging-mobile-visualization-7vis.roboscopia-dpw.pages.dev
+        run: node scripts/check-mobile-visualization-fit.mjs
+
   preview-browser-acceptance:
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 18
     name: Verify CNC Workspace Preview, spindle, motion, SR/EN and mobile layout
