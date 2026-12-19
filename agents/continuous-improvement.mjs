@@ -37,7 +37,7 @@ const plain = value => value !== null && typeof value === "object" &&
   !Array.isArray(value) &&
   (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 const validDate = value => typeof value === "string" &&
-  /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value) &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) &&
   !Number.isNaN(Date.parse(value));
 const fail = (code, details = {}) => ({
   ok: false, analyzerId: "roboscopia_continuous_improvement",
