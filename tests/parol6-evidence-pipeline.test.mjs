@@ -65,6 +65,27 @@ async function fixtures() {
   return { evidencePackage, db, canonicalSource };
 }
 
+function acquisitionReceipt(evidencePackage, extractionReport) {
+  return {
+    acquisitionStatus: "locally_processed_after_reviewer_permission",
+    source: {
+      sourceId: evidencePackage.document.sourceId,
+      evidenceDocumentId: evidencePackage.id,
+      sourcePageUrl: evidencePackage.document.sourceUrl,
+      downloadUrl: evidencePackage.document.sourceUrl,
+    },
+    localDocument: {
+      sha256: evidencePackage.document.sha256,
+      sourceCaptureMethod: evidencePackage.document.sourceCaptureMethod,
+      sourceCaptureTimestamp: evidencePackage.document.sourceCaptureTimestamp,
+      sourceCaptureTimestampStatus: evidencePackage.document.sourceCaptureTimestampStatus,
+    },
+    rightsReview: { processingPermitted: true },
+    verification: { factualVerification: "not_performed", catalogMutation: false },
+    extraction: extractionReport,
+  };
+}
+
 test("runs PAROL6 package through extraction, scoped rights, matching and read-only review queue", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
   const extractionReport = extractEvidenceCandidates({
@@ -72,6 +93,7 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
     documentContentType: "application/pdf",
     documentSha256: sha256,
     documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
     modelId: "parol6",
@@ -86,7 +108,7 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.ok(toolSpeedCandidates.find((candidate) => /Tool, angular/.test(candidate.exactMatch)).exactMatch.includes("100 °/s"));
 
   const result = runParol6EvidencePipeline({
-    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource, db, extractionReport, acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   });
   const controllerComparison = result.matchingReport.matches.find((item) => item.catalog?.specification === "Controller");
   assert.equal(controllerComparison?.field, "control");
@@ -103,6 +125,33 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.reviewQueue.policy.automaticApproval, false);
   assert.equal(result.reviewQueue.policy.catalogMutated, false);
   assert.equal(result.policy.catalogMutationAllowed, false);
+});
+
+test("requires acquisition receipt and binds its capture provenance to the package", async () => {
+  const { evidencePackage, db, canonicalSource } = await fixtures();
+  const extractionReport = extractEvidenceCandidates({
+    text: parol6Text(),
+    documentContentType: "application/pdf",
+    documentSha256: sha256,
+    documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
+    sourceUrl: evidencePackage.document.sourceUrl,
+    sourceId: evidencePackage.document.sourceId,
+    modelId: "parol6",
+    modelName: "PAROL6",
+    documentRevision: evidencePackage.document.revision,
+    documentDate: evidencePackage.document.publishedDate,
+  });
+  assert.throws(() => runParol6EvidencePipeline({
+    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
+  }), /acquisition receipt/);
+
+  const receipt = acquisitionReceipt(evidencePackage, extractionReport);
+  receipt.localDocument.sourceCaptureTimestamp = "2026-11-22T08:00:00.000Z";
+  receipt.localDocument.sourceCaptureTimestampStatus = "recorded";
+  assert.throws(() => runParol6EvidencePipeline({
+    evidencePackage, canonicalSource, db, extractionReport, acquisitionReport: receipt, now: NOW,
+  }), /capture provenance differs/);
 });
 
 test("reproduces all 21 registered PDF locators with exact PAROL6 configuration context", async () => {
@@ -140,6 +189,7 @@ test("rejects caller-supplied rights that differ from the canonical Source Regis
     documentContentType: "application/pdf",
     documentSha256: sha256,
     documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
     modelId: "parol6",
@@ -151,7 +201,8 @@ test("rejects caller-supplied rights that differ from the canonical Source Regis
   forgedSource.rights.automatedAccessPermitted = true;
   forgedSource.rights.processingPermitted = false;
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource: forgedSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource: forgedSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /differs from the canonical Source Registry record/);
 });
 
@@ -162,6 +213,7 @@ test("fails closed if the extraction report belongs to a different PDF", async (
     documentContentType: "application/pdf",
     documentSha256: sha256,
     documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
     modelId: "parol6",
@@ -171,8 +223,9 @@ test("fails closed if the extraction report belongs to a different PDF", async (
   });
   extractionReport.document.sha256 = "0".repeat(64);
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
-  }), /document SHA-256/);
+    evidencePackage, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
+  }), /acquisition-to-extraction binding failed/);
 });
 
 test("fails closed if a candidate has a different source identity", async () => {
@@ -182,6 +235,7 @@ test("fails closed if a candidate has a different source identity", async () => 
     documentContentType: "application/pdf",
     documentSha256: sha256,
     documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
     modelId: "parol6",
@@ -191,7 +245,8 @@ test("fails closed if a candidate has a different source identity", async () => 
   });
   extractionReport.candidates[0].sourceId = "src-other";
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /source\/model identity or locator/);
 });
 
@@ -202,6 +257,7 @@ test("fails closed if scoped processing rights are not approved", async () => {
     documentContentType: "application/pdf",
     documentSha256: sha256,
     documentName: evidencePackage.document.localFileName,
+    documentId: evidencePackage.id,
     sourceUrl: evidencePackage.document.sourceUrl,
     sourceId: evidencePackage.document.sourceId,
     modelId: "parol6",
@@ -212,6 +268,7 @@ test("fails closed if scoped processing rights are not approved", async () => {
   const changed = structuredClone(evidencePackage);
   changed.rights.operationScope = ["PROCESS", "DOWNLOAD"];
   assert.throws(() => runParol6EvidencePipeline({
-    evidencePackage: changed, canonicalSource, db, extractionReport, now: NOW,
+    evidencePackage: changed, canonicalSource, db, extractionReport,
+    acquisitionReport: acquisitionReceipt(evidencePackage, extractionReport), now: NOW,
   }), /Rights Decision Engine/);
 });
