@@ -36,15 +36,16 @@ test("creates exactly scoped PAROL6 queue items and preserves matching statuses"
 
   const queue = buildParol6MatchingReviewQueue({ matches });
   assert.equal(queue.counts.total, 21);
-  assert.equal(queue.counts.open, 21);
+  assert.equal(queue.counts.automatedProcessing, 14);
+  assert.equal(queue.counts.exceptionReview, 7);
   assert.equal(queue.counts.valueMatchUnverified, 14);
   assert.equal(queue.counts.nonScalarReview, 7);
   assert.ok(queue.items.every(item =>
     item.modelId === "parol6" &&
     item.documentId === "source-robotics-parol6-manual-release1-2026-a" &&
     item.documentSha256 === hash &&
-    item.status === "open" &&
-    item.reviewRequired &&
+    (item.status === "automated_processing" || item.status === "human_review_required") &&
+    item.reviewRequired === (item.matchingStatus === "non_scalar_review") &&
     item.catalogMutationAllowed === false &&
     item.automaticApproval === false
   ));
@@ -56,7 +57,7 @@ test("does not treat matching candidates as approved or mutate catalog", () => {
   const before = JSON.stringify(report);
   const queue = buildParol6MatchingReviewQueue(report);
   assert.equal(queue.items[0].matchingStatus, "value_match_unverified");
-  assert.equal(queue.items[0].status, "open");
+  assert.equal(queue.items[0].status, "automated_processing");
   assert.equal(JSON.stringify(report), before);
   assert.equal(queue.policy.catalogMutation, false);
   assert.equal(queue.policy.automaticApproval, false);
@@ -92,7 +93,7 @@ test("marks a decision as reviewed without treating it as publication approval",
   const queue = buildParol6MatchingReviewQueue({ matches: [item] });
   assert.equal(queue.items[0].status, "reviewed");
   assert.equal(queue.counts.reviewed, 1);
-  assert.equal(queue.counts.open, 0);
+  assert.equal(queue.counts.exceptionReview, 0);
   assert.equal(queue.items[0].humanReview.outcome, "supported");
   assert.equal(queue.policy.catalogMutation, false);
   assert.equal(queue.policy.automaticApproval, false);
