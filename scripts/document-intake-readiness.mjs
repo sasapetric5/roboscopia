@@ -34,6 +34,7 @@ export function buildDocumentIntakeReadiness({ sourceRegistry, documentRegistry 
 
     if (!source) reasons.push("CANONICAL_SOURCE_NOT_FOUND");
     if (!sourcePage) reasons.push("INVALID_SOURCE_PAGE_URL");
+    if (source && !registeredSourceUrl) reasons.push("INVALID_CANONICAL_SOURCE_URL");
     if (source && sourcePage && registeredSourceUrl && sourcePage.toString() !== registeredSourceUrl.toString()) {
       reasons.push("SOURCE_PAGE_URL_NOT_EXACTLY_REGISTERED");
     }
