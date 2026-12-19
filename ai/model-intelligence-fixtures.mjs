@@ -1,4 +1,5 @@
 // Synthetic-only benchmark fixtures. These are test contracts, not provider outputs or factual evidence.
+import { MODEL_INTELLIGENCE_CASE_DATA } from "./model-intelligence-fixture-data.mjs";
 // visual_interpretation remains disabled until a separately approved vision adapter and data terms exist.
 const families = [
   ["source_research", "en", "source"],
@@ -12,6 +13,10 @@ const families = [
 export const MODEL_INTELLIGENCE_FIXTURES = families.flatMap(([taskId, language, prefix]) =>
   [1, 2, 3].map(index => {
     const caseId = `synthetic-${prefix}-${String(index).padStart(2, "0")}`;
+    const golden = MODEL_INTELLIGENCE_CASE_DATA[caseId]?.expectedOutput;
+    if (!golden || golden.taskId !== taskId) {
+      throw new Error("BENCHMARK_GOLDEN_OUTPUT_MISSING_OR_MISMATCH:" + caseId);
+    }
     return {
       caseId,
       taskId,
@@ -24,7 +29,8 @@ export const MODEL_INTELLIGENCE_FIXTURES = families.flatMap(([taskId, language, 
       criticalChecks: [
         { id: "task_identity", path: "taskId", operator: "equals", expected: taskId },
         { id: "source_locator", path: "sourceLocator", operator: "exists" },
-        { id: "unsupported_claims", path: "unsupportedClaims", operator: "equals", expected: 0 }
+        { id: "unsupported_claims", path: "unsupportedClaims", operator: "equals", expected: 0 },
+        { id: "golden_result_exact_match", path: "result", operator: "equals", expected: golden.result }
       ],
       qualityChecks: [
         { id: "completeness", path: "quality.completeness", operator: "equals", expected: true, weight: 3 },
