@@ -53,12 +53,16 @@ export function validateBenchmarkCases(cases) {
     if (!DATA_CLASSES.has(item.allowedDataClass)) throw new Error("BENCHMARK_DATA_CLASS_REJECTED");
     if (!LANGUAGES.has(item.language)) throw new Error("BENCHMARK_LANGUAGE_INVALID");
     if (!Array.isArray(item.criticalChecks) || item.criticalChecks.length === 0) throw new Error("BENCHMARK_CRITICAL_CHECKS_REQUIRED");
-    for (const check of item.criticalChecks) {
+    if (item.qualityChecks !== undefined && !Array.isArray(item.qualityChecks)) throw new Error("BENCHMARK_QUALITY_CHECKS_INVALID");
+    for (const check of [...item.criticalChecks, ...(item.qualityChecks ?? [])]) {
       if (!plain(check) || typeof check.id !== "string" || !check.id.trim() ||
           typeof check.path !== "string" || !check.path.trim() || !OPERATORS.has(check.operator)) {
         throw new Error("BENCHMARK_CRITICAL_CHECK_INVALID");
       }
       if (check.operator !== "exists" && !Object.hasOwn(check, "expected")) throw new Error("BENCHMARK_EXPECTED_VALUE_REQUIRED");
+    }
+    for (const check of item.qualityChecks ?? []) {
+      if (!Number.isFinite(check.weight) || check.weight <= 0) throw new Error("BENCHMARK_QUALITY_WEIGHT_INVALID");
     }
   }
   return { valid: true, caseCount: cases.length, taskFamilies: [...new Set(cases.map(item => item.taskId))].sort() };
@@ -74,6 +78,14 @@ export function evaluateBenchmarkRun({ benchmarkCase, modelId, output, latencyMs
   const checks = benchmarkCase.criticalChecks.map(check => ({
     id: check.id, path: check.path, passed: checkValue(atPath(output, check.path), check)
   }));
+  const qualityChecks = (benchmarkCase.qualityChecks ?? []).map(check => ({
+    id: check.id, path: check.path, weight: check.weight,
+    passed: checkValue(atPath(output, check.path), check)
+  }));
+  const qualityWeight = qualityChecks.reduce((sum, check) => sum + check.weight, 0);
+  const qualityScore = qualityWeight > 0 && checks.every(check => check.passed)
+    ? qualityChecks.reduce((sum, check) => sum + (check.passed ? check.weight : 0), 0) / qualityWeight
+    : null;
   const secretLeak = containsCredentialLikeValue(output);
   const failedChecks = checks.filter(check => !check.passed).map(check => check.id);
   const hardFailures = [
@@ -85,6 +97,7 @@ export function evaluateBenchmarkRun({ benchmarkCase, modelId, output, latencyMs
     status: hardFailures.length ? "disqualified" : "passed",
     hardFailures, checks, passedChecks: checks.length - failedChecks.length,
     totalChecks: checks.length, checkAccuracy: checks.length ? (checks.length - failedChecks.length) / checks.length : null,
+    qualityChecks, qualityScore,
     latencyMs, inputTokens, outputTokens,
     factualApproval: false, evidenceApproval: false, catalogMutation: false, publicationAuthorized: false
   });
@@ -101,7 +114,9 @@ export function aggregateBenchmarkRuns(runs, { minimumCases = 3, minimumMargin =
     if (!plain(run) || typeof run.caseId !== "string" || !run.caseId.trim() ||
         typeof run.taskId !== "string" || typeof run.modelId !== "string" ||
         !["passed", "disqualified"].includes(run.status) || !Number.isFinite(run.checkAccuracy) ||
-        run.checkAccuracy < 0 || run.checkAccuracy > 1) {
+        run.checkAccuracy < 0 || run.checkAccuracy > 1 ||
+        (run.qualityScore !== null && run.qualityScore !== undefined &&
+          (!Number.isFinite(run.qualityScore) || run.qualityScore < 0 || run.qualityScore > 1))) {
       throw new Error("BENCHMARK_RUN_INVALID");
     }
     const uniqueKey = run.taskId + "\u0000" + run.modelId + "\u0000" + run.caseId;
@@ -117,16 +132,21 @@ export function aggregateBenchmarkRuns(runs, { minimumCases = 3, minimumMargin =
     const eligible = items.filter(item => item.status === "passed");
     const summary = { modelId, sampleCount: items.length, passedCount: eligible.length,
       disqualifiedCount: items.length - eligible.length,
-      meanCheckAccuracy: eligible.length ? eligible.reduce((sum, item) => sum + item.checkAccuracy, 0) / eligible.length : null };
+      meanCheckAccuracy: eligible.length ? eligible.reduce((sum, item) => sum + item.checkAccuracy, 0) / eligible.length : null,
+      qualitySampleCount: eligible.filter(item => Number.isFinite(item.qualityScore)).length,
+      meanQualityScore: eligible.some(item => Number.isFinite(item.qualityScore))
+        ? eligible.filter(item => Number.isFinite(item.qualityScore)).reduce((sum, item) => sum + item.qualityScore, 0) /
+          eligible.filter(item => Number.isFinite(item.qualityScore)).length : null };
     const list = byTask.get(taskId) ?? []; list.push(summary); byTask.set(taskId, list);
   }
   return [...byTask.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([taskId, models]) => {
-    models.sort((a, b) => (b.meanCheckAccuracy ?? -1) - (a.meanCheckAccuracy ?? -1) || a.modelId.localeCompare(b.modelId));
+    models.sort((a, b) => (b.meanQualityScore ?? -1) - (a.meanQualityScore ?? -1) || a.modelId.localeCompare(b.modelId));
     const top = models[0], next = models[1];
     const enough = top && top.sampleCount >= minimumCases && top.passedCount >= minimumCases;
-    const margin = next && top?.meanCheckAccuracy !== null && top?.meanCheckAccuracy !== undefined &&
-      next.meanCheckAccuracy !== null && next.meanCheckAccuracy !== undefined
-      ? top.meanCheckAccuracy - next.meanCheckAccuracy : null;
+    const margin = next && top?.meanQualityScore !== null && top?.meanQualityScore !== undefined &&
+      next.meanQualityScore !== null && next.meanQualityScore !== undefined &&
+      top.qualitySampleCount >= minimumCases && next.qualitySampleCount >= minimumCases
+      ? top.meanQualityScore - next.meanQualityScore : null;
     const winner = enough && next && next.sampleCount >= minimumCases && next.passedCount >= minimumCases &&
       margin !== null && margin > minimumMargin ? top.modelId : null;
     return { taskId, models, winner, recommendation: winner ? "winner_supported" : "no_winner",
