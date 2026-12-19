@@ -78,6 +78,24 @@ test("changed review state cannot be treated as extracted-unverified evidence", 
 });
 
 
+test("user-supplied library provenance binds only with a valid capture timestamp", () => {
+  const valid = fixture();
+  valid.acquisitionReport.localDocument.sourceCaptureMethod = "user_supplied_library_copy";
+  valid.acquisitionReport.localDocument.sourceCaptureTimestamp = "2026-12-18T10:30:00.000Z";
+  assert.equal(bindAcquisitionToExtraction(valid).status, "bound_for_review");
+
+  const missingTimestamp = fixture();
+  missingTimestamp.acquisitionReport.localDocument.sourceCaptureMethod = "user_supplied_library_copy";
+  const rejected = bindAcquisitionToExtraction(missingTimestamp);
+  assert.equal(rejected.status, "quarantined");
+  assert.ok(rejected.reasonCodes.includes("ACQUISITION_CAPTURE_PROVENANCE_INVALID"));
+
+  const unknownMethod = fixture();
+  unknownMethod.acquisitionReport.localDocument.sourceCaptureMethod = "unverified_download";
+  unknownMethod.acquisitionReport.localDocument.sourceCaptureTimestamp = "2026-12-18T10:30:00.000Z";
+  assert.equal(bindAcquisitionToExtraction(unknownMethod).status, "quarantined");
+});
+
 test("production extraction engine output binds to the acquisition receipt contract", async () => {
   const { extractEvidenceCandidates } = await import("../scripts/technical-evidence-extraction-engine.mjs");
   const sourceId = "src-test";
