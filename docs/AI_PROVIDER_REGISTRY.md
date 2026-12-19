@@ -1,73 +1,84 @@
 # Roboscopia AI Provider Registry
 
-**Status:** registry foundation only; no credentials imported, no provider activated, no external AI request performed.  
-**Pricing/model review:** 2026-12-19.
+**Status:** seven credential slots registered; no secrets installed, no provider activated, and no live inference probe performed as part of this work.
+**Last owner inventory confirmation:** 2026-12-19.
 
-## Scope
+## Scope and isolation
 
-Roboscopia has its own AI provider inventory, Worker secret bindings, activation flags, model verification, quota groups and free-use confirmations. CEOAI remains a separate Worker. No CEOAI secret, account quota, environment binding or runtime endpoint is shared.
+Roboscopia has its own provider inventory, Worker secret bindings, activation flags, model verification, quota groups and free-use confirmations. CEOAI remains a separate Worker. No CEOAI secret, account quota, environment binding or runtime endpoint is shared.
 
-The registry adapts provider-pool patterns from the owner-controlled `sasapetric5/CEOAI-WORKER` implementation: capability-aware selection, explicit free-use gates, per-provider cooldown/failover policy and credential lifecycle status. The Roboscopia module is independently implemented and does not import or call CEOAI.
+The registry adapts general provider-pool patterns from the owner's CEOAI work. Roboscopia's implementation is independent and does not import or call CEOAI.
 
-## Initial owner-provided inventory
+## Owner-confirmed credential inventory
 
-| Credential slot | Provider | Model / alias | Secret binding | Free-only status |
-|---|---|---|---|---|
-| nvidia-1 | NVIDIA | `nvidia/nemotron-3-ultra-550b-a55b` | `ROBO_NVIDIA_API_KEY_1` | Potentially free hosted endpoint; account quota must be confirmed |
-| nvidia-2 | NVIDIA | `nvidia/nemotron-3-ultra-550b-a55b` | `ROBO_NVIDIA_API_KEY_2` | Potentially free hosted endpoint; account quota must be confirmed |
-| moonshot-1 | Moonshot AI | `kimi-k3.1-pro` (OpenRouter alias: `moonshotai/kimi-k3.1-pro`) | `ROBO_MOONSHOT_API_KEY` | Blocked: direct Kimi K3.1 Pro API requires a successful top-up (minimum USD 1) |
-| gemini-1 | Google Gemini | Not selected | `ROBO_GEMINI_API_KEY_1` | Potentially free; project/model eligibility must be confirmed |
-| gemini-2 | Google Gemini | Not selected | `ROBO_GEMINI_API_KEY_2` | Potentially free; project/model eligibility must be confirmed |
-| mistral-1 | Mistral | Not selected | `ROBO_MISTRAL_API_KEY` | Blocked on Free mode: no API inference allowance |
-| openrouter-1 | OpenRouter | `openrouter/free` | `ROBO_OPENROUTER_API_KEY` | Free router; enforce no-credit daily limit |
+There are **seven credential slots** across four provider families. A credential slot is not the same thing as a provider family or an independently guaranteed quota.
 
-## Verified API/model facts
+| Slot | Provider / route | Model | Secret binding | Quota group | Current gate |
+|---|---|---|---|---|---|
+| `nvidia-1` | NVIDIA hosted | `nvidia/nemotron-3-ultra-550b-a55b` | `ROBO_NVIDIA_API_KEY_1` | `nvidia-account` | Owner reports free quota; model/terms and runtime still require verification |
+| `kimi-1` | NVIDIA-hosted Kimi package | `moonshotai/kimi-k3.1-pro` | `ROBO_NVIDIA_KIMI_API_KEY` | `nvidia-kimi-account` | Separate key and quota record; owner reports 1 million tokens and no subscription; endpoint/runtime unprobed |
+| `nvidia-2` | NVIDIA hosted | `nvidia/nemotron-3-ultra-550b-a55b` | `ROBO_NVIDIA_API_KEY_2` | `nvidia-account` | Owner reports free quota; shares account quota group with nvidia-1 |
+| `gemini-1` | Google Gemini | Configured model not yet selected | `ROBO_GEMINI_API_KEY_1` | `gemini-account` | Owner reports free quota; exact project/model eligibility and data terms require verification |
+| `gemini-2` | Google Gemini | Configured model not yet selected | `ROBO_GEMINI_API_KEY_2` | `gemini-account` | Same account quota group as gemini-1 |
+| `mistral-1` | Mistral | Configured model not yet selected | `ROBO_MISTRAL_API_KEY` | `mistral-account` | Owner reports key creation without payment details; remains blocked until a bounded free runtime probe succeeds |
+| `openrouter-1` | OpenRouter free router only | `openrouter/free` | `ROBO_OPENROUTER_API_KEY` | `openrouter-account` | Owner-set spending cap is USD 0; free route only, no credit purchase and no paid fallback |
 
-- **NVIDIA Nemotron 3 Ultra:** the correct hosted model identifier is `nvidia/nemotron-3-ultra-550b-a55b` (note the final `b`). NVIDIA documents the OpenAI-compatible endpoint `https://integrate.api.nvidia.com/v1/chat/completions` and bearer authentication. The model page advertises a free API endpoint, but Roboscopia must still confirm the actual account quota and usage terms before activation.  
-  Official references: https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/apireference and https://build.nvidia.com/nvidia/nemotron-3-ultra-550b-a55b/build
-- **Moonshot Kimi K3.1 Pro:** the direct Moonshot API model ID is `kimi-k3.1-pro`, using `https://api.moonshot.ai/v1` and `MOONSHOT_API_KEY`. The official guide states that access requires a successful top-up of at least USD 1; it is therefore blocked by Roboscopia's no-paid-use policy. The `moonshotai/kimi-k3.1-pro` identifier is the OpenRouter model slug, and OpenRouter currently lists non-zero token prices for it.  
-  Official references: https://platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart, https://platform.kimi.ai/docs/pricing/chat, and https://openrouter.ai/moonshotai/kimi-k3.1-pro
-- **Mistral:** Free mode includes Vibe/Studio allowance but no API inference usage. API requests require a plan that includes API usage or prepaid credits. It remains blocked unless a separate paid-use decision is made.  
-  Official references: https://docs.mistral.ai/admin/billing-usage/usage-limits/ and https://docs.mistral.ai/admin/billing-usage/subscriptions
-- **Google Gemini:** a free tier exists for eligible projects/models, but eligibility and quota are project- and model-specific. The Roboscopia project must be confirmed as eligible without enabling billing.  
-  Official references: https://ai.google.dev/gemini-api/docs/pricing and https://ai.google.dev/gemini-api/docs/rate-limits
-- **OpenRouter:** `openrouter/free` routes requests only to currently available free models. The current documentation lists 20 requests/minute and 50 requests/day for free variants without a credit purchase; the higher daily cap is tied to purchasing credits and is not permitted in Roboscopia's zero-paid mode. The Kimi K3.1 Pro OpenRouter slug is a paid model, not the free router.  
-  Official references: https://openrouter.ai/openrouter/free, https://openrouter.ai/collections/free-models/, and https://openrouter.ai/moonshotai/kimi-k3.1-pro
+The Kimi credential is its own slot and is not routed through either Nemotron credential. Kimi is delivered through the owner's NVIDIA package; its credential and quota record are distinct from the two Nemotron slots.
 
-## Fail-closed activation
+## Activation and safety gates
 
-A credential is eligible only when all of the following are true:
+A credential is eligible only when all applicable gates pass:
 
 1. Its exact Roboscopia Worker secret binding exists.
-2. Its per-credential `ROBO_AI_ENABLE_*` flag is the literal string `"true"`.
-3. The provider model has been checked and its `ROBO_AI_MODEL_VERIFIED_*` flag is the literal string `"true"`.
-4. The exact provider/model free-use and data-handling terms have been checked and `ROBO_AI_FREE_CONFIRMED_*` is the literal string `"true"`.
-5. The provider/model is explicitly eligible for free use in the registry.
+2. Its per-credential enable flag is the literal string `"true"`.
+3. The exact model ID has been verified.
+4. Free-use eligibility and data-handling terms have been explicitly confirmed.
+5. Any required runtime probe has passed.
+6. The provider remains within its account-level quota and hard spending limit.
 
-All gates default to false. Credentials alone never activate a provider. Moonshot Kimi K3.1 Pro and Mistral Free-mode API calls remain blocked even if their enable flags are set.
+All gates default to false. Credentials alone never activate a provider. Mistral additionally requires `ROBO_AI_PROBE_PASSED_MISTRAL="true"`; it remains unavailable until the runtime probe succeeds. The probe must be explicitly authorized, bounded, and demonstrably free before it is run.
 
-## Quota and billing safety
+The registry currently uses provider-family model/free confirmation flags. Kimi nevertheless has its own credential enable flag and separate quota group. Do not infer that a shared provider-family flag makes the credentials interchangeable.
 
-- `paidUseAllowed` is always false in this registry.
-- No paid model or paid fallback is permitted.
-- If the free allocation is exhausted, the future router must pause/queue the task or return a partial result.
-- NVIDIA's two key slots share one default quota group; Gemini's two key slots share one default quota group. Multiple keys must not be used to bypass provider/account-level limits.
-- OpenRouter's free route must remain `openrouter/free`; never silently substitute a paid model.
-- Provider limits, model availability, terms and billing state must be checked against current official provider documentation and the owner's account before enabling any slot.
+## Quota and billing policy
+
+- `paidUseAllowed` is always false.
+- OpenRouter is restricted to `openrouter/free`, with a hard USD 0 spend ceiling. Never purchase credits or silently substitute a paid model.
+- The two Nemotron keys share the NVIDIA account quota group; they must not be rotated to bypass account limits.
+- The two Gemini keys share the Gemini account quota group; they must not be rotated to bypass account limits.
+- Kimi has a separate owner-reported quota record. Enforce the provider's actual account quota and do not assume a second independent account.
+- If any free allocation is exhausted or uncertain, pause/queue the task or return a partial result. Never fail over to a paid service.
+- No provider is considered live or operational merely because its key exists.
+
+## Model Intelligence direction
+
+Model selection will be based on reproducible, task-specific benchmark evidence rather than assumed model reputation. Planned task classes include:
+
+- official-source research and citation extraction;
+- technical PDF/manual interpretation;
+- structured specification extraction with units and source locators;
+- conflict detection and evidence reasoning;
+- code generation and code review;
+- Serbian/English technical translation and summarization;
+- image/diagram understanding, only where an approved visual model is actually available.
+
+Scores must cover factual accuracy, evidence/locator correctness, schema validity, hallucination rate, language quality, latency, token consumption, stability, quota impact and data-handling eligibility. A model must not receive a high score for fluent output when it invents a source or unsupported specification.
+
+No task-to-model winner is declared until the same frozen benchmark inputs, prompts, scoring rubric and reference answers have been run. Missing or unverified capability is recorded as unknown, not guessed.
 
 ## Security boundary
 
-- Only secret binding names are present in source code. Secret values must be configured in the Roboscopia Worker environment and must never be committed to Git, placed in public JavaScript, returned by status endpoints or written to logs.
+- Secret values must be stored only as Roboscopia server-side Worker secrets, never in Git, public JavaScript, logs, status endpoints or chat.
 - Roboscopia bindings use the `ROBO_*` namespace and are separate from CEOAI.
-- The inventory/status functions return only booleans, IDs, model metadata and secret binding names; they never return credential values.
-- This module performs no network access, model execution, quota mutation, catalog mutation, evidence approval, rights decision or publication.
+- Inventory functions may return secret binding names and non-secret operational metadata, never credential values.
+- This registry performs no network access, inference, quota mutation, catalog mutation, evidence approval, rights decision or publication.
+- Model outputs remain unverified candidates. Existing evidence, rights and unified publication gates retain sole authority over publication.
 
-## Next integration steps
+## Next implementation steps
 
-1. Confirm Gemini free-tier eligibility and current model-specific limits in the Roboscopia Google project.
-2. Confirm NVIDIA's actual account-level free quota and any request restrictions.
-3. Add bounded provider adapters for NVIDIA, Gemini and OpenRouter's free router.
-4. Keep Moonshot Kimi K3.1 Pro and Mistral disabled unless the owner separately authorizes paid usage.
-5. Connect adapters to the Roboscopia Worker using separate secrets and account-scoped quota storage.
-6. Test real discovery/document-processing tasks with synthetic or explicitly approved non-sensitive input.
-7. Keep AI outputs as unverified candidates; only the existing evidence, rights and unified publication gates can authorize publication.
+1. Add a deterministic benchmark corpus with frozen tasks, reference answers and explicit scoring rules.
+2. Add a local/offline evaluator first; it must not need API keys or network access.
+3. Add provider adapters only after the benchmark contract and safety tests are in place.
+4. Verify exact model IDs, data terms and account quotas before enabling any adapter.
+5. Run live probes only after explicit owner authorization, using bounded non-sensitive synthetic inputs and confirmed zero-cost access.
+6. Connect results to task routing only after repeatable benchmark evidence exists.
