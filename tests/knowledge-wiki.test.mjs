@@ -40,10 +40,12 @@ test("builds deterministic backlinks and reports unresolved links", () => {
   const b = record({ id: "wiki:spot-manual", title: "Manual", kind: "document", links: [], body: "Manual", lastVerifiedAt: date });
   const result = buildKnowledgeIndex([a, b], { asOf: date, freshnessDays: 365 });
   assert.equal(result.ok, true);
-  assert.deepEqual(result.entries[0].links, ["wiki:spot-manual"]);
-  assert.deepEqual(result.entries[1].backlinks, ["wiki:spot-overview"]);
-  assert.equal(result.entries[1].freshness, "current");
-  assert.equal(result.entries[0].publicationEligible, false);
+  const overview = result.entries.find(entry => entry.id === "wiki:spot-overview");
+  const manual = result.entries.find(entry => entry.id === "wiki:spot-manual");
+  assert.deepEqual(overview.links, ["wiki:spot-manual"]);
+  assert.deepEqual(manual.backlinks, ["wiki:spot-overview"]);
+  assert.equal(manual.freshness, "current");
+  assert.equal(overview.publicationEligible, false);
 });
 test("flags stale and unknown verification dates without changing source records", () => {
   const old = record({ id: "wiki:old-source", kind: "source", lastVerifiedAt: "2024-01-01T00:00:00Z", body: "" });
