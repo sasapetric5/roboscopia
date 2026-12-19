@@ -86,7 +86,7 @@ test("only free-eligible, fully confirmed providers can enter the candidate pool
   assert.equal(candidates.find(item => item.credentialId === "openrouter-1").modelId, "openrouter/free");
 });
 
-test("Moonshot Kimi Pro and Mistral Free mode remain blocked even when all flags are true", () => {
+test("Mistral Free mode remains blocked pending a successful runtime probe", () => {
   const env = readyEnv();
   const inventory = getRoboscopiaProviderInventory(env);
   assert.equal(inventory.find(item => item.credentialId === "mistral-1").status, "runtime_probe_required");
