@@ -1,4 +1,7 @@
 import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function parseHttps(value) {
   try {
@@ -125,4 +128,24 @@ export function buildAutomatedDocumentIntakePlan({
       humanReviewOnlyForUnresolvedIdentityOrRightsExceptions: true
     }
   };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const json = args.includes("--json");
+  const sourcePath = resolve(args.find((value, index) => args[index - 1] === "--source-registry") || "data/robots.json");
+  const documentPath = resolve(args.find((value, index) => args[index - 1] === "--document-registry") || "data/evidence-document-registry.json");
+  const [sourceText, documentText] = await Promise.all([
+    readFile(sourcePath, "utf8"), readFile(documentPath, "utf8")
+  ]);
+  const report = buildAutomatedDocumentIntakePlan({
+    sourceRegistry: JSON.parse(sourceText),
+    documentRegistry: JSON.parse(documentText),
+    discoveryReport: { candidates: [] }
+  });
+  process.stdout.write(json ? JSON.stringify(report, null, 2) + "\\n" :
+    "Automated Document Intake: " + report.status + "\\nCandidates: " + report.candidateCount + "\\n");
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch(error => { process.stderr.write("Automated document intake failed: " + error.message + "\\n"); process.exitCode = 2; });
 }
