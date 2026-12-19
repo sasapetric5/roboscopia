@@ -62,12 +62,34 @@ test("aggregates only per task family and returns no_winner with insufficient ca
   assert.equal(report[0].recommendation, "no_winner");
 });
 
-test("supports a winner only with sufficient samples and margin over runner-up", () => {
-  const a = evaluateBenchmarkRun({ benchmarkCase: fixture(), modelId: "demo/model-a", output: good });
-  const bOutput = { model: "DemoArm-X", claims: { reach: { value: 901, unit: "mm", sourceLocator: "p. 2" } } };
-  const b = evaluateBenchmarkRun({ benchmarkCase: fixture(), modelId: "demo/model-b", output: bOutput });
-  const runs = [a, a, a, b, b, b].map((item, index) => ({ ...item, caseId: item.caseId + "-" + index }));
+test("supports a winner only with three independent fixtures and margin over runner-up", () => {
+  const runs = [];
+  for (const [index, reach] of [900, 910, 920].entries()) {
+    const item = fixture({ caseId: `synthetic-spec-${index + 1}`, inputRef: `fixtures/synthetic/spec-${index + 1}.json`, expectedOutputRef: `fixtures/golden/spec-${index + 1}.json`, criticalChecks: [
+      { id: "model", path: "model", operator: "equals", expected: "DemoArm-X" },
+      { id: "reach", path: "claims.reach.value", operator: "equals", expected: reach },
+      { id: "unit", path: "claims.reach.unit", operator: "equals", expected: "mm" },
+      { id: "source", path: "claims.reach.sourceLocator", operator: "exists" }
+    ] });
+    const outputA = { model: "DemoArm-X", claims: { reach: { value: reach, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
+    const outputB = { model: "DemoArm-X", claims: { reach: { value: reach + 1, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
+    runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-a", output: outputA }));
+    runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-b", output: outputB }));
+  }
   const report = aggregateBenchmarkRuns(runs);
   assert.equal(report[0].winner, "demo/model-a");
   assert.equal(report[0].recommendation, "winner_supported");
+});
+
+test("rejects duplicate case/model runs instead of inflating sample counts", () => {
+  const run = evaluateBenchmarkRun({ benchmarkCase: fixture(), modelId: "demo/model-a", output: good });
+  assert.throws(() => aggregateBenchmarkRuns([run, run]), /DUPLICATE_CASE_MODEL/);
+});
+
+test("does not select a winner when the runner-up has no eligible samples", () => {
+  const aRuns = [1, 2, 3].map(index => evaluateBenchmarkRun({ benchmarkCase: fixture({ caseId: `good-${index}` }), modelId: "demo/model-a", output: good }));
+  const bad = evaluateBenchmarkRun({ benchmarkCase: fixture({ caseId: "bad-runner-up" }), modelId: "demo/model-b", output: {} });
+  const report = aggregateBenchmarkRuns([...aRuns, bad]);
+  assert.equal(report[0].winner, null);
+  assert.equal(report[0].recommendation, "no_winner");
 });
