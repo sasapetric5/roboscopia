@@ -31,6 +31,7 @@ const CREDENTIALS = freeze([
     secretBinding: "ROBO_NVIDIA_API_KEY_2",
     quotaGroup: "nvidia-account",
     requestedModelId: "nvidia/nemotron-3-ultra-550b-a55b",
+    supportedModelIds: ["nvidia/nemotron-3-ultra-550b-a55b", "moonshotai/kimi-k3.1-pro"],
     modelBinding: "ROBO_AI_MODEL_NVIDIA",
     freeUseEligible: true,
     billingRequirement: "NVIDIA hosted endpoint advertises a free API endpoint; account quota and terms must be confirmed.",
