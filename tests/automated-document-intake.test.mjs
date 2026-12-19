@@ -5,7 +5,7 @@ import { buildAutomatedDocumentIntakePlan, runPolicyAwareDocumentDiscovery } fro
 const url = "https://maker.example/manual.pdf";
 function fixtures({ policy = {}, sourceOverrides = {}, docOverrides = {}, candidates } = {}) {
   const source = {
-    id: "src-1", authorityTier: "manufacturer_primary", reviewStatus: "verified",
+    id: "src-1", url, authorityTier: "manufacturer_primary", reviewStatus: "verified",
     rights: { processingPermitted: true, automatedAccessPermitted: true, reviewedBy: "reviewer",
       reviewedAt: "2026-12-01T00:00:00.000Z", basis: "Explicit scoped permission" },
     ...sourceOverrides
@@ -104,4 +104,23 @@ test("permitted source discovery runs only after explicit source and document pe
   assert.equal(report.policy.networkRequestsMade, true);
   assert.equal(report.candidates.length, 1);
   assert.equal(report.candidates[0].documentId, "doc-1");
+});
+
+test("acquired documents are reused without redownload", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ docOverrides: {
+    acquisition: { status: "acquired", processingPermission: true, sha256: "b".repeat(64) }
+  } }));
+  assert.equal(report.items[0].status, "ALREADY_ACQUIRED_NO_REDOWNLOAD");
+  assert.equal(report.items[0].downloadEligible, false);
+});
+test("duplicate acquired content hashes are quarantined", () => {
+  const fixture = fixtures({ docOverrides: {
+    acquisition: { status: "acquired", processingPermission: true, sha256: "c".repeat(64) }
+  } });
+  fixture.documentRegistry.sources.push({
+    ...fixture.documentRegistry.sources[0], id: "doc-duplicate", downloadUrl: "https://maker.example/other.pdf",
+    acquisition: { status: "acquired", processingPermission: true, sha256: "c".repeat(64) }
+  });
+  const report = buildAutomatedDocumentIntakePlan(fixture);
+  assert.equal(report.items[0].status, "DUPLICATE_CONTENT_HASH");
 });
