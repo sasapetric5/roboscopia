@@ -127,9 +127,9 @@ export function evaluateRightsDecision({
   if (evidence.documentId !== document.id || evidence.assetId !== (document.assetId ?? undefined)) {
     return result("QUARANTINED", "RIGHTS_EVIDENCE_SCOPE_MISMATCH", "Rights evidence does not match the exact document and asset.", operation);
   }
-  if (operation === "DOWNLOAD") {
+  if (["AUTOMATED_ACCESS", "DOWNLOAD"].includes(operation)) {
     if (!validHttps(document.url) || evidence.documentUrl !== document.url) {
-      return result("QUARANTINED", "RIGHTS_EVIDENCE_DOCUMENT_URL_MISMATCH", "Download authorization must be bound to the exact canonical document URL.", operation);
+      return result("QUARANTINED", "RIGHTS_EVIDENCE_DOCUMENT_URL_MISMATCH", "Automated access and download authorization must be bound to the exact canonical document URL.", operation);
     }
   } else {
     if (!SHA256.test(document.sha256 ?? "")) {

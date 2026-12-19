@@ -102,6 +102,7 @@ jobs:
         run: |
           node scripts/data-quality-audit.mjs --json > artifacts/phase1/data-quality-audit.json
           node scripts/document-intake-readiness.mjs --json > artifacts/phase1/document-intake-readiness.json
+          node scripts/automated-document-intake.mjs --json > artifacts/phase1/automated-document-intake.json
           node scripts/data-quality-review-queue.mjs --json > artifacts/phase1/review-queue.json
           node scripts/source-verification-engine.mjs --json > artifacts/phase1/source-verification-report.json
           node scripts/evidence-package-matching-adapter.mjs --source-report artifacts/phase1/source-verification-report.json
@@ -179,7 +180,7 @@ jobs:
               "openReviewByPriority":{priority:sum(1 for item in queue.get("items",[]) if item.get("status")=="open" and item.get("priority")==priority) for priority in sorted({item.get("priority","unknown") for item in queue.get("items",[]) if item.get("status")=="open"})}
             },
             "reports":[
-              "source-registry-audit.json","data-quality-audit.json","document-intake-readiness.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
+              "source-registry-audit.json","data-quality-audit.json","document-intake-readiness.json","automated-document-intake.json","review-queue.json","parol6-matching-review-queue.json","source-verification-report.json",
               "parol6-source-verification-report.json","parol6-evidence-candidates.json","parol6-local-evidence-report.json","evidence-matching-report.json","parol6-review-workstreams.json","parol6-technical-claim-review.json",
               "automated-verification-report.json","documentation-pilot-audit.json","components-intelligence-integration-audit.json","cnc-catalog-audit.json","parol6-pdf-reproducibility.json"
             ]

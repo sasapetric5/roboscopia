@@ -297,3 +297,23 @@ test("CC0-1.0 redistribution still requires source-level redistribution permissi
   assert.equal(result.status, "QUARANTINED");
   assert.equal(result.reasonCodes[0], "SOURCE_REDISTRIBUTION_NOT_PERMITTED");
 });
+
+test("automated access is URL-bound and does not require a pre-download content hash", () => {
+  const input = fixture({ operation: "AUTOMATED_ACCESS", context: { robotsAllowed: true } });
+  delete input.document.sha256;
+  delete input.document.rightsEvidence.documentSha256;
+  const decision = evaluateRightsDecision(input);
+  assert.equal(decision.status, "APPROVED", decision.reasonCodes.join(","));
+});
+test("automated access rejects a different canonical document URL", () => {
+  const input = fixture({ operation: "AUTOMATED_ACCESS", context: { robotsAllowed: true } });
+  delete input.document.sha256;
+  input.document.rightsEvidence.documentUrl = "https://manufacturer.example/other.pdf";
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "RIGHTS_EVIDENCE_DOCUMENT_URL_MISMATCH");
+});
+test("automated access still requires its own explicit permission", () => {
+  const input = fixture({ operation: "AUTOMATED_ACCESS", context: { robotsAllowed: true } });
+  delete input.document.sha256;
+  input.document.rightsEvidence.permissions.automatedAccess = false;
+  assert.equal(evaluateRightsDecision(input).reasonCodes[0], "OPERATION_NOT_EXPLICITLY_PERMITTED");
+});
