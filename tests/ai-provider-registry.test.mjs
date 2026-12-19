@@ -9,19 +9,21 @@ import {
 } from "../ai/provider-registry.mjs";
 
 const expectedCredentials = [
-  "nvidia-1", "nvidia-2", "gemini-1", "gemini-2", "mistral-1", "openrouter-1"
+  "nvidia-1", "kimi-1", "nvidia-2", "gemini-1", "gemini-2", "mistral-1", "openrouter-1"
 ];
 
 function readyEnv() {
   return {
     ROBO_NVIDIA_API_KEY_1: "test-nvidia-secret-0001",
     ROBO_NVIDIA_API_KEY_2: "test-nvidia-secret-0002",
+    ROBO_NVIDIA_KIMI_API_KEY: "test-kimi-secret-0001",
     ROBO_GEMINI_API_KEY_1: "test-gemini-secret-0001",
     ROBO_GEMINI_API_KEY_2: "test-gemini-secret-0002",
     ROBO_MISTRAL_API_KEY: "test-mistral-secret",
     ROBO_OPENROUTER_API_KEY: "test-openrouter-secret",
     ROBO_AI_ENABLE_NVIDIA_1: "true",
     ROBO_AI_ENABLE_NVIDIA_2: "true",
+    ROBO_AI_ENABLE_KIMI_1: "true",
     ROBO_AI_ENABLE_GEMINI_1: "true",
     ROBO_AI_ENABLE_GEMINI_2: "true",
     ROBO_AI_ENABLE_MISTRAL_1: "true",
@@ -40,16 +42,17 @@ function readyEnv() {
   };
 }
 
-test("registry contains exactly the six owner-listed API credential slots", () => {
+test("registry contains exactly the seven owner-listed API credential slots", () => {
   const items = listRoboscopiaProviderDefinitions();
   assert.deepEqual(items.map(item => item.credentialId), expectedCredentials);
   assert.equal(new Set(items.map(item => item.providerId)).size, 4);
 });
 
-test("NVIDIA API credential slots support Nemotron and Kimi K3.1 Pro model IDs", () => {
+test("NVIDIA Nemotron and Kimi use distinct credential slots", () => {
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
-  assert.ok(getRoboscopiaProviderDefinition("nvidia-1").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"));
-  assert.ok(getRoboscopiaProviderDefinition("nvidia-2").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"));
+  assert.deepEqual(getRoboscopiaProviderDefinition("kimi-1").supportedModelIds, ["moonshotai/kimi-k3.1-pro"]);
+  assert.equal(getRoboscopiaProviderDefinition("kimi-1").secretBinding, "ROBO_NVIDIA_KIMI_API_KEY");
+  assert.equal(getRoboscopiaProviderDefinition("nvidia-1").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"), false);
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
 });
 
@@ -76,9 +79,9 @@ test("no provider is eligible by default, even if secrets happen to exist", () =
 test("only free-eligible, fully confirmed providers can enter the candidate pool", () => {
   const env = readyEnv();
   const candidates = getRoboscopiaEligibleProviderCandidates(env);
-  assert.equal(candidates.length, 5);
+  assert.equal(candidates.length, 6);
   assert.deepEqual(candidates.map(item => item.credentialId).sort(),
-    ["gemini-1", "gemini-2", "nvidia-1", "nvidia-2", "openrouter-1"]);
+    ["gemini-1", "gemini-2", "kimi-1", "nvidia-1", "nvidia-2", "openrouter-1"]);
   assert.ok(candidates.every(item => item.paidUseAllowed === false));
   assert.equal(candidates.find(item => item.credentialId === "openrouter-1").modelId, "openrouter/free");
 });
@@ -100,10 +103,12 @@ test("truthy non-string values cannot activate a provider", () => {
   assert.equal(getRoboscopiaEligibleProviderCandidates(env).some(item => item.providerId === "openrouter"), false);
 });
 
-test("two NVIDIA and two Gemini keys share their provider account quota groups", () => {
+test("two Nemotron keys and two Gemini keys share their provider account quota groups; Kimi remains separate", () => {
   const items = listRoboscopiaProviderDefinitions();
   assert.equal(items.find(item => item.credentialId === "nvidia-1").quotaGroup,
     items.find(item => item.credentialId === "nvidia-2").quotaGroup);
+  assert.notEqual(items.find(item => item.credentialId === "kimi-1").quotaGroup,
+    items.find(item => item.credentialId === "nvidia-1").quotaGroup);
   assert.equal(items.find(item => item.credentialId === "gemini-1").quotaGroup,
     items.find(item => item.credentialId === "gemini-2").quotaGroup);
 });
