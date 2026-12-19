@@ -101,3 +101,49 @@ test("does not claim a winner when only one model was evaluated", () => {
   assert.equal(report[0].winner, null);
   assert.equal(report[0].recommendation, "no_winner");
 });
+
+
+test("scores non-critical quality only after every critical gate passes", () => {
+  const item = fixture({ qualityChecks: [
+    { id: "concise", path: "quality.concise", operator: "equals", expected: true, weight: 1 },
+    { id: "complete", path: "quality.complete", operator: "equals", expected: true, weight: 3 }
+  ] });
+  const output = { ...good, quality: { concise: true, complete: false } };
+  const run = evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-a", output });
+  assert.equal(run.status, "passed");
+  assert.equal(run.qualityScore, 0.25);
+  const unsafe = evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-a", output: { ...output, claims: { reach: { value: 901, unit: "mm", sourceLocator: "p. 2" } } } });
+  assert.equal(unsafe.status, "disqualified");
+  assert.equal(unsafe.qualityScore, null);
+});
+
+test("supports a quality-based winner only across independent eligible fixtures", () => {
+  const runs = [];
+  for (const [index, reach] of [900, 910, 920].entries()) {
+    const item = fixture({ caseId: `quality-${index + 1}`,
+      criticalChecks: [
+        { id: "model", path: "model", operator: "equals", expected: "DemoArm-X" },
+        { id: "reach", path: "claims.reach.value", operator: "equals", expected: reach },
+        { id: "unit", path: "claims.reach.unit", operator: "equals", expected: "mm" },
+        { id: "source", path: "claims.reach.sourceLocator", operator: "exists" }
+      ],
+      qualityChecks: [
+        { id: "complete", path: "quality.complete", operator: "equals", expected: true, weight: 3 },
+        { id: "clear", path: "quality.clear", operator: "equals", expected: true, weight: 1 }
+      ] });
+    const base = { ...good, claims: { reach: { value: reach, unit: "mm", sourceLocator: `p. ${index + 2}` } } };
+    runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-a",
+      output: { ...base, quality: { complete: true, clear: true } } }));
+    runs.push(evaluateBenchmarkRun({ benchmarkCase: item, modelId: "demo/model-b",
+      output: { ...base, quality: { complete: false, clear: true } } }));
+  }
+  const report = aggregateBenchmarkRuns(runs);
+  assert.equal(report[0].winner, "demo/model-a");
+  assert.equal(report[0].observedMargin, 0.75);
+});
+
+test("rejects invalid quality weights and never lets quality compensate for critical failure", () => {
+  assert.throws(() => validateBenchmarkCases([fixture({ qualityChecks: [
+    { id: "bad-weight", path: "quality.ok", operator: "exists", weight: 0 }
+  ] })]), /QUALITY_WEIGHT_INVALID/);
+});
