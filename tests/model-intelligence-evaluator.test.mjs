@@ -121,6 +121,12 @@ test("supports a quality-based winner only across independent eligible fixtures"
   const runs = [];
   for (const [index, reach] of [900, 910, 920].entries()) {
     const item = fixture({ caseId: `quality-${index + 1}`,
+      criticalChecks: [
+        { id: "model", path: "model", operator: "equals", expected: "DemoArm-X" },
+        { id: "reach", path: "claims.reach.value", operator: "equals", expected: reach },
+        { id: "unit", path: "claims.reach.unit", operator: "equals", expected: "mm" },
+        { id: "source", path: "claims.reach.sourceLocator", operator: "exists" }
+      ],
       qualityChecks: [
         { id: "complete", path: "quality.complete", operator: "equals", expected: true, weight: 3 },
         { id: "clear", path: "quality.clear", operator: "equals", expected: true, weight: 1 }
