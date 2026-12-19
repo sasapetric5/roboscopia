@@ -15,6 +15,6 @@ Skills are procedural knowledge, not autonomous agents. They do not grant tools,
 
 | Skill | Origin | Status | Intended use |
 |---|---|---|---|
-| `robotics-technical-research` | Adapted from Kalaris Labs / K-Dense MIT-licensed research Skill | Quarantined, disabled | Robotics/CNC technical claims and evidence provenance |
+| `robotics-technical-research` | Adapted from Kalaris Labs / K-Dense MIT-licensed research Skill | Quarantined, disabled | Robotics/CNC technical claims and evidence provenance |\n| `roboscopia-engineering-harness` | Adapted from workflow ideas in gstack (MIT), pstack (MIT), Matt Pocock Skills (MIT), and Karpathy's LLM Wiki pattern | Quarantined, disabled | Planning, architecture, TDD, review, QA, release evidence, and persistent source-linked knowledge maintenance |
 
 No runtime loader or automatic activation is introduced by this directory.
