@@ -127,7 +127,8 @@ export function aggregateBenchmarkRuns(runs, { minimumCases = 3, minimumMargin =
     const margin = next && top?.meanCheckAccuracy !== null && top?.meanCheckAccuracy !== undefined &&
       next.meanCheckAccuracy !== null && next.meanCheckAccuracy !== undefined
       ? top.meanCheckAccuracy - next.meanCheckAccuracy : null;
-    const winner = enough && (!next || (next.sampleCount >= minimumCases && margin !== null && margin > minimumMargin)) ? top.modelId : null;
+    const winner = enough && next && next.sampleCount >= minimumCases && next.passedCount >= minimumCases &&
+      margin !== null && margin > minimumMargin ? top.modelId : null;
     return { taskId, models, winner, recommendation: winner ? "winner_supported" : "no_winner",
       minimumCases, minimumMargin, observedMargin: margin };
   });
