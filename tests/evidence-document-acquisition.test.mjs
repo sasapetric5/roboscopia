@@ -178,7 +178,7 @@ test("authorized local HTML evidence is processed with provenance and without ca
       "--processing-permitted", "yes",
       "--model-name", "Go2",
       "--capture-timestamp", "2026-11-22T05:00:00.000Z",
-      "--capture-method", "other_authorized_copy",
+      "--capture-method", "user_supplied_library_copy",
       "--output", outputPath
     ], { cwd: workspace, encoding: "utf8" });
 
@@ -187,7 +187,7 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.localDocument.contentType, "text/html");
     assert.equal(report.localDocument.sha256.length, 64);
     assert.equal(report.localDocument.sourceCaptureTimestamp, "2026-11-22T05:00:00.000Z");
-    assert.equal(report.localDocument.sourceCaptureMethod, "other_authorized_copy");
+    assert.equal(report.localDocument.sourceCaptureMethod, "user_supplied_library_copy");
     assert.ok(Number.isFinite(Date.parse(report.localDocument.processedAt)));
     assert.equal(report.source.sourceId, "src-0003");
     assert.equal(report.rightsReview.processingPermitted, true);
