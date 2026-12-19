@@ -53,6 +53,7 @@ test("NVIDIA Nemotron and Kimi use distinct credential slots", () => {
   assert.deepEqual(getRoboscopiaProviderDefinition("kimi-1").supportedModelIds, ["moonshotai/kimi-k3.1-pro"]);
   assert.equal(getRoboscopiaProviderDefinition("kimi-1").secretBinding, "ROBO_NVIDIA_KIMI_API_KEY");
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"), false);
+  assert.equal(getRoboscopiaProviderDefinition("nvidia-2").supportedModelIds.includes("moonshotai/kimi-k3.1-pro"), false);
   assert.equal(getRoboscopiaProviderDefinition("nvidia-1").requestedModelId, "nvidia/nemotron-3-ultra-550b-a55b");
 });
 
