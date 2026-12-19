@@ -53,6 +53,22 @@ export async function runPolicyAwareDocumentDiscovery({
       let download;
       try { download = new URL(doc.downloadUrl); } catch { download = null; }
       if (!download || download.protocol !== "https:" || download.hostname !== doc.officialHost) reasons.push("UNSAFE_OR_UNREGISTERED_DOWNLOAD_HOST");
+      if (reasons.length === 0) {
+        const rightsDocument = {
+          id: doc.id, sourceId: source.id, assetId: doc.assetId,
+          url: download.toString(), rightsEvidence: doc.rightsEvidence
+        };
+        for (const operation of ["AUTOMATED_ACCESS", "DOWNLOAD"]) {
+          const decision = evaluateRightsDecision({
+            source, document: rightsDocument, operation,
+            context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
+            now: new Date().toISOString()
+          });
+          if (!["APPROVED", "RESTRICTED"].includes(decision.status)) {
+            reasons.push(operation + "_RIGHTS_ENGINE_" + (decision.reasonCodes?.[0] ?? "NOT_APPROVED"));
+          }
+        }
+      }
       if (reasons.length) {
         rejected.push({ sourceId: source.id, documentId: doc.id, reasonCodes: reasons });
         continue;
