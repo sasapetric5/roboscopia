@@ -82,8 +82,8 @@ test("candidate order is deterministic and bounded by maxAttempts", () => {
   assert.deepEqual(plan.attempts.map(item => item.credentialId), ["gemini-1"]);
 });
 test("invalid paid-spend or unsafe retry policy is rejected", () => {
-  assert.throws(() => buildModelRuntimePlan(readyInputs({ policy: enabledPolicy({ spendCeilingUsd: 0.01 }) }), /MODEL_RUNTIME_ZERO_SPEND_POLICY_REQUIRED/);
-  assert.throws(() => buildModelRuntimePlan(readyInputs({ policy: enabledPolicy({ maxAttempts: 9 }) }), /MODEL_RUNTIME_LIMITS_INVALID/);
+  assert.throws(() => buildModelRuntimePlan(readyInputs({ policy: enabledPolicy({ spendCeilingUsd: 0.01 }) })), /MODEL_RUNTIME_ZERO_SPEND_POLICY_REQUIRED/);
+  assert.throws(() => buildModelRuntimePlan(readyInputs({ policy: enabledPolicy({ maxAttempts: 9 }) })), /MODEL_RUNTIME_LIMITS_INVALID/);
 });
 test("HTTP 402 is terminal for that credential and never requests a paid retry", () => {
   assert.deepEqual(classifyModelProviderFailure({ status: 402 }), {
@@ -101,6 +101,6 @@ test("timeouts may use a separately qualified free fallback", () => {
   });
 });
 test("invalid task family and invalid status code are rejected", () => {
-  assert.throws(() => buildModelRuntimePlan(readyInputs({ taskFamily: "unknown_task" }), /MODEL_RUNTIME_TASK_FAMILY_INVALID/);
+  assert.throws(() => buildModelRuntimePlan(readyInputs({ taskFamily: "unknown_task" })), /MODEL_RUNTIME_TASK_FAMILY_INVALID/);
   assert.throws(() => classifyModelProviderFailure({ status: 999 }), /MODEL_PROVIDER_FAILURE_STATUS_INVALID/);
 });
