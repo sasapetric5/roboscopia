@@ -18,9 +18,10 @@ const CREDENTIALS = freeze([
     secretBinding: "ROBO_NVIDIA_API_KEY_1",
     quotaGroup: "nvidia-account",
     requestedModelId: "nvidia/nemotron-3-ultra-550b-a55b",
+    supportedModelIds: ["nvidia/nemotron-3-ultra-550b-a55b", "moonshotai/kimi-k3.1-pro"],
     modelBinding: "ROBO_AI_MODEL_NVIDIA",
     freeUseEligible: true,
-    billingRequirement: "NVIDIA hosted endpoint advertises a free API endpoint; account quota and terms must be confirmed.",
+    billingRequirement: "NVIDIA hosted trial endpoint; respect account-specific rate and token quotas.",
     priority: 10
   },
   {
@@ -34,19 +35,6 @@ const CREDENTIALS = freeze([
     freeUseEligible: true,
     billingRequirement: "NVIDIA hosted endpoint advertises a free API endpoint; account quota and terms must be confirmed.",
     priority: 20
-  },
-  {
-    credentialId: "moonshot-1",
-    providerId: "moonshot",
-    providerName: "Moonshot AI",
-    secretBinding: "ROBO_MOONSHOT_API_KEY",
-    quotaGroup: "moonshot-account",
-    requestedModelId: "kimi-k3.1-pro",
-    openRouterModelAlias: "moonshotai/kimi-k3.1-pro",
-    modelBinding: "ROBO_AI_MODEL_MOONSHOT",
-    freeUseEligible: false,
-    billingRequirement: "Kimi K3.1 Pro API requires a successful account top-up (minimum USD 1); paid activation is blocked.",
-    priority: 10
   },
   {
     credentialId: "gemini-1",
@@ -80,8 +68,9 @@ const CREDENTIALS = freeze([
     quotaGroup: "mistral-account",
     requestedModelId: null,
     modelBinding: "ROBO_AI_MODEL_MISTRAL",
-    freeUseEligible: false,
-    billingRequirement: "Mistral Free mode excludes API inference; API use requires an eligible Pro/Team allowance or prepaid credits.",
+    freeUseEligible: true,
+    runtimeProbeRequired: true,
+    billingRequirement: "Owner reports API key created without payment details; verify live inference because Mistral Free mode documentation may reject API requests with HTTP 402.",
     priority: 10
   },
   {
@@ -133,6 +122,7 @@ export function getRoboscopiaProviderInventory(env = {}) {
   return CREDENTIALS.map(item => {
     const credentialFlag = "ROBO_AI_ENABLE_" + upper(item.credentialId);
     const modelVerifiedFlag = "ROBO_AI_MODEL_VERIFIED_" + upper(item.providerId);
+    const runtimeProbePassed = item.runtimeProbeRequired !== true || TRUE(env["ROBO_AI_PROBE_PASSED_" + upper(item.providerId)]);
     const freeConfirmedFlag = "ROBO_AI_FREE_CONFIRMED_" + upper(item.providerId);
     const secret = env[item.secretBinding];
     const secretConfigured = typeof secret === "string" && secret.trim().length >= 8;
@@ -150,6 +140,7 @@ export function getRoboscopiaProviderInventory(env = {}) {
     else if (!modelVerified || !modelId) status = "model_unverified";
     else if (!item.freeUseEligible) status = "paid_activation_blocked";
     else if (!freeUseConfirmed) status = "free_use_unconfirmed";
+    else if (!runtimeProbePassed) status = "runtime_probe_required";
     else status = "ready";
 
     return {
@@ -159,6 +150,9 @@ export function getRoboscopiaProviderInventory(env = {}) {
       secretBinding: item.secretBinding,
       quotaGroup: item.quotaGroup,
       requestedModelId: item.requestedModelId,
+      supportedModelIds: item.supportedModelIds ?? (item.requestedModelId ? [item.requestedModelId] : []),
+      runtimeProbeRequired: item.runtimeProbeRequired === true,
+      runtimeProbePassed,
       openRouterModelAlias: item.openRouterModelAlias ?? null,
       modelId,
       freeUseEligible: item.freeUseEligible,
