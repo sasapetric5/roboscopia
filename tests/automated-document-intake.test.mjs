@@ -1,0 +1,77 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildAutomatedDocumentIntakePlan } from "../scripts/automated-document-intake.mjs";
+
+const url = "https://maker.example/manual.pdf";
+function fixtures({ policy = {}, sourceOverrides = {}, docOverrides = {}, candidates } = {}) {
+  const source = {
+    id: "src-1", authorityTier: "manufacturer_primary", reviewStatus: "verified",
+    rights: { processingPermitted: true, automatedAccessPermitted: true, reviewedBy: "reviewer",
+      reviewedAt: "2026-12-01T00:00:00.000Z", basis: "Explicit scoped permission" },
+    ...sourceOverrides
+  };
+  const doc = {
+    id: "doc-1", canonicalSourceId: "src-1", downloadUrl: url, officialHost: "maker.example",
+    modelIds: ["robot-1"], acquisition: { status: "not_acquired", processingPermission: true },
+    rightsEvidence: { documentId: "doc-1", documentUrl: url, url: "https://maker.example/license",
+      sha256: "a".repeat(64), locator: "License section 2", evidenceKind: "official_license_text",
+      licenseId: "CC-BY-4.0", permissions: { download: true } },
+    ...docOverrides
+  };
+  return {
+    sourceRegistry: { sources: [source], records: [{ id: "robot-1" }] },
+    documentRegistry: { policy: { networkAutomation: true, scraping: false, automaticPdfDownload: true, ...policy }, sources: [doc] },
+    discoveryReport: { candidates: candidates ?? [{ url, host: "maker.example", sourceId: "src-1", documentId: null, robotsAllowed: true }] }
+  };
+}
+
+test("automatically binds a discovered URL to one exact canonical document and model", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures());
+  assert.equal(report.items[0].documentId, "doc-1");
+  assert.equal(report.items[0].status, "READY_FOR_EXISTING_DOWNLOAD_GATE");
+  assert.equal(report.items[0].downloadEligible, true);
+  assert.equal(report.items[0].parol6DispatchEligible, false);
+});
+test("global policy disabled prevents download eligibility", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ policy: { networkAutomation: false, automaticPdfDownload: false } }));
+  assert.equal(report.items[0].status, "BLOCKED_BY_POLICY_OR_SOURCE_RIGHTS");
+  assert.equal(report.items[0].downloadEligible, false);
+});
+test("unreviewed or restricted source is held automatically", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ sourceOverrides: { reviewStatus: "not_reviewed" } }));
+  assert.ok(report.items[0].reasonCodes.includes("SOURCE_NOT_VERIFIED"));
+});
+test("no exact document URL match is quarantined, not guessed", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ docOverrides: { downloadUrl: "https://maker.example/other.pdf" } }));
+  assert.equal(report.items[0].status, "QUARANTINED_DOCUMENT_IDENTITY");
+});
+test("ambiguous model identity is quarantined", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ sourceRegistry: undefined, docOverrides: { modelIds: ["missing"] } }));
+  assert.equal(report.items[0].status, "QUARANTINED_MODEL_IDENTITY");
+});
+test("duplicate candidate URLs are not dispatched twice", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ candidates: [
+    { url, host: "maker.example", sourceId: "src-1", robotsAllowed: true },
+    { url, host: "maker.example", sourceId: "src-1", robotsAllowed: true }
+  ] }));
+  assert.equal(report.items[1].status, "DUPLICATE_DISCOVERY_CANDIDATE");
+});
+test("processed documents are reused without redownload", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ docOverrides: { acquisition: { status: "processed", processingPermission: true } } }));
+  assert.equal(report.items[0].status, "ALREADY_PROCESSED_NO_REDOWNLOAD");
+});
+test("missing explicit DOWNLOAD permission blocks exact candidate", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures({ docOverrides: { rightsEvidence: {
+    documentId: "doc-1", documentUrl: url, url: "https://maker.example/license",
+    sha256: "a".repeat(64), locator: "License section 2", evidenceKind: "official_license_text",
+    licenseId: "CC-BY-4.0", permissions: { download: false }
+  } } }));
+  assert.equal(report.items[0].status, "BLOCKED_EXACT_DOWNLOAD_RIGHTS");
+});
+test("planner never downloads, processes, mutates or dispatches", () => {
+  const report = buildAutomatedDocumentIntakePlan(fixtures());
+  assert.equal(report.policy.downloadsPerformed, false);
+  assert.equal(report.policy.processingPerformed, false);
+  assert.equal(report.policy.catalogMutation, false);
+  assert.equal(report.items[0].parol6DispatchEligible, false);
+});
