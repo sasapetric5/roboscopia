@@ -124,7 +124,7 @@ test("fallback requires a different provider family and a different quota group"
       "gemini-1": { status: "healthy" }, "gemini-2": { status: "healthy" },
       "nvidia-1": { status: "healthy" }, "mistral-1": { status: "healthy" }
     },
-    policy: enabledPolicy({ maxAttempts: 4 })
+    policy: enabledPolicy({ maxAttempts: 3 })
   }));
   assert.deepEqual(plan.attempts.map(item => item.credentialId), ["gemini-1", "mistral-1"]);
   assert.equal(plan.rejected.filter(item => item.blockers.includes("FALLBACK_NOT_INDEPENDENT")).length, 2);
