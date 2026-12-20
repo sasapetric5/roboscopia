@@ -37,7 +37,10 @@ async function buildEvidenceCandidates({ sourceId, documentRegistryId, pages, do
       captureSha256: null, byteSize: null, title: null, capturedAt: null,
       status: handoff.status === "ready_for_authorized_node_intake" ? "awaiting_authorized_node_intake" : "awaiting_document_rights",
       factualVerification: "not_performed", downloadEligible: handoff.downloadEligible === true,
-      reason: handoff.reasonCodes?.[0] || null, pdfIntakeHandoff: handoff,
+      reason: handoff.reasonCodes?.[0] || null,
+      pdfIntakeHandoffStatus: handoff.status,
+      pdfIntakeHandoffReasonCodes: handoff.reasonCodes || [],
+      pdfIntakeHandoffDocumentId: handoff.documentId || null,
       processingStatus: "not_started", publicDisplayStatus: "not_authorized",
     });
   }
