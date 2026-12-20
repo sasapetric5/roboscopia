@@ -71,3 +71,28 @@ export function createRoboscopiaDiscoveryExecutor({
     return { ok: true, status: result.status, result };
   };
 }
+
+/** Queue consumer for discovery jobs; legal/identity holds are terminal, infra failures retry. */
+export function createRoboscopiaDiscoveryQueueHandler({ execute, persistResult, now = () => Date.now() } = {}) {
+  if (typeof execute !== "function" || typeof persistResult !== "function") {
+    throw new TypeError("DISCOVERY_QUEUE_DEPENDENCIES_REQUIRED");
+  }
+  return async function discoveryQueue(batch) {
+    for (const message of batch.messages || []) {
+      const body = message.body;
+      if (!validRequest(body)) { message.ack(); continue; }
+      try {
+        const result = await execute(body);
+        if (!result || result.ok !== true) {
+          if (result?.terminal) message.ack();
+          else message.retry({ delaySeconds: 60 });
+          continue;
+        }
+        message.ack();
+      } catch {
+        const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0 ? message.attempts : 1;
+        message.retry({ delaySeconds: Math.min(30 * (2 ** Math.min(attempts - 1, 5)), 900) });
+      }
+    }
+  };
+}
