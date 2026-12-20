@@ -1,10 +1,7 @@
 import { createWorkerAuthorizedPdfIntakeExecutor } from "./authorized-pdf-intake-executor.mjs";
+import { validateAuthorizedPdfIntakeMessage } from "../adapters/authorized-pdf-intake-queue.mjs";
 
-const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const validMessage = body => body && body.schemaVersion === 1 &&
-  body.kind === "authorized_pdf_intake" && JOB_ID.test(body.jobId || "") &&
-  body.candidate && typeof body.candidate.url === "string" &&
-  typeof body.candidate.sourceId === "string" && body.candidate.robotsAllowed === true;
+const validMessage = body => validateAuthorizedPdfIntakeMessage(body);
 
 async function post(stub, path, body) {
   const response = await stub.fetch("https://roboscopia-ledger.internal" + path, {
