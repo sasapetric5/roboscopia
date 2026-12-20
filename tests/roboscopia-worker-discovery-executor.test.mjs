@@ -124,3 +124,18 @@ test("discovery queue handler retries active-lease duplicates without re-executi
   assert.equal(messages[1].retried, true);
   assert.deepEqual(messages[1].retryOptions, { delaySeconds: 45 });
 });
+test("robots availability failures remain fail-closed and request a queue retry", async () => {
+  let networkCalls = 0;
+  let persisted = false;
+  const execute = createRoboscopiaDiscoveryExecutor({
+    evidenceRegistry, accessRegistry: enabledAccess,
+    fetchImpl: async () => { networkCalls++; return new Response("unavailable", { status: 503 }); },
+    persistResult: async () => { persisted = true; },
+  });
+  const result = await execute(request, { claimVersion: 1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.retryable, true);
+  assert.equal(result.code, "ROBOTS_UNAVAILABLE_FAIL_CLOSED");
+  assert.equal(networkCalls, 1);
+  assert.equal(persisted, false);
+});
