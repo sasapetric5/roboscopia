@@ -1,5 +1,10 @@
 // Roboscopia Worker: isolated owner quarantine panel plus the existing spider scaffold.
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
+import evidenceRegistry from "../data/evidence-document-registry.json";
+import accessRegistry from "../data/source-access-registry.json";
+import {
+  createRoboscopiaDiscoveryExecutor, createRoboscopiaDiscoveryQueueHandler,
+} from "../adapters/roboscopia-worker-discovery-executor.mjs";
 import { RoboscopiaQuarantineStoreDO } from "./quarantine-store-do.mjs";
 import { verifyCloudflareAccessJwt, verifyQuarantineIngestSignature } from "./quarantine-auth.mjs";
 import { buildOwnerQuarantineList, ownerQuarantineControls, validateOwnerDecision } from "./quarantine-policy.mjs";
@@ -20,6 +25,32 @@ export function createRoboscopiaWorkerQueueHandlers({ providers, authorizeSource
 }
 
 const deadLetterHandler = createRoboscopiaDeadLetterHandler();
+function discoveryLedgerStub(env, jobId) {
+  const ns = env?.ROBO_SPIDER_LEDGER;
+  if (!ns || typeof ns.idFromName !== "function" || typeof ns.get !== "function") {
+    throw new Error("ROBO_SPIDER_LEDGER_UNAVAILABLE");
+  }
+  return ns.get(ns.idFromName("job:" + jobId));
+}
+async function persistDiscoveryResult(env, result) {
+  const stub = discoveryLedgerStub(env, result.jobId);
+  const response = await stub.fetch("https://roboscopia-ledger.internal/job/discovery-result", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jobId: result.jobId, result, now: Date.now() }),
+  });
+  const data = await response.json();
+  if (!response.ok || data?.ok !== true) throw new Error(data?.code || "DISCOVERY_RESULT_PERSIST_FAILED");
+}
+async function handleDiscoveryQueue(batch, env) {
+  const execute = createRoboscopiaDiscoveryExecutor({
+    evidenceRegistry, accessRegistry,
+    persistResult: result => persistDiscoveryResult(env, result),
+  });
+  const handler = createRoboscopiaDiscoveryQueueHandler({
+    execute, persistResult: result => persistDiscoveryResult(env, result),
+  });
+  return handler(batch);
+}
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
 });
