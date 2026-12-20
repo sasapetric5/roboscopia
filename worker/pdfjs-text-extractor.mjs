@@ -1,4 +1,3 @@
-import { getDocument } from "pdfjs-serverless";
 
 export const PDFJS_LIMITS = Object.freeze({
   maxPdfBytes: 4 * 1024 * 1024,
@@ -13,7 +12,7 @@ const fail = code => Object.assign(new Error(code), { code });
  * Caller must perform DOWNLOAD/PROCESS rights checks and SHA-256 binding first.
  * This function never fetches, persists, verifies claims, or publishes content.
  */
-export async function extractPdfTextFromBytes(input, { getDocumentImpl = getDocument } = {}) {
+export async function extractPdfTextFromBytes(input, { getDocumentImpl } = {}) {
   if (!(input instanceof Uint8Array)) throw fail("PDF_BYTES_MUST_BE_UINT8ARRAY");
   if (input.byteLength < 8 || input.byteLength > PDFJS_LIMITS.maxPdfBytes) {
     throw fail("PDF_SIZE_OUT_OF_BOUNDS");
@@ -21,11 +20,15 @@ export async function extractPdfTextFromBytes(input, { getDocumentImpl = getDocu
   if (new TextDecoder("ascii").decode(input.subarray(0, 5)) !== "%PDF-") {
     throw fail("PDF_SIGNATURE_INVALID");
   }
-  if (typeof getDocumentImpl !== "function") throw fail("PDF_PARSER_UNAVAILABLE");
-
   let document;
   try {
-    document = await getDocumentImpl({
+    // Load the Worker-only dependency lazily so unrelated Node test suites can
+    // import this module without installing the isolated Worker runtime package.
+    const parser = typeof getDocumentImpl === "function"
+      ? getDocumentImpl
+      : (await import("pdfjs-serverless")).getDocument;
+    if (typeof parser !== "function") throw fail("PDF_PARSER_UNAVAILABLE");
+    document = await parser({
       data: input,
       useSystemFonts: true,
       isEvalSupported: false,
