@@ -88,6 +88,11 @@ export function resolvePdfIntakeHandoff({
       { documentId: document.id, modelId: document.modelIds[0] });
   }
   const source = sourceMatches[0];
+  const registeredSourceUrl = normalizedHttps(source.canonicalUrl || source.url);
+  const documentSourceUrl = normalizedHttps(document.sourcePageUrl);
+  if (!registeredSourceUrl || registeredSourceUrl !== documentSourceUrl) {
+    return deny("PDF_SOURCE_URL_BINDING_MISMATCH", { documentId: document.id, modelId: document.modelIds[0] });
+  }
   if (source.reviewStatus !== "verified" ||
       !PRIMARY.has(source.authorityTier) ||
       source.rights?.processingPermitted !== true ||
@@ -118,7 +123,7 @@ export function resolvePdfIntakeHandoff({
     },
     operation: "DOWNLOAD",
     context: { robotsAllowed: true, downloadAuthorizationConfirmed: true },
-    now: candidate.reviewedAt || new Date().toISOString(),
+    now: new Date().toISOString(),
   });
   if (downloadDecision.status !== "APPROVED" && downloadDecision.status !== "RESTRICTED") {
     return deny("DOCUMENT_DOWNLOAD_RIGHTS_DECISION_DENIED", {
@@ -128,7 +133,9 @@ export function resolvePdfIntakeHandoff({
   }
 
   if (rightsEvidence.permissions?.process !== true ||
-      !SHA256.test(rightsEvidence.documentSha256 || "")) {
+      !SHA256.test(rightsEvidence.documentSha256 || "") ||
+      (SHA256.test(document.acquisition?.sha256 || "") &&
+       document.acquisition.sha256.toLowerCase() !== rightsEvidence.documentSha256.toLowerCase())) {
     return deny("DOCUMENT_PROCESS_RIGHTS_NOT_APPROVED_OR_HASH_NOT_BOUND", {
       documentId: document.id, modelId: document.modelIds[0],
       rightsDecision: downloadDecision,
