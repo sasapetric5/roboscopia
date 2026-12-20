@@ -47,6 +47,13 @@ test("authorized queue request performs bounded discovery and persists evidence 
   assert.equal(result.result.counts.pagesFetched, 2);
   assert.equal(result.result.pages[0].captureSha256.length, 64);
   assert.equal(result.result.pages[0].title, "Official specification");
+  assert.equal(result.result.evidenceCandidates.length, 2);
+  assert.equal(result.result.evidenceCandidates[0].status, "candidate_for_review");
+  assert.equal(result.result.evidenceCandidates[0].captureSha256.length, 64);
+  assert.equal(result.result.evidenceCandidates[0].publicDisplayStatus, "not_authorized");
+  assert.equal(result.result.evidenceCandidates[1].kind, "document_reference");
+  assert.equal(result.result.evidenceCandidates[1].downloadEligible, false);
+  assert.match(result.result.evidenceCandidates[0].candidateId, /^evc-[a-f0-9]{32}$/);
   assert.deepEqual(calls, ["/robots.txt", "/specs", "/details"]);
   assert.equal(saved.length, 1);
   assert.equal(saved[0].policy.evidenceApproved, false);
