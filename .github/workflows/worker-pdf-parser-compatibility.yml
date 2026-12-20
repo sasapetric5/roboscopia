@@ -15,6 +15,7 @@ on:
       - "scripts/rights-decision-engine.mjs"
       - "scripts/technical-evidence-extraction-core.mjs"
       - "tests/worker-authorized-pdf-intake-executor.test.mjs"
+      - "tests/worker-authorized-pdf-intake-queue.test.mjs"
       - "wrangler.pdf-parser-probe.toml"
       - ".github/workflows/worker-pdf-parser-compatibility.yml"
       - "scripts/create-parser-benchmark-fixtures.py"
@@ -45,7 +46,7 @@ jobs:
       - name: Install the pinned Worker runtime dependency
         run: npm install --prefix worker --no-save --no-package-lock pdfjs-serverless@2.1.2
       - name: Test bounded PDF parser and authorized intake executor
-        run: node --test tests/worker-pdfjs-text-extractor.test.mjs tests/worker-authorized-pdf-intake-executor.test.mjs
+        run: node --test tests/worker-pdfjs-text-extractor.test.mjs tests/worker-authorized-pdf-intake-executor.test.mjs tests/worker-authorized-pdf-intake-queue.test.mjs
       - name: Generate original synthetic PDF fixture
         run: |
           python -m pip install --disable-pip-version-check reportlab==5.1.0
