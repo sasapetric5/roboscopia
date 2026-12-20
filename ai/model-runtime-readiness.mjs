@@ -112,7 +112,28 @@ export function buildModelRuntimePlan({
     secretBinding: item.candidate.secretBinding,
     priority: item.candidate.priority ?? 10
   }));
-  const attempts = globalBlockers.length ? [] : eligible.slice(0, policy.maxAttempts);
+  // A fallback must be independent in BOTH provider family and quota group.
+  // Separate API keys on one provider/account are not independent capacity.
+  const attempts = [];
+  const selectedProviderIds = new Set();
+  const selectedQuotaGroups = new Set();
+  const independenceRejected = [];
+  if (globalBlockers.length === 0) {
+    for (const candidate of eligible) {
+      if (attempts.length >= policy.maxAttempts) break;
+      if (selectedProviderIds.has(candidate.providerId) ||
+          selectedQuotaGroups.has(candidate.quotaGroup)) {
+        independenceRejected.push({
+          credentialId: candidate.credentialId,
+          blockers: ["FALLBACK_NOT_INDEPENDENT"]
+        });
+        continue;
+      }
+      attempts.push(candidate);
+      selectedProviderIds.add(candidate.providerId);
+      selectedQuotaGroups.add(candidate.quotaGroup);
+    }
+  }
   const ready = globalBlockers.length === 0 && attempts.length > 0;
 
   return Object.freeze({
@@ -130,10 +151,13 @@ export function buildModelRuntimePlan({
       allowPaidRequests: false
     },
     attempts,
-    rejected: assessed.filter(item => item.blockers.length).map(item => ({
-      credentialId: item.candidate?.credentialId ?? null,
-      blockers: item.blockers
-    })),
+    rejected: [
+      ...assessed.filter(item => item.blockers.length).map(item => ({
+        credentialId: item.candidate?.credentialId ?? null,
+        blockers: item.blockers
+      })),
+      ...independenceRejected
+    ],
     sideEffects: {
       networkRequests: 0,
       credentialsRead: 0,
