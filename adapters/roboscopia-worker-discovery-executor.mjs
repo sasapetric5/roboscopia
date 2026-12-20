@@ -80,7 +80,7 @@ export function createRoboscopiaDiscoveryExecutor({
         reasonCode: "QUEUE_SOURCE_BINDING_MISMATCH", fetched: 0, capturedAt: now(),
         policy: { networkRequestMade: false, evidenceApproved: false, catalogMutation: false, publication: false },
       };
-      await persistResult(denied);
+      await persistResult(denied, claim);
       return { ok: true, status: "held", reasonCode: denied.reasonCode, result: denied };
     }
     const discovery = await discoverWorkerNativeSource({
