@@ -181,7 +181,7 @@ export function resolveCanonicalAcquisitionAuthorization(candidate, {
   if (!source) throw new Error("CANONICAL_SOURCE_ID_NOT_FOUND");
   if (!documentRecord) throw new Error("CANONICAL_DOCUMENT_ID_NOT_FOUND");
   if (documentRecord.canonicalSourceId !== source.id || documentRecord.downloadUrl !== candidate.url ||
-      documentRecord.officialHost !== candidate.host) throw new Error("CANONICAL_DOCUMENT_SCOPE_MISMATCH");
+      (documentRecord.deliveryHost || documentRecord.officialHost) !== candidate.host) throw new Error("CANONICAL_DOCUMENT_SCOPE_MISMATCH");
   if (candidate.robotsAllowed !== true) throw new Error("ROBOTS_PERMISSION_REQUIRED");
   const url = publicHttps(candidate.url);
   if (!url || url.hostname !== candidate.host) throw new Error("UNSAFE_OR_UNBOUND_CANDIDATE");
