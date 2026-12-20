@@ -17,7 +17,7 @@ test("all seven credential slots resolve to fixed provider adapter contracts", (
   for (const id of ids) {
     const definition = getProviderAdapterDefinition(id);
     assert.ok(definition);
-    assert.equal(definition.transportImplemented, false);
+    assert.equal(definition.transportImplemented, true);
     assert.match(definition.endpoint, /^https:\/\//);
     assert.ok(definition.secretBinding);
     assert.ok(definition.quotaGroup);
