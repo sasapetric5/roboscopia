@@ -51,6 +51,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intake-enqueue") return await this.enqueuePdfIntakeJob(input);
       if (path === "/job/pdf-intake-claim") return await this.claimPdfIntakeJob(input);
       if (path === "/job/pdf-intake-result") return await this.recordPdfIntakeResult(input);
+      if (path === "/job/pdf-intake-report") return await this.recordPdfIntakeReport(input);
       if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
@@ -378,6 +379,27 @@ export class RoboscopiaSpiderLedgerDO {
     return json(result, result.ok ? 200 : 409);
   }
 
+  async recordPdfIntakeReport(input) {
+    const allowed = ["jobId", "claimVersion", "report"];
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") || !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 || !plain(input.report) || Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PDF_INTAKE_REPORT");
+    const report = input.report;
+    const encoded = JSON.stringify(report);
+    if (new TextEncoder().encode(encoded).byteLength > 48_000 || report.schemaVersion !== 1 || report.jobId !== input.jobId || report.claimVersion !== input.claimVersion || typeof report.sourceId !== "string" || !/^src-[0-9]{4,}$/.test(report.sourceId) || typeof report.documentId !== "string" || typeof report.modelId !== "string" || !/^[a-f0-9]{64}$/.test(report.documentSha256 || "") || !Number.isSafeInteger(report.pageCount) || report.pageCount < 1 || report.pageCount > 10 || !Number.isSafeInteger(report.candidateCount) || report.candidateCount < 0 || report.candidateCount > 100 || !Array.isArray(report.candidates) || report.candidates.length !== report.candidateCount || typeof report.generatedAt !== "string" || !Number.isFinite(Date.parse(report.generatedAt)) || report.policy?.reviewStatus !== "extracted_unverified" || report.policy?.factualVerification !== false || report.policy?.automaticApproval !== false || report.policy?.catalogMutation !== false || report.policy?.publication !== false || report.policy?.originalPdfPersisted !== false || report.policy?.publicDisplayRightsImplied !== false) return fail("INVALID_PDF_INTAKE_REPORT");
+    for (const candidate of report.candidates) {
+      if (!plain(candidate) || candidate.reviewStatus !== "extracted_unverified" || candidate.factualVerification !== "not_performed" || candidate.documentSha256 !== report.documentSha256 || !plain(candidate.evidenceLocator) || !Number.isSafeInteger(candidate.evidenceLocator.page) || candidate.evidenceLocator.page < 1 || candidate.evidenceLocator.page > report.pageCount || !Number.isSafeInteger(candidate.evidenceLocator.line) || candidate.evidenceLocator.line < 1 || typeof candidate.evidenceQuote !== "string" || candidate.evidenceQuote.length > 500) return fail("INVALID_PDF_INTAKE_CANDIDATE");
+    }
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfIntakeJob");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion || !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
+      const existing = await txn.get("pdfIntakeReport");
+      if (existing) return JSON.stringify(existing) === encoded ? { ok: true, duplicate: true } : { ok: false, code: "PDF_INTAKE_REPORT_CONFLICT" };
+      if (report.sourceId !== current.sourceId || report.documentId !== current.documentId) return { ok: false, code: "PDF_INTAKE_IDENTITY_MISMATCH" };
+      await txn.put("pdfIntakeReport", report);
+      return { ok: true, duplicate: false };
+    });
+    return json(result, result.ok ? 200 : 409);
+  }
   async getPdfIntakeJob(input) {
     if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
         Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PDF_INTAKE_JOB");
