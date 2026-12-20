@@ -24,7 +24,8 @@ function blockers(c,task,benchmark,quotas,health) {
  if(c.providerId==="openrouter"&&c.modelId!=="openrouter/free")b.push("OPENROUTER_FREE_MODEL_ONLY");
  if(!qualified(benchmark,c.modelId,task))b.push("TASK_BENCHMARK_NOT_QUALIFIED");
  const q=quotas[c.quotaGroup];
- if(!plain(q)||q.status!=="available"||q.billingMode!=="free"||q.spendCeilingUsd!==0||!Number.isInteger(q.remainingRequests)||q.remainingRequests<1)b.push("FREE_QUOTA_NOT_CONFIRMED");
+ const used=Number.isInteger(quotas.__usage?.[c.quotaGroup])?quotas.__usage[c.quotaGroup]:0;
+ if(!plain(q)||q.status!=="available"||q.billingMode!=="free"||q.spendCeilingUsd!==0||!Number.isInteger(q.remainingRequests)||q.remainingRequests-used<1)b.push("FREE_QUOTA_NOT_CONFIRMED");
  if(!plain(health[c.credentialId])||health[c.credentialId].status!=="healthy")b.push("PROVIDER_NOT_HEALTHY");
  return b;
 }
@@ -34,7 +35,8 @@ export function simulateModelRuntime({taskFamily,candidates=[],benchmarkSummary=
  if(!TASKS.has(taskFamily)||!Array.isArray(candidates)||!plain(quotaByGroup)||!plain(healthByCredential)||!Array.isArray(outcomes)||!Number.isFinite(nowMs)||nowMs<0)throw Error("SIMULATION_INPUT_INVALID");
  if(!plain(state)||!plain(state.circuits)||!plain(state.quotaUsage)||!Array.isArray(state.events))throw Error("SIMULATION_STATE_INVALID");
  const next=clone(state), rejected=[], eligible=[];
- for(const c of candidates){const b=blockers(c,taskFamily,benchmarkSummary,quotaByGroup,healthByCredential);if(b.length)rejected.push({credentialId:c?.credentialId??null,blockers:b});else eligible.push(c);}
+ const quotaView={...quotaByGroup,__usage:next.quotaUsage};
+ for(const c of candidates){const b=blockers(c,taskFamily,benchmarkSummary,quotaView,healthByCredential);if(b.length)rejected.push({credentialId:c?.credentialId??null,blockers:b});else eligible.push(c);}
  eligible.sort((a,b)=>(a.priority??10000)-(b.priority??10000)||a.credentialId.localeCompare(b.credentialId));
  const primary=eligible[0];let elapsed=0,selected=null,failure=null;const attempts=[];
  for(const c of eligible){
@@ -48,7 +50,9 @@ export function simulateModelRuntime({taskFamily,candidates=[],benchmarkSummary=
   const timedOut=duration>policy.requestTimeoutMs||duration>remaining,spent=timedOut?Math.min(remaining,policy.requestTimeoutMs):duration;
   elapsed+=spent;const status=timedOut?"timeout":o.status===200?"success":"failure";
   attempts.push({credentialId:c.credentialId,providerId:c.providerId,quotaGroup:c.quotaGroup,status,elapsedMs:spent});
-  if(status==="success"){next.circuits[c.credentialId]={failures:0,status:"closed",openedAtMs:null};next.quotaUsage[c.quotaGroup]=(next.quotaUsage[c.quotaGroup]??0)+1;selected={credentialId:c.credentialId,providerId:c.providerId,modelId:c.modelId};failure=null;break;}
+  // Every dispatched attempt may consume provider quota, including timeout/error responses.
+  next.quotaUsage[c.quotaGroup]=(next.quotaUsage[c.quotaGroup]??0)+1;
+  if(status==="success"){next.circuits[c.credentialId]={failures:0,status:"closed",openedAtMs:null};selected={credentialId:c.credentialId,providerId:c.providerId,modelId:c.modelId};failure=null;break;}
   failure=timedOut?"timeout":o.status===402?"billing_required":o.status===429?"rate_limited":o.status>=500?"provider_error":"request_failed";
   const old=next.circuits[c.credentialId]??{failures:0},n=old.failures+1,open=o.status===402||n>=policy.circuitFailureThreshold;
   next.circuits[c.credentialId]={failures:n,status:open?"open":"closed",openedAtMs:open?nowMs+elapsed:null};
@@ -58,6 +62,6 @@ export function simulateModelRuntime({taskFamily,candidates=[],benchmarkSummary=
  }
  if(!selected&&!failure)failure="NO_ELIGIBLE_INDEPENDENT_PROVIDER";
  next.events.push({taskFamily,status:selected?"simulated_success":"simulated_blocked",attempts:attempts.length,elapsedMs:elapsed,failureCategory:failure});
- return Object.freeze({status:selected?"simulated_success":"simulated_blocked",selected,failureCategory:failure,attempts,rejected,elapsedMs:elapsed,state:next,sideEffects:{networkRequests:0,credentialsRead:0,spendAuthorizedUsd:0,quotaUnitsConsumed:selected?1:0,catalogMutation:false,evidenceApproval:false,publication:false}});
+ return Object.freeze({status:selected?"simulated_success":"simulated_blocked",selected,failureCategory:failure,attempts,rejected,elapsedMs:elapsed,state:next,sideEffects:{networkRequests:0,credentialsRead:0,spendAuthorizedUsd:0,quotaUnitsConsumed:attempts.length,catalogMutation:false,evidenceApproval:false,publication:false}});
 }
 export const DEFAULT_RUNTIME_SIMULATION_POLICY=DEFAULTS;
