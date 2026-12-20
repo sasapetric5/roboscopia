@@ -85,7 +85,9 @@ export async function executeProviderRequest({
       request.method !== "POST" || request.protocol !== definition.protocol) {
     throw new Error("PROVIDER_TRANSPORT_REQUEST_NOT_REGISTERED");
   }
-  if (!plain(request.body) || request.body.model !== request.modelId || request.body.stream !== false) {
+  const isGemini = definition?.protocol === "gemini-generate-content";
+  if (!plain(request.body) || (!isGemini && request.body.model !== request.modelId) ||
+      (!isGemini && request.body.stream !== false)) {
     throw new Error("PROVIDER_TRANSPORT_BODY_IDENTITY_INVALID");
   }
   if (request.credentialId === "openrouter-1" &&
