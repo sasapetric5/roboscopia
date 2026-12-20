@@ -86,6 +86,20 @@ test("ambiguous model identity is held", () => {
   assert.deepEqual(result.reasonCodes, ["PDF_MODEL_IDENTITY_NOT_UNIQUE"]);
 });
 
+test("source URL must match the canonical source record exactly", () => {
+  const { documentRegistry, sourceRegistry } = registries();
+  sourceRegistry.sources[0].url = "https://docs.example.com/other";
+  const result = resolvePdfIntakeHandoff({ candidate, documentRegistry, sourceRegistry });
+  assert.deepEqual(result.reasonCodes, ["PDF_SOURCE_URL_BINDING_MISMATCH"]);
+});
+
+test("existing acquired hash cannot conflict with rights evidence hash", () => {
+  const { documentRegistry, sourceRegistry } = registries();
+  documentRegistry.sources[0].acquisition = { sha256: "c".repeat(64) };
+  const result = resolvePdfIntakeHandoff({ candidate, documentRegistry, sourceRegistry });
+  assert.deepEqual(result.reasonCodes, ["DOCUMENT_PROCESS_RIGHTS_NOT_APPROVED_OR_HASH_NOT_BOUND"]);
+});
+
 test("missing document-scoped DOWNLOAD permission is held", () => {
   const { documentRegistry, sourceRegistry } = registries();
   delete documentRegistry.sources[0].rightsEvidence;
