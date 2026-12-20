@@ -18,3 +18,10 @@ NVIDIA Nemotron keys share nvidia-account; Gemini keys share gemini-account; Kim
 
 ## Next step
 Real transport remains a separate milestone requiring explicit owner approval, Worker-secret installation approval, provider-specific free-tier confirmation and current benchmark qualification.
+
+
+## Provider quota accounting hardening
+
+The offline simulator charges one simulated quota unit for every dispatched provider attempt, not only successful responses. Timeouts and provider errors may still consume a provider request allowance. Cumulative per-quota-group usage is checked before each subsequent attempt, so an exhausted group is not reused. This is a conservative simulation model; provider-specific billing semantics must still be verified before any live transport is authorized.
+
+The simulator remains offline-only: zero network requests, zero credential reads, zero spend authorization, and no evidence approval, catalog mutation or publication.
