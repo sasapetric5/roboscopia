@@ -45,6 +45,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/get") return await this.getJob(input);
       if (path === "/job/transition") return await this.transitionJob(input);
       if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
+      if (path === "/job/discovery-result") return await this.recordDiscoveryResult(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
@@ -174,6 +175,38 @@ export class RoboscopiaSpiderLedgerDO {
           errorCode: input.errorCode,
           statusAtReceipt,
         },
+      };
+      await txn.put("job", next);
+      return { ok: true, duplicate: false, state: next };
+    });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async recordDiscoveryResult(input) {
+    if (!JOB_ID.test(input.jobId || "") || !plain(input.result) ||
+        input.result.jobId !== input.jobId ||
+        !["completed", "held"].includes(input.result.status) ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "result", "now"].includes(key))) {
+      return fail("INVALID_DISCOVERY_RESULT");
+    }
+    const encoded = JSON.stringify(input.result);
+    if (new TextEncoder().encode(encoded).byteLength > 48_000) return fail("DISCOVERY_RESULT_TOO_LARGE", 413);
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      if (current.discoveryResult) {
+        const same = JSON.stringify(current.discoveryResult) === encoded;
+        return same ? { ok: true, duplicate: true, state: current }
+          : { ok: false, code: "DISCOVERY_RESULT_CONFLICT" };
+      }
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      const next = {
+        ...current, status: input.result.status === "completed" ? "completed" : "failed",
+        resultCount: input.result.counts?.pagesFetched ?? 0,
+        errorCode: input.result.status === "held" ? (input.result.reasonCode || "DISCOVERY_HELD") : null,
+        discoveryResult: input.result, updatedAt: input.now,
       };
       await txn.put("job", next);
       return { ok: true, duplicate: false, state: next };
