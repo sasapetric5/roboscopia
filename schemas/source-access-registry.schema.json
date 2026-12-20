@@ -10,8 +10,8 @@
       "type": "object",
       "required": ["networkAutomation", "scraping"],
       "properties": {
-        "networkAutomation": { "type": "boolean", "const": false },
-        "scraping": { "type": "boolean", "const": false }
+        "networkAutomation": { "type": "boolean" },
+        "scraping": { "type": "boolean" }
       },
       "additionalProperties": false
     },
