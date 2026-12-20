@@ -73,8 +73,8 @@ export function createRoboscopiaDiscoveryExecutor({
 }
 
 /** Queue consumer for discovery jobs; legal/identity holds are terminal, infra failures retry. */
-export function createRoboscopiaDiscoveryQueueHandler({ execute, persistResult, now = () => Date.now() } = {}) {
-  if (typeof execute !== "function" || typeof persistResult !== "function") {
+export function createRoboscopiaDiscoveryQueueHandler({ execute, claimJob, now = () => Date.now() } = {}) {
+  if (typeof execute !== "function" || typeof claimJob !== "function") {
     throw new TypeError("DISCOVERY_QUEUE_DEPENDENCIES_REQUIRED");
   }
   return async function discoveryQueue(batch) {
