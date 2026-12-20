@@ -44,8 +44,8 @@ test("downloads exact registered PDF using injected canonical registries", async
   });
   assert.equal(calls, 1);
   assert.equal(result.bytes.toString(), pdf.toString());
-  assert.equal(result.metadata.sourceId, "src-acq-1");
-  assert.equal(result.metadata.documentId, "doc-acq-1");
+  assert.equal(result.metadata.sourceId, "src-test-001");
+  assert.equal(result.metadata.documentId, "doc-test-001");
   assert.equal(result.metadata.sha256, createHash("sha256").update(pdf).digest("hex"));
   assert.equal(result.metadata.catalogMutation, false);
 });
