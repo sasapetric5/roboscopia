@@ -44,6 +44,10 @@ test("Worker health reports discovery wiring while source authorization remains 
   const health = await response.json();
   assert.equal(response.status, 200);
   assert.equal(health.service, "roboscopia-spider-worker");
+  assert.equal(health.status, "discovery_executor_wired");
+  assert.equal(health.discoveryQueueHandlerWired, true);
+  assert.equal(health.automatedSourceAccessPolicyEnabled, false);
+  assert.equal(health.reviewedSourceGrantCount, 0);
   assert.equal(health.crawlExecutionEnabled, false);
   assert.equal(health.catalogMutation, false);
 });
