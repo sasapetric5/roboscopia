@@ -45,6 +45,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/get") return await this.getJob(input);
       if (path === "/job/transition") return await this.transitionJob(input);
       if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
+      if (path === "/job/discovery-claim") return await this.claimDiscoveryJob(input);
       if (path === "/job/discovery-result") return await this.recordDiscoveryResult(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
@@ -180,6 +181,22 @@ export class RoboscopiaSpiderLedgerDO {
       return { ok: true, duplicate: false, state: next };
     });
     if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async claimDiscoveryJob(input) {
+    if (!JOB_ID.test(input.jobId || "") || !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "now"].includes(key))) return fail("INVALID_DISCOVERY_CLAIM");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
+      if (current.status !== "queued") return { ok: true, claimed: false, duplicate: true, state: current };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      const next = { ...current, status: "starting", updatedAt: input.now };
+      await txn.put("job", next);
+      return { ok: true, claimed: true, duplicate: false, state: next };
+    });
+    if (result.ok && result.claimed) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json(result, result.ok ? 200 : 409);
   }
 
