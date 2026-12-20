@@ -72,6 +72,19 @@ test("bound-for-review result requires confirmed report persistence before termi
   assert.equal(committed.factualVerification, false);
 });
 
+test("quarantined outcome is terminal only after its report is persisted", async () => {
+  const item = queueMessage(message());
+  let committed;
+  const handler = createAuthorizedPdfIntakeQueueHandler(dependencies({
+    execute: async () => ({ status: "quarantined", persisted: false }),
+    commitResult: async value => { committed = value; return true; },
+  }));
+  await handler({ messages: [item] });
+  assert.equal(item.acked, false);
+  assert.equal(item.retries[0].delaySeconds, 30);
+  assert.equal(committed, undefined);
+});
+
 test("active lease retries and terminal duplicate acknowledges without execution", async () => {
   let executions = 0;
   let claims = 0;
