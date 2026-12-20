@@ -262,7 +262,7 @@ export async function enqueueRoboscopiaDiscovery(env, {
   const safeUrl = normalizeRoboscopiaCrawlUrl(sourcePageUrl);
   if (!safeUrl || !JOB_ID.test(jobId) ||
       typeof documentRegistryId !== "string" || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(documentRegistryId) ||
-      typeof sourceId !== "string" || !/^src-\\d{4,}$/.test(sourceId) ||
+      typeof sourceId !== "string" || !/^src-\d{4,}$/.test(sourceId) ||
       !Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 20 ||
       !Number.isSafeInteger(maxDepth) || maxDepth < 0 || maxDepth > 2 ||
       !Number.isSafeInteger(now) || now < 0) return { ok: false, code: "INVALID_DISCOVERY_REQUEST" };
