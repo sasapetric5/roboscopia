@@ -23,3 +23,8 @@
 ## Testing
 
 The deterministic tests inject PDF bytes and parser text while exercising the real download gate, PROCESS rights decision, extraction engine, and provenance binder. They verify success, download denial before network access, process denial before parsing, document-hash mismatch, ambiguous model identity, and empty extraction quarantine. No external network, credentials, or paid services are required by tests.
+
+
+## Runtime separation
+
+The evidence extraction core is separated from its local CLI so Worker-compatible code can import the deterministic text-to-claim engine without importing Node child-process APIs. The verified acquisition pipeline now requires an explicit PDF text-extractor adapter and fails before network access when one is absent. Poppler is isolated in `scripts/poppler-pdf-text-adapter.mjs`, a Node/CI-only adapter that must not be imported by Cloudflare Workers. A Worker-native PDF parser remains a separate implementation task; this refactor does not enable crawler execution or imply Cloudflare runtime compatibility for every dependency.

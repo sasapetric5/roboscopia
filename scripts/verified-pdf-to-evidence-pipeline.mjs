@@ -1,55 +1,24 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { execFile as execFileCallback } from "node:child_process";
-import { promisify } from "node:util";
 import { downloadApprovedPdf } from "./source-discovery-acquisition.mjs";
 import { evaluateRightsDecision } from "./rights-decision-engine.mjs";
-import { extractEvidenceCandidates } from "./technical-evidence-extraction-engine.mjs";
+import { extractEvidenceCandidates } from "./technical-evidence-extraction-core.mjs";
 import { bindAcquisitionToExtraction } from "./evidence-acquisition-extraction-adapter.mjs";
 
-const execFile = promisify(execFileCallback);
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 
-async function extractPdfTextFromBytes(bytes) {
-  const directory = await mkdtemp(join(tmpdir(), "roboscopia-pdf-"));
-  const filePath = join(directory, "acquired.pdf");
-  try {
-    await writeFile(filePath, bytes, { flag: "wx", mode: 0o600 });
-    const { stdout } = await execFile("pdftotext", ["-layout", "-enc", "UTF-8", filePath, "-"], {
-      timeout: 30_000, maxBuffer: 12 * 1024 * 1024, windowsHide: true, encoding: "utf8",
-    });
-    if (!stdout.trim()) throw new Error("PDF_HAS_NO_SELECTABLE_TEXT_OCR_NOT_ENABLED");
-    return stdout;
-  } catch (error) {
-    if (error.code === "ENOENT") throw new Error("PDFTOTEXT_NOT_AVAILABLE_POPPLER_REQUIRED");
-    if (error.killed || error.code === "ETIMEDOUT") throw new Error("PDF_TEXT_EXTRACTION_TIMEOUT");
-    throw error;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
-
-/**
- * Execute the bounded, rights-gated path:
- * exact registered PDF -> DOWNLOAD approval -> actual bytes/SHA-256 ->
- * separate PROCESS approval -> parser -> provenance binding.
- *
- * The parser is injectable for deterministic tests; production defaults to
- * Poppler pdftotext. No registry/catalog writes or publication occur here.
- */
+/** Runtime-neutral orchestration. The caller must inject an approved PDF parser adapter. */
 export async function runVerifiedPdfToEvidencePipeline({
   candidate,
   sourceRegistry,
   documentRegistry,
   fetchImpl = fetch,
-  extractPdfText = extractPdfTextFromBytes,
+  extractPdfText,
   now = () => new Date().toISOString(),
   minIntervalMs = 1500,
   lastRequestByHost = new Map(),
 } = {}) {
+  if (typeof extractPdfText !== "function") throw new Error("PDF_TEXT_EXTRACTOR_REQUIRED");
   if (!candidate || !Array.isArray(sourceRegistry?.sources) ||
       !Array.isArray(sourceRegistry?.records) || !Array.isArray(documentRegistry?.sources)) {
     throw new TypeError("EXACT_CANDIDATE_AND_CANONICAL_REGISTRIES_REQUIRED");
