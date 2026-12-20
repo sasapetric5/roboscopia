@@ -98,3 +98,15 @@ test("parser output without candidates remains quarantined", async () => {
   assert.equal(result.binding.policy.automaticApproval, false);
   assert.equal(result.policy.publicationEligible, false);
 });
+
+
+test("missing runtime parser fails before any PDF network request", async () => {
+  const f = fixture();
+  let requests = 0;
+  await assert.rejects(() => runVerifiedPdfToEvidencePipeline({
+    ...f, extractPdfText: undefined,
+    fetchImpl: async () => { requests++; return new Response(bytes); },
+    now: () => "2026-12-20T06:00:00.000Z", minIntervalMs: 0,
+  }), /PDF_TEXT_EXTRACTOR_REQUIRED/);
+  assert.equal(requests, 0);
+});
