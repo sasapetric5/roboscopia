@@ -79,7 +79,7 @@ export async function executeProviderRequest({
   }
   const definition = getProviderAdapterDefinition(request.credentialId);
   if (!definition || request.endpoint !== (definition.protocol === "gemini-generate-content"
-      ? definition.endpoint + encodeURIComponent(request.body?.model ?? "") + ":generateContent"
+      ? definition.endpoint + encodeURIComponent(request.modelId ?? "") + ":generateContent"
       : definition.endpoint) ||
       request.auth?.binding !== definition.secretBinding ||
       request.method !== "POST" || request.protocol !== definition.protocol) {
@@ -109,7 +109,7 @@ export async function executeProviderRequest({
   try {
     timer = setTimeout(() => controller.abort("provider_timeout"), timeoutMs);
     response = await fetchImpl(definition.protocol === "gemini-generate-content"
-      ? definition.endpoint + encodeURIComponent(request.body.model) + ":generateContent"
+      ? request.endpoint
       : definition.endpoint, {
       method: "POST",
       headers,
