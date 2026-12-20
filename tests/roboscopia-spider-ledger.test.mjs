@@ -126,7 +126,7 @@ test("rejects invalid dates, limits, identifiers and oversized payloads", async 
     jobId: "bad", url: "https://docs.example.com/", pageLimit: 1, depth: 0, now,
   });
   const huge = await ledger.fetch(new Request("https://ledger.internal/job/get", {
-    method: "POST", body: JSON.stringify({ jobId, padding: "x".repeat(17_000) }),
+    method: "POST", body: JSON.stringify({ jobId, padding: "x".repeat(65_000) }),
   }));
   assert.equal(badDate.code, "INVALID_QUOTA_REQUEST");
   assert.equal(badLimit.code, "INVALID_QUOTA_REQUEST");
@@ -174,4 +174,46 @@ test("dead-letter endpoint rejects malformed retry metadata", async () => {
     jobId, attempts: 0, errorCode: "QUEUE_RETRY_LIMIT_EXCEEDED", now,
   });
   assert.equal(invalid.code, "INVALID_DEAD_LETTER");
+});
+
+test("discovery leases prevent concurrent work, reclaim expired claims and fence stale results", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/claim", {
+    jobId, url: "https://docs.example.com/", pageLimit: 5, depth: 1, now,
+  });
+
+  const first = await call(ledger, "/job/discovery-claim", { jobId, now: now + 1 });
+  assert.equal(first.claimed, true);
+  assert.equal(first.claimVersion, 1);
+  assert.equal(first.state.status, "starting");
+
+  const concurrent = await call(ledger, "/job/discovery-claim", { jobId, now: now + 2 });
+  assert.equal(concurrent.claimed, false);
+  assert.equal(concurrent.terminal, false);
+  assert.ok(concurrent.retryAfterSeconds > 0);
+
+  const reclaimed = await call(ledger, "/job/discovery-claim", { jobId, now: first.leaseUntil + 1 });
+  assert.equal(reclaimed.claimed, true);
+  assert.equal(reclaimed.claimVersion, 2);
+
+  const staleResult = await call(ledger, "/job/discovery-result", {
+    jobId, claimVersion: 1, now: first.leaseUntil + 2,
+    result: { jobId, status: "completed", counts: { pagesFetched: 1 } },
+  });
+  assert.equal(staleResult.status, 409);
+  assert.equal(staleResult.code, "DISCOVERY_LEASE_LOST");
+
+  const accepted = await call(ledger, "/job/discovery-result", {
+    jobId, claimVersion: 2, now: first.leaseUntil + 3,
+    result: { jobId, status: "completed", counts: { pagesFetched: 2 } },
+  });
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.state.status, "completed");
+  assert.equal(accepted.state.leaseUntil, null);
+
+  const terminalDuplicate = await call(ledger, "/job/discovery-claim", {
+    jobId, now: first.leaseUntil + 4,
+  });
+  assert.equal(terminalDuplicate.claimed, false);
+  assert.equal(terminalDuplicate.terminal, true);
 });
