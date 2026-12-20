@@ -1,27 +1,31 @@
-# Worker PDF Parser Compatibility Probe
+# Roboscopia Worker PDF.js parser
 
-## Purpose
+## Production dependency boundary
 
-This isolated proof-of-compatibility checks whether the pinned MIT-licensed \`pdfjs-serverless\` package can extract a small, original synthetic PDF inside Cloudflare's local Workerd runtime. It addresses the Node-only Poppler limitation without changing the production Worker.
+The Cloudflare Worker runtime pins the MIT-licensed \`pdfjs-serverless@2.1.2\` dependency in \`worker/package.json\`. The package is scoped to the Worker runtime and does not add a root package manifest or alter the static Pages site's package/build configuration.
 
-## Scope and safeguards
+The reusable adapter is \`worker/pdfjs-text-extractor.mjs\`. The isolated Workerd compatibility probe and unit tests both call this same adapter, avoiding a separate test-only parser implementation.
 
-- The probe is a separate Worker entrypoint and separate Wrangler configuration.
-- \`pdfjs-serverless@2.1.2\` and \`wrangler@4.86.0\` are installed ephemerally in CI with no package manifest or lockfile change. They are not production dependencies.
-- The fixture is generated locally from original synthetic content; no manufacturer PDF or third-party document is fetched.
-- Input is capped at 4 MiB, extraction at 10 pages and 1,000,000 characters.
-- Only the PDF text layer is read. OCR is disabled.
-- The result explicitly keeps factual verification, catalog mutation and publication false.
-- No production Worker route, queue, Durable Object, secret, binding, R2 bucket, source grant, rights grant or deployment is changed.
+## Extraction contract
 
-## CI acceptance criteria
+- Accepts already acquired \`Uint8Array\` bytes only; performs no network fetch.
+- Caller remains responsible for explicit DOWNLOAD and PROCESS rights decisions, source/document identity, and SHA-256 binding before calling the parser.
+- Maximum PDF size: 4 MiB.
+- Maximum pages: 10.
+- Maximum extracted text: 1,000,000 characters.
+- Reads the PDF text layer only; OCR is disabled.
+- Disables PDF.js evaluation and font-face handling.
+- Preserves page numbers in the returned text and structured page list.
+- Cleans up each page and destroys the PDF document on success or failure.
+- Parser errors are normalized; document contents and internal parser details are not returned in error messages.
+- Factual verification, catalog mutation, and publication remain false.
 
-The workflow starts local Workerd, checks its health endpoint, sends the two-page synthetic PDF, and verifies page count and representative text from both pages. It also checks the non-publication policy flags.
+## Validation
 
-## Important limitation
+\`tests/worker-pdfjs-text-extractor.test.mjs\` covers input bounds, signature validation, page and character budgets, page cleanup, document destruction, page-preserving output, and fail-closed policy flags.
 
-Local Workerd compatibility does not prove that a document will fit the Cloudflare Free plan's production CPU budget. It does not prove OCR support, scanned-PDF support, large-document suitability, or real-world source permissions. A separate bounded production-runtime evaluation is required before routing real intake jobs to this parser.
+The Workerd CI probe uses an original synthetic PDF fixture and the same adapter. This verifies runtime compatibility and extraction behavior; it does not establish production CPU headroom for all PDFs, scanned-document/OCR support, or real-world source permissions.
 
-## Next integration gate
+## Not enabled by this change
 
-Only after this probe passes should the owner approve adding the parser as a production Worker dependency. Integration must then reuse the existing verified acquisition, DOWNLOAD/PROCESS rights, SHA-256 binding, PDF-intake ledger and Evidence Intake pipeline. A parser success must never imply factual approval, PUBLIC_DISPLAY permission, catalog mutation or publication.
+No production queue routing, source grants, rights grants, API credentials, R2 bucket, Worker binding, Cloudflare setting, or deployment is activated. The adapter is ready for the next integration step: invoking it only after the existing authorized acquisition and PROCESS-rights/hash checks, then passing its page-preserving output to the existing PDF Intelligence executor.
