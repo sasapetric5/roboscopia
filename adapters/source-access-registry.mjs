@@ -12,7 +12,7 @@ function normalizedHttpsUrl(value) {
 }
 
 function validDate(value) {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -47,7 +47,7 @@ export function resolveWorkerSourceAuthorization({
 
   const record = matches[0];
   if (typeof record.id !== "string" || !record.id ||
-      typeof record.canonicalSourceId !== "string" || !/^src-\\d{4,}$/.test(record.canonicalSourceId) ||
+      typeof record.canonicalSourceId !== "string" || !/^src-\d{4,}$/.test(record.canonicalSourceId) ||
       typeof record.officialHost !== "string" || !record.officialHost) {
     return deny("CANONICAL_SOURCE_RECORD_INVALID");
   }
