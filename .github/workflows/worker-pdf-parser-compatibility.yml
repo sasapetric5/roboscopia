@@ -8,6 +8,13 @@ on:
       - "tests/worker-pdfjs-text-extractor.test.mjs"
       - "worker/package.json"
       - "worker/pdfjs-text-extractor.mjs"
+      - "worker/authorized-pdf-intake-executor.mjs"
+      - "worker/authorized-pdf-intake-queue.mjs"
+      - "adapters/pdf-intake-handoff.mjs"
+      - "adapters/roboscopia-spider-ledger-do.mjs"
+      - "scripts/rights-decision-engine.mjs"
+      - "scripts/technical-evidence-extraction-core.mjs"
+      - "tests/worker-authorized-pdf-intake-executor.test.mjs"
       - "wrangler.pdf-parser-probe.toml"
       - ".github/workflows/worker-pdf-parser-compatibility.yml"
       - "scripts/create-parser-benchmark-fixtures.py"
@@ -37,8 +44,8 @@ jobs:
         run: npm install --no-save --no-package-lock wrangler@4.176.0
       - name: Install the pinned Worker runtime dependency
         run: npm install --prefix worker --no-save --no-package-lock pdfjs-serverless@2.1.2
-      - name: Test the shared bounded parser adapter
-        run: node --test tests/worker-pdfjs-text-extractor.test.mjs
+      - name: Test bounded PDF parser and authorized intake executor
+        run: node --test tests/worker-pdfjs-text-extractor.test.mjs tests/worker-authorized-pdf-intake-executor.test.mjs
       - name: Generate original synthetic PDF fixture
         run: |
           python -m pip install --disable-pip-version-check reportlab==5.1.0
