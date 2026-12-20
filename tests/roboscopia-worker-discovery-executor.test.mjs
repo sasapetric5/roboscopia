@@ -95,3 +95,22 @@ test("malformed discovery queue message is rejected without persistence", async 
   assert.equal(result.terminal, true);
   assert.equal(persisted, false);
 });
+
+test("discovery queue handler claims once and acknowledges duplicate delivery without re-execution", async () => {
+  const { createRoboscopiaDiscoveryQueueHandler } = await import("../adapters/roboscopia-worker-discovery-executor.mjs");
+  let claims = 0;
+  let executions = 0;
+  const messages = [0, 1].map(() => ({
+    body: request, attempts: 1, acked: false, retried: false,
+    ack() { this.acked = true; }, retry() { this.retried = true; },
+  }));
+  const handler = createRoboscopiaDiscoveryQueueHandler({
+    claimJob: async () => ({ ok: true, claimed: ++claims === 1 }),
+    execute: async () => { executions++; return { ok: true, status: "completed" }; },
+  });
+  await handler({ messages });
+  assert.equal(claims, 2);
+  assert.equal(executions, 1);
+  assert.equal(messages.every(message => message.acked), true);
+  assert.equal(messages.some(message => message.retried), false);
+});
