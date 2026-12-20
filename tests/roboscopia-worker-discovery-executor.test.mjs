@@ -32,7 +32,7 @@ test("authorized queue request performs bounded discovery and persists evidence 
   const fetchImpl = async raw => {
     const parsed = new URL(raw); calls.push(parsed.pathname);
     if (parsed.pathname === "/robots.txt") return response("User-agent: *\nAllow: /", "text/plain");
-    if (parsed.pathname === "/specs") return response('<html><title>Official specification</title><a href="/details">Details</a></html>', "text/html");
+    if (parsed.pathname === "/specs") return response('<html><title>Official specification</title><a href="/details">Details</a><a href="/manual.pdf">PDF manual</a></html>', "text/html");
     if (parsed.pathname === "/details") return response("<html><title>Details page</title></html>", "text/html");
     throw new Error("unexpected path");
   };
@@ -47,7 +47,7 @@ test("authorized queue request performs bounded discovery and persists evidence 
   assert.equal(result.result.counts.pagesFetched, 2);
   assert.equal(result.result.pages[0].captureSha256.length, 64);
   assert.equal(result.result.pages[0].title, "Official specification");
-  assert.equal(result.result.evidenceCandidates.length, 2);
+  assert.equal(result.result.evidenceCandidates.length, 3);
   assert.equal(result.result.evidenceCandidates[0].status, "candidate_for_review");
   assert.equal(result.result.evidenceCandidates[0].captureSha256.length, 64);
   assert.equal(result.result.evidenceCandidates[0].publicDisplayStatus, "not_authorized");
