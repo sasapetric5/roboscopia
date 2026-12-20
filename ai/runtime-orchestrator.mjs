@@ -12,7 +12,7 @@ const plain = value => value !== null && typeof value === "object" &&
 /**
  * Compose a fail-closed runtime view for one task family.
  * Simulation is opt-in and accepts a separate explicit simulation fixture.
- * Adapter contracts are not mistaken for a live transport implementation.
+ * Registered transport availability is distinct from permission to execute live inference.
  */
 export function orchestrateModelRuntime({
   taskFamily,
@@ -34,7 +34,7 @@ export function orchestrateModelRuntime({
       ...candidate,
       adapterContractAvailable: adapter !== null,
       adapterTransportImplemented: adapter?.transportImplemented === true,
-      // A payload contract alone is not an executable transport.
+      // A registered transport is available, but live execution remains independently gated.
       adapterAvailable: adapter?.transportImplemented === true
     };
   });
