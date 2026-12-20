@@ -51,8 +51,8 @@ test("authorized queue request performs bounded discovery and persists evidence 
   assert.equal(result.result.evidenceCandidates[0].status, "candidate_for_review");
   assert.equal(result.result.evidenceCandidates[0].captureSha256.length, 64);
   assert.equal(result.result.evidenceCandidates[0].publicDisplayStatus, "not_authorized");
-  assert.equal(result.result.evidenceCandidates[1].kind, "document_reference");
-  assert.equal(result.result.evidenceCandidates[1].downloadEligible, false);
+  assert.equal(result.result.evidenceCandidates[2].kind, "document_reference");
+  assert.equal(result.result.evidenceCandidates[2].downloadEligible, false);
   assert.match(result.result.evidenceCandidates[0].candidateId, /^evc-[a-f0-9]{32}$/);
   assert.deepEqual(calls, ["/robots.txt", "/specs", "/details"]);
   assert.equal(saved.length, 1);
@@ -103,21 +103,24 @@ test("malformed discovery queue message is rejected without persistence", async 
   assert.equal(persisted, false);
 });
 
-test("discovery queue handler claims once and acknowledges duplicate delivery without re-execution", async () => {
+test("discovery queue handler retries active-lease duplicates without re-execution", async () => {
   const { createRoboscopiaDiscoveryQueueHandler } = await import("../adapters/roboscopia-worker-discovery-executor.mjs");
   let claims = 0;
   let executions = 0;
   const messages = [0, 1].map(() => ({
-    body: request, attempts: 1, acked: false, retried: false,
-    ack() { this.acked = true; }, retry() { this.retried = true; },
+    body: request, attempts: 1, acked: false, retried: false, retryOptions: null,
+    ack() { this.acked = true; }, retry(options) { this.retried = true; this.retryOptions = options; },
   }));
   const handler = createRoboscopiaDiscoveryQueueHandler({
-    claimJob: async () => ({ ok: true, claimed: ++claims === 1 }),
-    execute: async () => { executions++; return { ok: true, status: "completed" }; },
+    claimJob: async () => ++claims === 1
+      ? { ok: true, claimed: true, claimVersion: 1 }
+      : { ok: true, claimed: false, terminal: false, retryAfterSeconds: 45 },
+    execute: async (_body, claim) => { executions++; assert.equal(claim.claimVersion, 1); return { ok: true, status: "completed" }; },
   });
   await handler({ messages });
   assert.equal(claims, 2);
   assert.equal(executions, 1);
-  assert.equal(messages.every(message => message.acked), true);
-  assert.equal(messages.some(message => message.retried), false);
+  assert.equal(messages[0].acked, true);
+  assert.equal(messages[1].retried, true);
+  assert.deepEqual(messages[1].retryOptions, { delaySeconds: 45 });
 });
