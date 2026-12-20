@@ -8,6 +8,9 @@ import { pathToFileURL } from "node:url";
 const execFile = promisify(execFileCallback);
 import { extractEvidenceCandidates, htmlToEvidenceText } from "./technical-evidence-extraction-core.mjs";
 
+// Preserve the established Node-side API while the pure core is shared with Workers.
+export { extractEvidenceCandidates, htmlToEvidenceText };
+
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const MAX_HTML_BYTES = 12 * 1024 * 1024;
 const MAX_TEXT_BYTES = 12 * 1024 * 1024;
