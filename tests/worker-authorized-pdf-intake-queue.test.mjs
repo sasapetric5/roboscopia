@@ -103,7 +103,7 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
   }));
   const storedResult = await stored.json();
   assert.equal(storedResult.ok, true);
-  assert.equal(storedResult.state.status, "completed");
+  assert.equal(storedResult.state.status, "completed", JSON.stringify(storedResult.state.result));
   assert.equal(storedResult.state.result.reportPersisted, true);
   assert.equal(storedResult.state.result.documentSha256, digest);
   assert.equal(storedResult.state.result.candidateCount, 1);
