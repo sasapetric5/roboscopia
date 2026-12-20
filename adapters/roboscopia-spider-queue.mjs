@@ -249,3 +249,33 @@ export async function recoverRoboscopiaCrawlJob(env, jobId, { now = Date.now() }
     url: state.url, jobId, pageLimit: state.pageLimit, depth: state.depth, now,
   });
 }
+
+
+/** Enqueue a canonical registry-bound discovery request; arbitrary URLs/permissions are not accepted. */
+export async function enqueueRoboscopiaDiscovery(env, {
+  jobId = crypto.randomUUID(), documentRegistryId, sourceId, sourcePageUrl,
+  maxPages = 10, maxDepth = 1, now = Date.now(),
+} = {}) {
+  if (!env?.ROBO_SPIDER_QUEUE || typeof env.ROBO_SPIDER_QUEUE.send !== "function") {
+    return { ok: false, code: "ROBO_SPIDER_QUEUE_UNAVAILABLE" };
+  }
+  const safeUrl = normalizeRoboscopiaCrawlUrl(sourcePageUrl);
+  if (!safeUrl || !JOB_ID.test(jobId) ||
+      typeof documentRegistryId !== "string" || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(documentRegistryId) ||
+      typeof sourceId !== "string" || !/^src-\\d{4,}$/.test(sourceId) ||
+      !Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 20 ||
+      !Number.isSafeInteger(maxDepth) || maxDepth < 0 || maxDepth > 2 ||
+      !Number.isSafeInteger(now) || now < 0) return { ok: false, code: "INVALID_DISCOVERY_REQUEST" };
+  const stub = ledgerStub(env, "job:" + jobId);
+  if (!stub) return { ok: false, code: "ROBO_SPIDER_LEDGER_UNAVAILABLE" };
+  try {
+    const claimed = await ledgerCall(stub, "/job/claim", { jobId, url: safeUrl, pageLimit: maxPages, depth: maxDepth, now });
+    if (claimed.duplicate && claimed.state.queueEnqueued === true) return { ok: true, duplicate: true, jobId, status: claimed.state.status };
+    await env.ROBO_SPIDER_QUEUE.send({
+      schemaVersion: 1, kind: "discover", jobId, documentRegistryId, sourceId,
+      sourcePageUrl: safeUrl, maxPages, maxDepth, queuedAt: now,
+    });
+    await ledgerCall(stub, "/job/mark-enqueued", { jobId, now });
+    return { ok: true, duplicate: Boolean(claimed.duplicate), jobId, status: "queued" };
+  } catch { return { ok: false, code: "ROBO_DISCOVERY_ENQUEUE_FAILED" }; }
+}
