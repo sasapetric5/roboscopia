@@ -63,8 +63,8 @@ jobs:
           cat "$RUNNER_TEMP/worker-pdf-result.json"
       - name: Assert page extraction and fail-closed policy flags
         env:
-          RESULT_FILE: \${{ runner.temp }}/worker-pdf-result.json
-          HEALTH_FILE: \${{ runner.temp }}/worker-health.json
+          RESULT_FILE: ${{ runner.temp }}/worker-pdf-result.json
+          HEALTH_FILE: ${{ runner.temp }}/worker-health.json
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
