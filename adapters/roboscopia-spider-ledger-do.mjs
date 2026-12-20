@@ -2,6 +2,7 @@
 // from CEOAI's SpiderJobLedgerDO, app allowlist and shared five-start quota.
 import { normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DISCOVERY_LEASE_MS = 2 * 60 * 1000;
 const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
@@ -190,11 +191,21 @@ export class RoboscopiaSpiderLedgerDO {
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("job");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
-      if (current.status !== "queued") return { ok: true, claimed: false, duplicate: true, state: current };
       if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
-      const next = { ...current, status: "starting", updatedAt: input.now };
+      if (current.status === "starting" && Number.isSafeInteger(current.leaseUntil) && current.leaseUntil > input.now) {
+        return { ok: true, claimed: false, duplicate: true, terminal: false,
+          retryAfterSeconds: Math.max(1, Math.ceil((current.leaseUntil - input.now) / 1000)), state: current };
+      }
+      if (current.status !== "queued" &&
+          !(current.status === "starting" && Number.isSafeInteger(current.leaseUntil) && current.leaseUntil <= input.now)) {
+        return { ok: true, claimed: false, duplicate: true, terminal: true, state: current };
+      }
+      const claimVersion = (Number.isSafeInteger(current.claimVersion) ? current.claimVersion : 0) + 1;
+      const next = { ...current, status: "starting", claimVersion,
+        leaseUntil: input.now + DISCOVERY_LEASE_MS, updatedAt: input.now };
       await txn.put("job", next);
-      return { ok: true, claimed: true, duplicate: false, state: next };
+      return { ok: true, claimed: true, duplicate: false, terminal: false,
+        claimVersion, leaseUntil: next.leaseUntil, state: next };
     });
     if (result.ok && result.claimed) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json(result, result.ok ? 200 : 409);
@@ -204,8 +215,9 @@ export class RoboscopiaSpiderLedgerDO {
     if (!JOB_ID.test(input.jobId || "") || !plain(input.result) ||
         input.result.jobId !== input.jobId ||
         !["completed", "held"].includes(input.result.status) ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
         !Number.isSafeInteger(input.now) || input.now < 0 ||
-        Object.keys(input).some(key => !["jobId", "result", "now"].includes(key))) {
+        Object.keys(input).some(key => !["jobId", "result", "claimVersion", "now"].includes(key))) {
       return fail("INVALID_DISCOVERY_RESULT");
     }
     const encoded = JSON.stringify(input.result);
@@ -215,15 +227,19 @@ export class RoboscopiaSpiderLedgerDO {
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "JOB_NOT_FOUND" };
       if (current.discoveryResult) {
         const same = JSON.stringify(current.discoveryResult) === encoded;
-        return same ? { ok: true, duplicate: true, state: current }
+        return same && current.claimVersion === input.claimVersion
+          ? { ok: true, duplicate: true, state: current }
           : { ok: false, code: "DISCOVERY_RESULT_CONFLICT" };
       }
       if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion) {
+        return { ok: false, code: "DISCOVERY_LEASE_LOST" };
+      }
       const next = {
         ...current, status: input.result.status === "completed" ? "completed" : "failed",
         resultCount: input.result.counts?.pagesFetched ?? 0,
         errorCode: input.result.status === "held" ? (input.result.reasonCode || "DISCOVERY_HELD") : null,
-        discoveryResult: input.result, updatedAt: input.now,
+        discoveryResult: input.result, leaseUntil: null, updatedAt: input.now,
       };
       await txn.put("job", next);
       return { ok: true, duplicate: false, state: next };
