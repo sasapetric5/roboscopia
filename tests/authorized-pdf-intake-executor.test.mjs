@@ -140,7 +140,7 @@ test("quarantined extraction report is persisted for audit", async () => {
       status: 200,
       headers: { "content-type": "application/pdf", "content-length": String(pdfBytes.length) },
     }),
-    extractPdfText: async () => "",
+    extractPdfText: async () => "This synthetic document contains no technical specifications.",
     persistReport: async report => { persisted = report; return true; },
     minIntervalMs: 0,
   });
