@@ -126,7 +126,7 @@ test("rejects invalid dates, limits, identifiers and oversized payloads", async 
     jobId: "bad", url: "https://docs.example.com/", pageLimit: 1, depth: 0, now,
   });
   const huge = await ledger.fetch(new Request("https://ledger.internal/job/get", {
-    method: "POST", body: JSON.stringify({ jobId, padding: "x".repeat(17_000) }),
+    method: "POST", body: JSON.stringify({ jobId, padding: "x".repeat(65_000) }),
   }));
   assert.equal(badDate.code, "INVALID_QUOTA_REQUEST");
   assert.equal(badLimit.code, "INVALID_QUOTA_REQUEST");
