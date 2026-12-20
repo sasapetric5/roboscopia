@@ -115,6 +115,11 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
       documentRevision: document.revision ?? null,
       documentDate: document.documentDate ?? null,
     });
+    if (extraction.candidates.length === 0 || extraction.candidates.length > 100) {
+      return { status: "held", handoff: { ...handoff, reasonCodes: [
+        extraction.candidates.length === 0 ? "PDF_NO_EVIDENCE_CANDIDATES" : "PDF_EVIDENCE_CANDIDATE_LIMIT_EXCEEDED",
+      ] }, persisted: false };
+    }
     const report = {
       schemaVersion: 1, jobId: context.jobId, claimVersion: context.claimVersion,
       sourceId: source.id, documentId: document.id, modelId: model.id,
@@ -129,6 +134,9 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
         originalPdfPersisted: false, publicDisplayRightsImplied: false,
       },
     };
+    if (new TextEncoder().encode(JSON.stringify(report)).byteLength > 48_000) {
+      return { status: "held", handoff: { ...handoff, reasonCodes: ["PDF_EVIDENCE_REPORT_SIZE_LIMIT_EXCEEDED"] }, persisted: false };
+    }
     const persisted = await persistReport(report);
     if (persisted !== true) throw fail("PDF_REPORT_PERSISTENCE_FAILED");
     return {
