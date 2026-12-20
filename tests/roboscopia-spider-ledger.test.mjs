@@ -217,3 +217,116 @@ test("discovery leases prevent concurrent work, reclaim expired claims and fence
   assert.equal(terminalDuplicate.claimed, false);
   assert.equal(terminalDuplicate.terminal, true);
 });
+
+
+const pdfJob = {
+  jobId: "123e4567-e89b-42d3-a456-426614174099",
+  sourceId: "src-1234",
+  documentId: "doc-example-01",
+  downloadUrl: "https://cdn.example.com/manual.pdf",
+  deliveryHost: "cdn.example.com",
+  now,
+};
+const pdfSummary = (overrides = {}) => ({
+  schemaVersion: 1,
+  jobId: pdfJob.jobId,
+  status: "completed",
+  sourceId: pdfJob.sourceId,
+  documentId: pdfJob.documentId,
+  modelId: "model-1",
+  documentSha256: "a".repeat(64),
+  candidateCount: 4,
+  reasonCodes: [],
+  generatedAt: new Date(now + 10).toISOString(),
+  reportPersisted: true,
+  publication: false,
+  catalogMutation: false,
+  factualVerification: false,
+  ...overrides,
+});
+
+test("PDF intake enqueue is idempotent and binds immutable source/document/download identity", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const first = await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const duplicate = await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const conflict = await call(ledger, "/job/pdf-intake-enqueue", { ...pdfJob, documentId: "doc-other-02" });
+  const wrongHost = await call(ledger, "/job/pdf-intake-enqueue", { ...pdfJob, deliveryHost: "other.example.com" });
+  assert.equal(first.created, true);
+  assert.equal(first.state.status, "queued");
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.conflict, true);
+  assert.equal(wrongHost.code, "INVALID_PDF_INTAKE_JOB");
+});
+
+test("PDF intake claim leases prevent concurrent work and fence expired workers", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const first = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 1 });
+  const concurrent = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 2 });
+  const reclaimed = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: first.leaseUntil + 1 });
+  assert.equal(first.claimed, true);
+  assert.equal(first.claimVersion, 1);
+  assert.equal(concurrent.claimed, false);
+  assert.equal(concurrent.terminal, false);
+  assert.equal(reclaimed.claimed, true);
+  assert.equal(reclaimed.claimVersion, 2);
+  const stale = await call(ledger, "/job/pdf-intake-result", {
+    jobId: pdfJob.jobId, claimVersion: 1, now: first.leaseUntil + 2, summary: pdfSummary(),
+  });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.code, "PDF_INTAKE_LEASE_LOST");
+});
+
+test("PDF intake terminal result is identity-bound, idempotent and cannot publish or approve facts", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const claim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 1 });
+  const body = { jobId: pdfJob.jobId, claimVersion: claim.claimVersion, now: now + 2, summary: pdfSummary() };
+  const accepted = await call(ledger, "/job/pdf-intake-result", body);
+  const duplicate = await call(ledger, "/job/pdf-intake-result", { ...body, now: now + 3 });
+  const terminalClaim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 4 });
+  const stored = await call(ledger, "/job/pdf-intake-get", { jobId: pdfJob.jobId });
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.state.status, "completed");
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(terminalClaim.terminal, true);
+  assert.equal(stored.state.result.documentSha256, "a".repeat(64));
+  assert.equal(stored.state.result.publication, false);
+});
+
+test("PDF intake rejects unpersisted quarantine, identity mismatch and publication flags", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const claim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 1 });
+  const unpersisted = await call(ledger, "/job/pdf-intake-result", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, now: now + 2,
+    summary: pdfSummary({ status: "quarantined", reportPersisted: false }),
+  });
+  const wrongIdentity = await call(ledger, "/job/pdf-intake-result", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, now: now + 2,
+    summary: pdfSummary({ documentId: "doc-other-02" }),
+  });
+  const publish = await call(ledger, "/job/pdf-intake-result", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, now: now + 2,
+    summary: pdfSummary({ publication: true }),
+  });
+  assert.equal(unpersisted.code, "INVALID_PDF_INTAKE_SUMMARY");
+  assert.equal(wrongIdentity.code, "PDF_INTAKE_IDENTITY_MISMATCH");
+  assert.equal(publish.code, "INVALID_PDF_INTAKE_SUMMARY");
+});
+
+test("held PDF intake result can be recorded without claiming a factual or rights approval", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  await call(ledger, "/job/pdf-intake-enqueue", pdfJob);
+  const claim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: now + 1 });
+  const held = await call(ledger, "/job/pdf-intake-result", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, now: now + 2,
+    summary: pdfSummary({ status: "held", reportPersisted: false, documentSha256: null,
+      reasonCodes: ["DOWNLOAD_RIGHTS_MISSING"] }),
+  });
+  assert.equal(held.ok, true);
+  assert.equal(held.state.status, "held");
+  assert.equal(held.state.result.publication, false);
+  assert.equal(held.state.result.factualVerification, false);
+});
