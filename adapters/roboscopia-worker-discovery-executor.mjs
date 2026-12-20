@@ -2,6 +2,7 @@
 // All dependencies are injected so tests can exercise the full path offline.
 import { resolveWorkerSourceAuthorization } from "./source-access-registry.mjs";
 import { discoverWorkerNativeSource } from "./worker-native-source-discovery.mjs";
+import { resolvePdfIntakeHandoff } from "./pdf-intake-handoff.mjs";
 
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -13,8 +14,9 @@ async function stableCandidateId(sourceId, kind, url, captureSha256 = "") {
   return "evc-" + hex.slice(0, 32);
 }
 
-async function buildEvidenceCandidates({ sourceId, documentRegistryId, pages, documentCandidates }) {
+async function buildEvidenceCandidates({ sourceId, documentRegistryId, pages, documentCandidates, evidenceRegistry, sourceRegistry }) {
   const candidates = [];
+  const pdfIntakeHandoffs = [];
   for (const page of pages.slice(0, 20)) {
     candidates.push({
       candidateId: await stableCandidateId(sourceId, "source_page_capture", page.url, page.captureSha256),
@@ -27,16 +29,22 @@ async function buildEvidenceCandidates({ sourceId, documentRegistryId, pages, do
   }
   const boundedDocuments = documentCandidates.slice(0, 50);
   for (const document of boundedDocuments) {
+    const handoff = resolvePdfIntakeHandoff({ candidate: document, documentRegistry: evidenceRegistry, sourceRegistry });
+    pdfIntakeHandoffs.push({ candidateUrl: document.url, ...handoff });
     candidates.push({
       candidateId: await stableCandidateId(sourceId, "document_reference", document.url),
       kind: "document_reference", sourceId, documentRegistryId, sourceUrl: document.url,
       captureSha256: null, byteSize: null, title: null, capturedAt: null,
-      status: "awaiting_document_rights", factualVerification: "not_performed",
-      downloadEligible: false, reason: "DOCUMENT_SCOPED_DOWNLOAD_RIGHTS_REQUIRED",
+      status: handoff.status === "ready_for_authorized_node_intake" ? "awaiting_authorized_node_intake" : "awaiting_document_rights",
+      factualVerification: "not_performed", downloadEligible: handoff.downloadEligible === true,
+      reason: handoff.reasonCodes?.[0] || null,
+      pdfIntakeHandoffStatus: handoff.status,
+      pdfIntakeHandoffReasonCodes: handoff.reasonCodes || [],
+      pdfIntakeHandoffDocumentId: handoff.documentId || null,
       processingStatus: "not_started", publicDisplayStatus: "not_authorized",
     });
   }
-  return { candidates, documentCandidatesOmitted: Math.max(0, documentCandidates.length - boundedDocuments.length) };
+  return { candidates, pdfIntakeHandoffs, documentCandidatesOmitted: Math.max(0, documentCandidates.length - boundedDocuments.length) };
 }
 
 function validRequest(input) {
@@ -52,7 +60,7 @@ function validRequest(input) {
 }
 
 export function createRoboscopiaDiscoveryExecutor({
-  evidenceRegistry, accessRegistry, fetchImpl = fetch,
+  evidenceRegistry, accessRegistry, sourceRegistry, fetchImpl = fetch,
   persistResult, now = () => new Date().toISOString(),
 } = {}) {
   if (typeof persistResult !== "function") throw new TypeError("DISCOVERY_RESULT_PERSISTENCE_REQUIRED");
@@ -95,6 +103,7 @@ export function createRoboscopiaDiscoveryExecutor({
     const intake = discovery.ok ? await buildEvidenceCandidates({
       sourceId: input.sourceId, documentRegistryId: input.documentRegistryId,
       pages: discovery.pages, documentCandidates: discovery.documentCandidates,
+      evidenceRegistry, sourceRegistry,
     }) : null;
     const result = discovery.ok ? {
       schemaVersion: 1, jobId: input.jobId, status: "completed",
@@ -102,6 +111,7 @@ export function createRoboscopiaDiscoveryExecutor({
       capturedAt: now(), pages: discovery.pages.slice(0, 20),
       documentCandidates: discovery.documentCandidates.slice(0, 50),
       evidenceCandidates: intake.candidates,
+      pdfIntakeHandoffs: intake.pdfIntakeHandoffs,
       documentCandidatesOmitted: intake.documentCandidatesOmitted,
       rejected: discovery.rejected.slice(0, 50),
       counts: { ...discovery.counts, evidenceCandidates: intake.candidates.length },

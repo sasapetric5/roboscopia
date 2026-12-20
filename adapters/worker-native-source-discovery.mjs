@@ -192,7 +192,7 @@ export async function discoverWorkerNativeSource({
       continue;
     }
     if (/\.pdf$/i.test(u.pathname)) {
-      documentCandidates.push({ url: u.toString(), sourceId: source.id,
+      documentCandidates.push({ url: u.toString(), sourceId: source.id, robotsAllowed: true,
         documentDownloadEligible: false, reason: "DOCUMENT_SCOPED_DOWNLOAD_RIGHTS_REQUIRED" });
       continue;
     }
