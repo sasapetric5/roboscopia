@@ -1,0 +1,8 @@
+{
+  "name": "roboscopia-worker-runtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pdfjs-serverless": "2.1.2"
+  }
+}

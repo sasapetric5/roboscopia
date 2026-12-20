@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "tests/worker-pdf-parser-probe.mjs"
+      - "tests/worker-pdfjs-text-extractor.test.mjs"
+      - "worker/package.json"
+      - "worker/pdfjs-text-extractor.mjs"
       - "wrangler.pdf-parser-probe.toml"
       - ".github/workflows/worker-pdf-parser-compatibility.yml"
       - "scripts/create-parser-benchmark-fixtures.py"
@@ -26,12 +29,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install pinned probe-only packages
-        run: npm install --no-save --no-package-lock wrangler@4.176.0 pdfjs-serverless@2.1.2
+      - name: Install pinned Workerd runtime
+        run: npm install --no-save --no-package-lock wrangler@4.176.0
+      - name: Install the pinned Worker runtime dependency
+        run: npm install --prefix worker --no-save --no-package-lock pdfjs-serverless@2.1.2
+      - name: Test the shared bounded parser adapter
+        run: node --test tests/worker-pdfjs-text-extractor.test.mjs
       - name: Generate original synthetic PDF fixture
         run: |
           python -m pip install --disable-pip-version-check reportlab==5.1.0
