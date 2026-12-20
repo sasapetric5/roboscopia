@@ -106,3 +106,33 @@ test("oversized declared response is rejected before body consumption", async ()
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_SIZE_OUT_OF_BOUNDS" });
 });
+
+test("empty extraction is held instead of completing an empty evidence report", async () => {
+  const fixture = fixtures();
+  let persisted = false;
+  const execute = createWorkerAuthorizedPdfIntakeExecutor({
+    ...fixture,
+    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nNo technical values here" }], pageCount: 1 }),
+    fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
+    persistReport: async () => { persisted = true; return true; },
+  });
+  const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
+  assert.equal(result.status, "held");
+  assert.deepEqual(result.handoff.reasonCodes, ["PDF_NO_EVIDENCE_CANDIDATES"]);
+  assert.equal(persisted, false);
+});
+
+test("candidate count above the report budget is held without silently truncating candidates", async () => {
+  const fixture = fixtures();
+  let persisted = false;
+  const execute = createWorkerAuthorizedPdfIntakeExecutor({
+    ...fixture,
+    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\n" + Array(101).fill("Payload: 5 kg").join("\n") }], pageCount: 1 }),
+    fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
+    persistReport: async () => { persisted = true; return true; },
+  });
+  const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
+  assert.equal(result.status, "held");
+  assert.deepEqual(result.handoff.reasonCodes, ["PDF_EVIDENCE_CANDIDATE_LIMIT_EXCEEDED"]);
+  assert.equal(persisted, false);
+});
