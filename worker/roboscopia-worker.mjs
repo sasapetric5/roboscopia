@@ -1,7 +1,7 @@
 // Roboscopia Worker: isolated owner quarantine panel plus the existing spider scaffold.
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
-import evidenceRegistry from "../data/evidence-document-registry.json";
-import accessRegistry from "../data/source-access-registry.json";
+import evidenceRegistry from "../data/evidence-document-registry.json" with { type: "json" };
+import accessRegistry from "../data/source-access-registry.json" with { type: "json" };
 import {
   createRoboscopiaDiscoveryExecutor, createRoboscopiaDiscoveryQueueHandler,
 } from "../adapters/roboscopia-worker-discovery-executor.mjs";
