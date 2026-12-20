@@ -392,9 +392,19 @@ export class RoboscopiaSpiderLedgerDO {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion || !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
-      const existing = await txn.get("pdfIntakeReport");
-      if (existing) return JSON.stringify(existing) === encoded ? { ok: true, duplicate: true } : { ok: false, code: "PDF_INTAKE_REPORT_CONFLICT" };
       if (report.sourceId !== current.sourceId || report.documentId !== current.documentId) return { ok: false, code: "PDF_INTAKE_IDENTITY_MISMATCH" };
+      const existing = await txn.get("pdfIntakeReport");
+      if (existing) {
+        const stable = value => ({
+          sourceId: value.sourceId, documentId: value.documentId, modelId: value.modelId,
+          sourceUrl: value.sourceUrl, finalUrl: value.finalUrl,
+          documentSha256: value.documentSha256, pageCount: value.pageCount,
+          candidateCount: value.candidateCount, candidates: value.candidates, policy: value.policy,
+        });
+        return JSON.stringify(stable(existing)) === JSON.stringify(stable(report))
+          ? { ok: true, duplicate: true }
+          : { ok: false, code: "PDF_INTAKE_REPORT_CONFLICT" };
+      }
       await txn.put("pdfIntakeReport", report);
       return { ok: true, duplicate: false };
     });
