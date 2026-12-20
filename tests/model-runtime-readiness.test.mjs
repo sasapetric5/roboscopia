@@ -111,8 +111,8 @@ test("fallback requires a different provider family and a different quota group"
     modelId: "provider/model-a", secretBinding: "ROBO_GEMINI_API_KEY_2", priority: 20 });
   const sameQuota = candidate({ credentialId: "nvidia-1", providerId: "nvidia", quotaGroup: "gemini-account",
     modelId: "provider/model-a", secretBinding: "ROBO_NVIDIA_API_KEY_1", priority: 30 });
-  const independent = candidate({ credentialId: "mistral-2", providerId: "mistral-alt", quotaGroup: "mistral-account",
-    modelId: "provider/model-a", secretBinding: "ROBO_MISTRAL_API_KEY_ALT", priority: 40 });
+  const independent = candidate({ credentialId: "mistral-1", providerId: "mistral", quotaGroup: "mistral-account",
+    modelId: "provider/model-a", secretBinding: "ROBO_MISTRAL_API_KEY", priority: 40 });
   const plan = buildModelRuntimePlan(readyInputs({
     candidates: [candidate(), sameProvider, sameQuota, independent],
     quotaByGroup: {
@@ -122,10 +122,10 @@ test("fallback requires a different provider family and a different quota group"
     },
     healthByCredential: {
       "gemini-1": { status: "healthy" }, "gemini-2": { status: "healthy" },
-      "nvidia-1": { status: "healthy" }, "mistral-2": { status: "healthy" }
+      "nvidia-1": { status: "healthy" }, "mistral-1": { status: "healthy" }
     },
     policy: enabledPolicy({ maxAttempts: 4 })
   }));
-  assert.deepEqual(plan.attempts.map(item => item.credentialId), ["gemini-1", "mistral-2"]);
+  assert.deepEqual(plan.attempts.map(item => item.credentialId), ["gemini-1", "mistral-1"]);
   assert.equal(plan.rejected.filter(item => item.blockers.includes("FALLBACK_NOT_INDEPENDENT")).length, 2);
 });
