@@ -4,30 +4,27 @@ import { createHash } from "node:crypto";
 import { downloadApprovedPdf } from "../scripts/source-discovery-acquisition.mjs";
 
 function fixture() {
-  const url = "https://maker.example/files/manual.pdf";
   const source = {
-    id: "src-acq-1", url: "https://maker.example/product",
-    authorityTier: "manufacturer_primary", reviewStatus: "verified",
+    id: "src-test-001", authorityTier: "manufacturer_primary", reviewStatus: "verified",
     rights: {
-      processingPermitted: true, automatedAccessPermitted: true,
-      redistributionPermitted: "not_permitted", reviewedBy: "fixture-reviewer",
-      reviewedAt: "2026-12-01T00:00:00.000Z", basis: "Explicit document-scoped permission"
+      processingPermitted: true, automatedAccessPermitted: true, redistributionPermitted: "not_permitted",
+      reviewedBy: "rights-reviewer", reviewedAt: "2026-12-01T10:00:00.000Z",
+      basis: "Documented permission for this exact document"
     }
   };
-  const document = {
-    id: "doc-acq-1", canonicalSourceId: source.id, downloadUrl: url,
-    officialHost: "maker.example", assetId: "asset-acq-1",
+  const url = "https://maker.example/a.pdf";
+  const documentRecord = {
+    id: "doc-test-001", canonicalSourceId: source.id, downloadUrl: url, officialHost: "maker.example",
     rightsEvidence: {
-      documentId: "doc-acq-1", documentUrl: url,
-      url: "https://maker.example/legal", sha256: "a".repeat(64),
-      locator: "License section 2", evidenceKind: "official_license_text",
+      documentId: "doc-test-001", documentUrl: url, url: "https://maker.example/legal/license",
+      sha256: "a".repeat(64), locator: "License notice, section 2", evidenceKind: "official_license_text",
       licenseId: "CC-BY-4.0", permissions: { download: true }
     }
   };
   return {
     sourceRegistry: { sources: [source] },
-    documentRegistry: { sources: [document] },
-    candidate: { url, host: "maker.example", sourceId: source.id, documentId: document.id, robotsAllowed: true }
+    documentRegistry: { sources: [documentRecord] },
+    candidate: { url, host: "maker.example", sourceId: source.id, documentId: documentRecord.id, robotsAllowed: true }
   };
 }
 const pdf = Buffer.from("%PDF-1.4\nfixture-pdf-bytes\n%%EOF");
