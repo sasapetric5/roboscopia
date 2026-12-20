@@ -32,11 +32,12 @@ function discoveryLedgerStub(env, jobId) {
   }
   return ns.get(ns.idFromName("job:" + jobId));
 }
-async function persistDiscoveryResult(env, result) {
+async function persistDiscoveryResult(env, result, claim) {
+  if (!Number.isSafeInteger(claim?.claimVersion) || claim.claimVersion < 1) throw new Error("DISCOVERY_CLAIM_VERSION_REQUIRED");
   const stub = discoveryLedgerStub(env, result.jobId);
   const response = await stub.fetch("https://roboscopia-ledger.internal/job/discovery-result", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jobId: result.jobId, result, now: Date.now() }),
+    body: JSON.stringify({ jobId: result.jobId, result, claimVersion: claim.claimVersion, now: Date.now() }),
   });
   const data = await response.json();
   if (!response.ok || data?.ok !== true) throw new Error(data?.code || "DISCOVERY_RESULT_PERSIST_FAILED");
@@ -44,7 +45,7 @@ async function persistDiscoveryResult(env, result) {
 async function handleDiscoveryQueue(batch, env) {
   const execute = createRoboscopiaDiscoveryExecutor({
     evidenceRegistry, accessRegistry,
-    persistResult: result => persistDiscoveryResult(env, result),
+    persistResult: (result, claim) => persistDiscoveryResult(env, result, claim),
   });
   const handler = createRoboscopiaDiscoveryQueueHandler({
     execute,
