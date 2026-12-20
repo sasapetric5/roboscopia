@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://roboscopia.com/schemas/source-access-registry.schema.json",
+  "title": "Roboscopia source-level automated access grant registry",
+  "type": "object",
+  "required": ["schemaVersion", "policy", "grants"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "policy": {
+      "type": "object",
+      "required": ["networkAutomation", "scraping"],
+      "properties": {
+        "networkAutomation": { "type": "boolean" },
+        "scraping": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "documentRegistryId",
+          "sourceId",
+          "sourcePageUrl",
+          "officialHost",
+          "authorityTier",
+          "reviewStatus",
+          "automatedAccessPermitted",
+          "rights"
+        ],
+        "properties": {
+          "documentRegistryId": { "type": "string", "minLength": 1 },
+          "sourceId": { "type": "string", "pattern": "^src-[0-9]{4,}$" },
+          "sourcePageUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "officialHost": { "type": "string", "minLength": 1 },
+          "authorityTier": { "enum": ["manufacturer_primary", "independent_primary"] },
+          "reviewStatus": { "const": "verified" },
+          "automatedAccessPermitted": { "const": true },
+          "rights": {
+            "type": "object",
+            "required": ["reviewedBy", "reviewedAt", "basis"],
+            "properties": {
+              "reviewedBy": { "type": "string", "minLength": 1 },
+              "reviewedAt": { "type": "string", "format": "date" },
+              "basis": { "type": "string", "minLength": 1 },
+              "termsUrl": { "type": "string", "format": "uri", "pattern": "^https://" },
+              "decisionReference": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
