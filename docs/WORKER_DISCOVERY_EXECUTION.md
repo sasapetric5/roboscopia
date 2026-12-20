@@ -21,7 +21,7 @@ Therefore current production queue jobs are held before network access. Syntheti
 - Discovery candidates are unverified intake records only. They do not establish `DOWNLOAD`, `PROCESS`, or `PUBLIC_DISPLAY` rights, and cannot enter the public catalogue.
 - No HTML body is persisted.
 - No factual verification, catalog mutation, approval, or publication occurs.
-- Ambiguous/interrupted `starting` jobs are not automatically restarted; this avoids duplicate external requests and requires reconciliation.
+- Interrupted `starting` jobs become reclaimable only after the two-minute lease expires. A newer claim version fences off late results from an older worker. Active duplicate deliveries retry after the remaining lease instead of being acknowledged.
 - A robots denial or unavailable robots.txt fails closed.
 
 ## Activation rule
