@@ -260,10 +260,16 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return json({
         service: "roboscopia-spider-worker",
-        status: "scaffolded",
+        status: "discovery_executor_wired",
         spiderLedgerBindingPresent: Boolean(env.ROBO_SPIDER_LEDGER),
         quarantineStoreBindingPresent: Boolean(env.ROBO_QUARANTINE_STORE),
-        crawlExecutionEnabled: false,
+        discoveryQueueHandlerWired: true,
+        automatedSourceAccessPolicyEnabled: accessRegistry.policy?.networkAutomation === true &&
+          accessRegistry.policy?.scraping === true,
+        reviewedSourceGrantCount: Array.isArray(accessRegistry.grants) ? accessRegistry.grants.length : 0,
+        crawlExecutionEnabled: accessRegistry.policy?.networkAutomation === true &&
+          accessRegistry.policy?.scraping === true && Array.isArray(accessRegistry.grants) &&
+          accessRegistry.grants.length > 0,
         catalogMutation: false,
       });
     }
