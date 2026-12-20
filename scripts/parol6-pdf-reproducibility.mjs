@@ -3,7 +3,7 @@ import {readFile,stat,writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {spawn} from "node:child_process";
 import {pathToFileURL} from "node:url";
-import {extractEvidenceCandidates} from "./technical-evidence-extraction-engine.mjs";
+import {extractEvidenceCandidates} from "./technical-evidence-extraction-core.mjs";
 const HASH="e51c29ef0bf06ba1fdaefcc10ffc4f1cfe68c58c0b9f3a9fb8fd3fdb8421e77f";
 const MODEL_ID="parol6",MODEL_NAME="PAROL6",MANUFACTURER_ID="source-robotics",CONFIGURATION_ID="control board v2.0";
 const FIELDS={"degrees of freedom":["degrees_of_freedom"],reach:["reach"],payload:["payload"],repeatability:["repeatability"],weight:["mass"],material:["material"],motors:["motors"],gearing:["gearing"],"position reference":["position_reference"],brakes:["brakes"],"power supply":["power_supply"],"power consumption":["power"],controller:["control"],"pc connection":["pc_connection"],"inputs and outputs":["inputs_outputs"],buses:["buses"],"tool connections":["tool_connections"],mounting:["mounting"],"operating temperature":["operating_temperature"],"joint ranges":["joint_ranges"],"speed limits":["tool_speed_limits","joint_speed_limits"]};
