@@ -48,6 +48,10 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/dead-letter") return await this.recordDeadLetter(input);
       if (path === "/job/discovery-claim") return await this.claimDiscoveryJob(input);
       if (path === "/job/discovery-result") return await this.recordDiscoveryResult(input);
+      if (path === "/job/pdf-intake-enqueue") return await this.enqueuePdfIntakeJob(input);
+      if (path === "/job/pdf-intake-claim") return await this.claimPdfIntakeJob(input);
+      if (path === "/job/pdf-intake-result") return await this.recordPdfIntakeResult(input);
+      if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
@@ -246,6 +250,140 @@ export class RoboscopiaSpiderLedgerDO {
     });
     if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json(result, result.ok ? 200 : 409);
+  }
+
+
+  // PDF intake uses a separate storage key so it cannot collide with the
+  // existing crawler/discovery job state stored under "job".
+  validatePdfIntakeIdentity(input, allowNow = true) {
+    const allowed = ["jobId", "sourceId", "documentId", "downloadUrl", "deliveryHost", "now"];
+    if (!JOB_ID.test(input.jobId || "") ||
+        typeof input.sourceId !== "string" || !/^src-\d{4,}$/.test(input.sourceId) ||
+        typeof input.documentId !== "string" || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(input.documentId) ||
+        typeof input.downloadUrl !== "string" || input.downloadUrl.length > 2048 ||
+        typeof input.deliveryHost !== "string" || !/^[a-z0-9.-]{1,253}$/i.test(input.deliveryHost) ||
+        (allowNow && (!Number.isSafeInteger(input.now) || input.now < 0)) ||
+        Object.keys(input).some(key => !allowed.includes(key))) return false;
+    try {
+      const url = new URL(input.downloadUrl);
+      if (url.protocol !== "https:" || url.username || url.password || url.port ||
+          url.hostname.toLowerCase() !== input.deliveryHost.toLowerCase()) return false;
+    } catch { return false; }
+    return true;
+  }
+
+  async enqueuePdfIntakeJob(input) {
+    if (!this.validatePdfIntakeIdentity(input)) return fail("INVALID_PDF_INTAKE_JOB");
+    const identity = {
+      schemaVersion: 1, jobId: input.jobId, sourceId: input.sourceId,
+      documentId: input.documentId, downloadUrl: input.downloadUrl,
+      deliveryHost: input.deliveryHost.toLowerCase(),
+    };
+    const result = await this.ctx.storage.transaction(async txn => {
+      const existing = await txn.get("pdfIntakeJob");
+      if (!existing) {
+        const state = { ...identity, status: "queued", claimVersion: 0,
+          leaseUntil: null, result: null, createdAt: input.now, updatedAt: input.now };
+        await txn.put("pdfIntakeJob", state);
+        return { ok: true, created: true, state };
+      }
+      const same = Object.keys(identity).every(key => existing[key] === identity[key]);
+      return same ? { ok: true, created: false, duplicate: true, state: existing }
+        : { ok: false, conflict: true };
+    });
+    if (result.created) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async claimPdfIntakeJob(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "now"].includes(key))) return fail("INVALID_PDF_INTAKE_CLAIM");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfIntakeJob");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (current.status === "starting" && Number.isSafeInteger(current.leaseUntil) && current.leaseUntil > input.now) {
+        return { ok: true, claimed: false, terminal: false,
+          retryAfterSeconds: Math.max(1, Math.ceil((current.leaseUntil - input.now) / 1000)), state: current };
+      }
+      if (current.status !== "queued" &&
+          !(current.status === "starting" && Number.isSafeInteger(current.leaseUntil) && current.leaseUntil <= input.now)) {
+        return { ok: true, claimed: false, terminal: true, state: current };
+      }
+      const claimVersion = current.claimVersion + 1;
+      const next = { ...current, status: "starting", claimVersion,
+        leaseUntil: input.now + DISCOVERY_LEASE_MS, updatedAt: input.now };
+      await txn.put("pdfIntakeJob", next);
+      return { ok: true, claimed: true, claimVersion, leaseUntil: next.leaseUntil, state: next };
+    });
+    if (result.ok && result.claimed) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async recordPdfIntakeResult(input) {
+    const allowed = ["jobId", "claimVersion", "summary", "now"];
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        !plain(input.summary) || Object.keys(input).some(key => !allowed.includes(key))) {
+      return fail("INVALID_PDF_INTAKE_RESULT");
+    }
+    const summary = input.summary;
+    const summaryKeys = new Set([
+      "schemaVersion", "jobId", "status", "sourceId", "documentId", "modelId",
+      "documentSha256", "candidateCount", "reasonCodes", "generatedAt",
+      "reportPersisted", "publication", "catalogMutation", "factualVerification",
+    ]);
+    if (Object.keys(summary).some(key => !summaryKeys.has(key)) ||
+        summary.schemaVersion !== 1 || summary.jobId !== input.jobId ||
+        !["completed", "held", "quarantined"].includes(summary.status) ||
+        typeof summary.sourceId !== "string" || !/^src-\d{4,}$/.test(summary.sourceId) ||
+        typeof summary.documentId !== "string" ||
+        (summary.modelId !== null && typeof summary.modelId !== "string") ||
+        (summary.documentSha256 !== null && !/^[a-f0-9]{64}$/.test(summary.documentSha256)) ||
+        !Number.isSafeInteger(summary.candidateCount) || summary.candidateCount < 0 || summary.candidateCount > 1000 ||
+        !Array.isArray(summary.reasonCodes) || summary.reasonCodes.length > 20 ||
+        summary.reasonCodes.some(code => typeof code !== "string" || !/^[A-Z0-9_]{2,80}$/.test(code)) ||
+        typeof summary.generatedAt !== "string" || !Number.isFinite(Date.parse(summary.generatedAt)) ||
+        typeof summary.reportPersisted !== "boolean" ||
+        summary.publication !== false || summary.catalogMutation !== false || summary.factualVerification !== false ||
+        (summary.status !== "held" && summary.reportPersisted !== true)) {
+      return fail("INVALID_PDF_INTAKE_SUMMARY");
+    }
+    const encoded = JSON.stringify(summary);
+    if (new TextEncoder().encode(encoded).byteLength > 48_000) return fail("PDF_INTAKE_RESULT_TOO_LARGE", 413);
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfIntakeJob");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      if (current.result) {
+        const same = JSON.stringify(current.result) === encoded;
+        return same && current.claimVersion === input.claimVersion
+          ? { ok: true, duplicate: true, state: current }
+          : { ok: false, code: "PDF_INTAKE_RESULT_CONFLICT" };
+      }
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion) {
+        return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
+      }
+      if (summary.sourceId !== current.sourceId || summary.documentId !== current.documentId) {
+        return { ok: false, code: "PDF_INTAKE_IDENTITY_MISMATCH" };
+      }
+      const next = { ...current, status: summary.status, result: summary,
+        leaseUntil: null, updatedAt: input.now };
+      await txn.put("pdfIntakeJob", next);
+      return { ok: true, duplicate: false, state: next };
+    });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async getPdfIntakeJob(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PDF_INTAKE_JOB");
+    const state = await this.ctx.storage.get("pdfIntakeJob");
+    if (!state || state.jobId !== input.jobId) return json({ ok: true, state: null });
+    return json({ ok: true, state });
   }
 
   async claimQuota(input) {
