@@ -8,7 +8,7 @@ const digest = value => createHash("sha256").update(value).digest("hex");
 const jobId = "123e4567-e89b-12d3-a456-426614174000";
 function fixtures(expectedHash = digest(bytes)) {
   const source = {
-    id: "src-1234", reviewStatus: "verified", authorityTier: "manufacturer_primary",
+    id: "src-1234", url: "https://docs.example.test/manual", reviewStatus: "verified", authorityTier: "manufacturer_primary",
     rights: { processingPermitted: true, automatedAccessPermitted: true,
       reviewedBy: "fixture-reviewer", reviewedAt: "2026-12-01T00:00:00.000Z",
       basis: "Synthetic test grant only", redistributionPermitted: "unknown" },
