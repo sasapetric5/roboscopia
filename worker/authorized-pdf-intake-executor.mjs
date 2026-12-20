@@ -135,6 +135,8 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
       status: "bound_for_review", persisted: true,
       report: {
         documentId: document.id, modelId: model.id,
+        documentSha256: actualSha256,
+        candidateCount: extraction.candidates.length,
         acquisition: { sha256: actualSha256 },
         binding: { candidateCount: extraction.candidates.length },
       },
