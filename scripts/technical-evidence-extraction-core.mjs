@@ -338,7 +338,7 @@ const HTML_ENTITIES = {
 
 export function htmlToEvidenceText(html) {
   if (typeof html !== "string" || !html.trim()) throw new Error("HTML input is empty.");
-  if (Buffer.byteLength(html, "utf8") > MAX_HTML_BYTES) throw new Error("HTML input exceeds the 12 MB size limit.");
+  if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error("HTML input exceeds the 12 MB size limit.");
   let value = html
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<(script|style|noscript|template|svg|iframe|canvas)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
