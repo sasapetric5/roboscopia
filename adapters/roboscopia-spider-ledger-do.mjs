@@ -108,8 +108,9 @@ export class RoboscopiaSpiderLedgerDO {
     if (!JOB_ID.test(input.jobId || "") ||
         Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_JOB");
     const state = await this.ctx.storage.get("job");
-    if (!state || state.jobId !== input.jobId) return json({ ok: true, state: null });
-    return json({ ok: true, state });
+    if (!state || state.jobId !== input.jobId) return json({ ok: true, state: null, report: null });
+    const report = await this.ctx.storage.get("pdfIntakeReport");
+    return json({ ok: true, state, report: report ?? null });
   }
 
   async transitionJob(input) {
@@ -364,7 +365,8 @@ export class RoboscopiaSpiderLedgerDO {
           : { ok: false, code: "PDF_INTAKE_RESULT_CONFLICT" };
       }
       if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
-      if (current.status !== "starting" || current.claimVersion !== input.claimVersion) {
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= input.now) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (summary.sourceId !== current.sourceId || summary.documentId !== current.documentId) {
