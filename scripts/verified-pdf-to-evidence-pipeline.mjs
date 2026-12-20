@@ -26,7 +26,7 @@ export async function runVerifiedPdfToEvidencePipeline({
   const source = sourceRegistry.sources.find((item) => item?.id === candidate.sourceId);
   const document = documentRegistry.sources.find((item) => item?.id === candidate.documentId);
   if (!source || !document || document.canonicalSourceId !== source.id ||
-      document.downloadUrl !== candidate.url || document.officialHost !== candidate.host ||
+      document.downloadUrl !== candidate.url || (document.deliveryHost || document.officialHost) !== candidate.host ||
       candidate.robotsAllowed !== true) {
     throw new Error("CANONICAL_SOURCE_DOCUMENT_OR_ROBOTS_BINDING_FAILED");
   }
