@@ -47,7 +47,15 @@ async function handleDiscoveryQueue(batch, env) {
     persistResult: result => persistDiscoveryResult(env, result),
   });
   const handler = createRoboscopiaDiscoveryQueueHandler({
-    execute, persistResult: result => persistDiscoveryResult(env, result),
+    execute,
+    claimJob: async jobId => {
+      const stub = discoveryLedgerStub(env, jobId);
+      const response = await stub.fetch("https://roboscopia-ledger.internal/job/discovery-claim", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId, now: Date.now() }),
+      });
+      return response.json();
+    },
   });
   return handler(batch);
 }
