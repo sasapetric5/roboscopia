@@ -48,6 +48,10 @@ test("complete authorized Worker path hashes, rechecks PROCESS, extracts page lo
   assert.equal(result.status, "bound_for_review");
   assert.equal(result.persisted, true);
   assert.equal(persisted.documentSha256, digest(bytes));
+  assert.equal(result.report.documentSha256, digest(bytes));
+  assert.equal(result.report.candidateCount, persisted.candidates.length);
+  assert.equal(result.report.binding.candidateCount, persisted.candidates.length);
+  assert.equal(result.report.acquisition.sha256, digest(bytes));
   assert.equal(persisted.candidates[0].evidenceLocator.page, 1);
   assert.equal(persisted.candidates[0].reviewStatus, "extracted_unverified");
   assert.equal(persisted.policy.factualVerification, false);
