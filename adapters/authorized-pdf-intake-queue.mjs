@@ -42,8 +42,8 @@ function compactResult(message, claim, result, now) {
   const acquisition = plain(report.acquisition) ? report.acquisition : {};
   const binding = plain(report.binding) ? report.binding : {};
   const status = result.status === "held" ? "held" :
-    result.status === "quarantined" ? "quarantined" :
-    result.status === "bound_for_review" && result.persisted === true ? "completed" : null;
+    (result.status === "quarantined" && result.persisted === true) ? "quarantined" :
+    (result.status === "bound_for_review" && result.persisted === true) ? "completed" : null;
   if (!status) return null;
   return {
     schemaVersion: 1,
