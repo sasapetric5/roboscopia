@@ -35,7 +35,7 @@ export class RoboscopiaSpiderLedgerDO {
     let input;
     try {
       const raw = await request.text();
-      if (new TextEncoder().encode(raw).byteLength > 16_384) return fail("REQUEST_TOO_LARGE", 413);
+      if (new TextEncoder().encode(raw).byteLength > 64_000) return fail("REQUEST_TOO_LARGE", 413);
       input = JSON.parse(raw);
     } catch { return fail("INVALID_JSON"); }
     if (!plain(input)) return fail("INVALID_REQUEST");
