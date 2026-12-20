@@ -67,7 +67,7 @@ export function parseProviderResponse({credentialId,payload}={}){
  return Object.freeze({ok:true,text,finishReason:typeof finishReason==="string"?finishReason:null,usage:usageFrom(payload,protocol)});
 }
 export function getProviderAdapterDefinition(credentialId){
- const d=DEFINITIONS[credentialId];return d?Object.freeze({credentialId,providerId:d.providerId,protocol:d.protocol,endpoint:d.endpoint,secretBinding:d.secretBinding,quotaGroup:d.quotaGroup,transportImplemented:false}):null;
+ const d=DEFINITIONS[credentialId];return d?Object.freeze({credentialId,providerId:d.providerId,protocol:d.protocol,endpoint:d.endpoint,secretBinding:d.secretBinding,quotaGroup:d.quotaGroup,transportImplemented:true}):null;
 }
 export function classifyProviderAdapterError({status=null,code=null,retryAfterMs=null}={}){
  const c=typeof code==="string"?code.toLowerCase():"";

@@ -85,6 +85,15 @@ export async function executeProviderRequest({
       request.method !== "POST" || request.protocol !== definition.protocol) {
     throw new Error("PROVIDER_TRANSPORT_REQUEST_NOT_REGISTERED");
   }
+  const isGemini = definition?.protocol === "gemini-generate-content";
+  if (!plain(request.body) || (!isGemini && request.body.model !== request.modelId) ||
+      (!isGemini && request.body.stream !== false)) {
+    throw new Error("PROVIDER_TRANSPORT_BODY_IDENTITY_INVALID");
+  }
+  if (request.credentialId === "openrouter-1" &&
+      (request.modelId !== "openrouter/free" || request.body.provider?.allow_fallbacks !== false)) {
+    throw new Error("OPENROUTER_FREE_ROUTE_ONLY");
+  }
   assertAuthorization(authorization, request.credentialId);
   if (typeof resolveSecret !== "function" || typeof fetchImpl !== "function") {
     throw new Error("PROVIDER_TRANSPORT_DEPENDENCY_REQUIRED");
