@@ -37,7 +37,7 @@ function namespace() {
   };
 }
 
-test("Worker health is explicit that crawl execution is not activated", async () => {
+test("Worker health reports discovery wiring while source authorization remains disabled", async () => {
   const response = await worker.fetch(new Request("https://worker.example/health"), {
     ROBO_SPIDER_QUEUE: {}, ROBO_SPIDER_LEDGER: {},
   });
