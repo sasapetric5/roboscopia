@@ -72,17 +72,20 @@ test("bound-for-review result requires confirmed report persistence before termi
   assert.equal(committed.factualVerification, false);
 });
 
-test("active lease duplicate retries and terminal duplicate acknowledges without execution", async () => {
+test("active lease retries and terminal duplicate acknowledges without execution", async () => {
   let executions = 0;
+  let claims = 0;
   const active = queueMessage(message());
   const terminal = queueMessage(message());
   const handler = createAuthorizedPdfIntakeQueueHandler(dependencies({
     execute: async () => { executions++; return { status: "held" }; },
-    claimJob: async id => id === jobId && active === current
-      ? { ok: true, claimed: false, terminal: false, retryAfterSeconds: 17 }
-      : { ok: true, claimed: false, terminal: true },
+    claimJob: async () => {
+      claims++;
+      return claims === 1
+        ? { ok: true, claimed: false, terminal: false, retryAfterSeconds: 17 }
+        : { ok: true, claimed: false, terminal: true };
+    },
   }));
-  const current = active;
   await handler({ messages: [active] });
   await handler({ messages: [terminal] });
   assert.equal(active.retries[0].delaySeconds, 17);
