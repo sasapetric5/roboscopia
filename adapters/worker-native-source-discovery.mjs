@@ -165,7 +165,7 @@ export async function discoverWorkerNativeSource({
   const sitemapUrls = [...robotsText.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map(m => m[1]).slice(0, 3);
   for (const raw of sitemapUrls) {
     const u = safeUrl(raw, host);
-    if (!u || !robotsAllowsPath(robotsText, u.pathname)) {
+    if (!u || !robotsAllowsPath(robotsText, u.pathname + u.search)) {
       rejected.push({ url: raw, reason: "SITEMAP_URL_REJECTED" });
       continue;
     }
@@ -173,7 +173,7 @@ export async function discoverWorkerNativeSource({
       const result = await boundedFetch(u.toString(), { fetchImpl, host, maxBytes: 1024 * 1024 });
       for (const loc of xmlLocations(new TextDecoder().decode(result.bytes))) {
         const candidate = safeUrl(loc, host);
-        if (candidate && !discovered.includes(candidate.toString())) discovered.push(candidate.toString());
+        if (candidate && discovered.length < 500 && !discovered.includes(candidate.toString())) discovered.push(candidate.toString());
       }
     } catch (error) { rejected.push({ url: u.toString(), reason: "SITEMAP_FETCH_FAILED", detail: error.message }); }
   }
@@ -187,7 +187,7 @@ export async function discoverWorkerNativeSource({
     const u = safeUrl(item.url, host);
     if (!u || seen.has(u.toString())) continue;
     seen.add(u.toString());
-    if (!robotsAllowsPath(robotsText, u.pathname)) {
+    if (!robotsAllowsPath(robotsText, u.pathname + u.search)) {
       rejected.push({ url: u.toString(), reason: "ROBOTS_DISALLOWED" });
       continue;
     }
@@ -210,7 +210,7 @@ export async function discoverWorkerNativeSource({
       captureSha256: await hash(result.bytes), byteSize: result.bytes.byteLength,
       capturedAt: now(), depth: item.depth });
     if (item.depth < maxDepth) for (const link of info.links) {
-      if (!seen.has(link) && !queue.some(entry => entry.url === link)) queue.push({ url: link, depth: item.depth + 1 });
+      if (queue.length < 500 && !seen.has(link) && !queue.some(entry => entry.url === link)) queue.push({ url: link, depth: item.depth + 1 });
     }
   }
 
