@@ -273,6 +273,16 @@ export default {
   },
   async queue(batch, env) {
     if (batch.queue === "roboscopia-spider-dead-letter") return deadLetterHandler(batch, env);
+    if (batch.queue === "roboscopia-spider-jobs") {
+      const discoveryMessages = (batch.messages || []).filter(message => message.body?.kind === "discover");
+      const legacyMessages = (batch.messages || []).filter(message => message.body?.kind !== "discover");
+      if (discoveryMessages.length) await handleDiscoveryQueue({ messages: discoveryMessages }, env);
+      for (const message of legacyMessages) {
+        const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0 ? message.attempts : 1;
+        message.retry({ delaySeconds: getRoboscopiaRetryDelaySeconds(attempts) });
+      }
+      return;
+    }
     for (const message of batch.messages || []) {
       const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0 ? message.attempts : 1;
       message.retry({ delaySeconds: getRoboscopiaRetryDelaySeconds(attempts) });
