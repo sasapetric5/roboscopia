@@ -201,16 +201,25 @@ export function resolveCanonicalAcquisitionAuthorization(candidate, {
 
 export async function downloadApprovedPdf(candidate, {
   fetchImpl = fetch, maxBytes = DEFAULT_MAX_DOCUMENT_BYTES,
-  minIntervalMs = 1500, now = () => Date.now(), lastRequestByHost = new Map()
+  minIntervalMs = 1500, now = () => Date.now(), lastRequestByHost = new Map(),
+  sourceRegistry: suppliedSourceRegistry, documentRegistry: suppliedDocumentRegistry
 } = {}) {
   if (!candidate || typeof candidate.url !== "string") throw new TypeError("candidate.url is required");
-  const [sourceText, documentText] = await Promise.all([
-    readFile(new URL("../data/robots.json", import.meta.url), "utf8"),
-    readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8")
-  ]);
-  let sourceRegistry, documentRegistry;
-  try { sourceRegistry = JSON.parse(sourceText); documentRegistry = JSON.parse(documentText); }
-  catch { throw new Error("CANONICAL_REGISTRY_PARSE_FAILED"); }
+  let sourceRegistry = suppliedSourceRegistry;
+  let documentRegistry = suppliedDocumentRegistry;
+  if (sourceRegistry === undefined || documentRegistry === undefined) {
+    const [sourceText, documentText] = await Promise.all([
+      readFile(new URL("../data/robots.json", import.meta.url), "utf8"),
+      readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8")
+    ]);
+    try {
+      sourceRegistry ??= JSON.parse(sourceText);
+      documentRegistry ??= JSON.parse(documentText);
+    } catch { throw new Error("CANONICAL_REGISTRY_PARSE_FAILED"); }
+  }
+  if (!Array.isArray(sourceRegistry?.sources) || !Array.isArray(documentRegistry?.sources)) {
+    throw new Error("CANONICAL_REGISTRIES_INVALID");
+  }
   const { source, documentRecord, decision } = await resolveCanonicalAcquisitionAuthorization(candidate, {
     sourceRegistry, documentRegistry, now: new Date(now()).toISOString()
   });
