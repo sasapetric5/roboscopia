@@ -82,6 +82,15 @@ export function createRoboscopiaDiscoveryQueueHandler({ execute, claimJob, now =
       const body = message.body;
       if (!validRequest(body)) { message.ack(); continue; }
       try {
+        const claim = await claimJob(body.jobId);
+        if (!claim?.ok) {
+          message.retry({ delaySeconds: 60 });
+          continue;
+        }
+        if (claim.claimed !== true) {
+          message.ack();
+          continue;
+        }
         const result = await execute(body);
         if (!result || result.ok !== true) {
           if (result?.terminal) message.ack();
