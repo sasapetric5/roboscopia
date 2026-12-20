@@ -87,6 +87,11 @@ export function createRoboscopiaDiscoveryExecutor({
       source: resolved.source, policy: accessRegistry.policy, fetchImpl,
       now, maxPages: input.maxPages, maxDepth: input.maxDepth,
     });
+    // A robots.txt transport/availability failure is a transient, fail-closed
+    // condition: retry the job, but never continue to source-page requests.
+    if (!discovery.ok && discovery.code === "ROBOTS_UNAVAILABLE_FAIL_CLOSED") {
+      return { ok: false, retryable: true, code: discovery.code };
+    }
     const intake = discovery.ok ? await buildEvidenceCandidates({
       sourceId: input.sourceId, documentRegistryId: input.documentRegistryId,
       pages: discovery.pages, documentCandidates: discovery.documentCandidates,
