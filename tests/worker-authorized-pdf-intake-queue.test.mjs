@@ -91,7 +91,7 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
     fetchImpl: async () => new Response(bytes, { status: 200, headers: {
       "content-type": "application/pdf", "content-length": String(bytes.length),
     } }),
-    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\\nPayload: 5 kg" }], pageCount: 1 }),
+    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nPayload: 5 kg" }], pageCount: 1 }),
     now: () => "2026-12-20T00:00:00.000Z",
   });
 
