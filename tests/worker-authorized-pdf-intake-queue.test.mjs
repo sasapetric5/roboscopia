@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { handleAuthorizedPdfIntakeQueue } from "../worker/authorized-pdf-intake-queue.mjs";
+import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
 
 const bytes = new TextEncoder().encode("%PDF-1.7\nfixture");
 const digest = createHash("sha256").update(bytes).digest("hex");
@@ -34,30 +35,47 @@ const sourceRegistry = {
 const documentRegistry = { sources: [document] };
 const candidate = { url: document.downloadUrl, sourceId: source.id, robotsAllowed: true };
 
-test("Worker queue commits the durable PDF report before the terminal result and acknowledges", async () => {
-  const calls = [];
-  let savedReport;
-  let savedSummary;
+class MemoryStorage {
+  constructor() { this.values = new Map(); }
+  async get(key) { return this.values.get(key); }
+  async put(key, value) { this.values.set(key, structuredClone(value)); }
+  async delete(key) { return this.values.delete(key); }
+  async deleteAll() { this.values.clear(); }
+  async setAlarm() {}
+  async transaction(callback) {
+    const snapshot = new Map(this.values);
+    const txn = {
+      get: async key => snapshot.get(key),
+      put: async (key, value) => { snapshot.set(key, structuredClone(value)); },
+      delete: async key => snapshot.delete(key),
+    };
+    const result = await callback(txn);
+    this.values = snapshot;
+    return result;
+  }
+}
+
+test("Worker queue completes PDF intake through the real Durable Object ledger", async () => {
+  const storage = new MemoryStorage();
+  const durableObject = new RoboscopiaSpiderLedgerDO({ storage });
   const stub = {
     async fetch(url, init) {
-      const path = new URL(url).pathname;
-      const body = JSON.parse(init.body);
-      calls.push(path);
-      if (path === "/job/pdf-intake-claim") {
-        return Response.json({ ok: true, claimed: true, claimVersion: 1,
-          state: { sourceId: source.id, documentId: document.id } });
-      }
-      if (path === "/job/pdf-intake-report") {
-        savedReport = body.report;
-        return Response.json({ ok: true, duplicate: false });
-      }
-      if (path === "/job/pdf-intake-result") {
-        savedSummary = body.summary;
-        return Response.json({ ok: true, duplicate: false });
-      }
-      return Response.json({ ok: false, code: "UNEXPECTED_LEDGER_ROUTE" }, { status: 404 });
+      return durableObject.fetch(new Request(url, init));
     },
   };
+  const nowMs = Date.now();
+  const enqueue = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-enqueue", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jobId, sourceId: source.id, documentId: document.id,
+      downloadUrl: document.downloadUrl, deliveryHost: document.deliveryHost, now: nowMs,
+    }),
+  }));
+  assert.equal(enqueue.status, 200);
+  const enqueueResult = await enqueue.json();
+  assert.equal(enqueueResult.ok, true);
+  assert.equal(enqueueResult.created, true);
+
   const env = { ROBO_SPIDER_LEDGER: {
     idFromName: value => value,
     get: value => { assert.equal(value, "job:" + jobId); return stub; },
@@ -73,20 +91,26 @@ test("Worker queue commits the durable PDF report before the terminal result and
     fetchImpl: async () => new Response(bytes, { status: 200, headers: {
       "content-type": "application/pdf", "content-length": String(bytes.length),
     } }),
-    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nPayload: 5 kg" }], pageCount: 1 }),
+    parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\\nPayload: 5 kg" }], pageCount: 1 }),
     now: () => "2026-12-20T00:00:00.000Z",
   });
-  assert.deepEqual(calls, ["/job/pdf-intake-claim", "/job/pdf-intake-report", "/job/pdf-intake-result"]);
-  assert.equal(savedReport.documentSha256, digest);
-  assert.equal(savedReport.candidateCount, 1);
-  assert.equal(savedReport.candidates[0].evidenceLocator.page, 1);
-  assert.equal(savedReport.candidates[0].reviewStatus, "extracted_unverified");
-  assert.equal(savedSummary.status, "completed");
-  assert.equal(savedSummary.reportPersisted, true);
-  assert.equal(savedSummary.documentSha256, digest);
-  assert.equal(savedSummary.candidateCount, 1);
-  assert.equal(savedSummary.publication, false);
-  assert.equal(savedSummary.catalogMutation, false);
+
   assert.equal(message.acked, true);
   assert.equal(message.retried, false);
+  const stored = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId }),
+  }));
+  const storedResult = await stored.json();
+  assert.equal(storedResult.ok, true);
+  assert.equal(storedResult.state.status, "completed");
+  assert.equal(storedResult.state.result.reportPersisted, true);
+  assert.equal(storedResult.state.result.documentSha256, digest);
+  assert.equal(storedResult.state.result.candidateCount, 1);
+  assert.equal(storedResult.report.documentSha256, digest);
+  assert.equal(storedResult.report.candidates[0].evidenceLocator.page, 1);
+  assert.equal(storedResult.report.candidates[0].reviewStatus, "extracted_unverified");
+  assert.equal(storedResult.report.policy.factualVerification, false);
+  assert.equal(storedResult.report.policy.catalogMutation, false);
+  assert.equal(storedResult.report.policy.publication, false);
 });
