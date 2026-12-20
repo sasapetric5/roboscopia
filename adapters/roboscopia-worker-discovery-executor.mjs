@@ -56,7 +56,7 @@ export function createRoboscopiaDiscoveryExecutor({
   persistResult, now = () => new Date().toISOString(),
 } = {}) {
   if (typeof persistResult !== "function") throw new TypeError("DISCOVERY_RESULT_PERSISTENCE_REQUIRED");
-  return async function execute(input) {
+  return async function execute(input, claim) {
     if (!validRequest(input)) return { ok: false, code: "DISCOVERY_QUEUE_MESSAGE_INVALID", terminal: true };
     const resolved = resolveWorkerSourceAuthorization({
       url: input.sourcePageUrl, evidenceRegistry, accessRegistry,
@@ -68,7 +68,7 @@ export function createRoboscopiaDiscoveryExecutor({
         reasonCode: resolved.code, fetched: 0, capturedAt: now(),
         policy: { networkRequestMade: false, evidenceApproved: false, catalogMutation: false, publication: false },
       };
-      await persistResult(denied);
+      await persistResult(denied, claim);
       return { ok: true, status: "held", reasonCode: resolved.code, result: denied };
     }
     if (resolved.source.documentRegistryId !== input.documentRegistryId ||
@@ -108,7 +108,7 @@ export function createRoboscopiaDiscoveryExecutor({
       fetched: discovery.fetched || 0, capturedAt: now(),
       policy: { evidenceApproved: false, catalogMutation: false, publication: false },
     };
-    await persistResult(result);
+    await persistResult(result, claim);
     return { ok: true, status: result.status, result };
   };
 }
@@ -129,10 +129,11 @@ export function createRoboscopiaDiscoveryQueueHandler({ execute, claimJob, now =
           continue;
         }
         if (claim.claimed !== true) {
-          message.ack();
+          if (claim.terminal === true) message.ack();
+          else message.retry({ delaySeconds: Math.min(900, Math.max(1, claim.retryAfterSeconds || 30)) });
           continue;
         }
-        const result = await execute(body);
+        const result = await execute(body, claim);
         if (!result || result.ok !== true) {
           if (result?.terminal) message.ack();
           else message.retry({ delaySeconds: 60 });
