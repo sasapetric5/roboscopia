@@ -22,7 +22,7 @@ Therefore current production queue jobs are held before network access. Syntheti
 - No HTML body is persisted.
 - No factual verification, catalog mutation, approval, or publication occurs.
 - Interrupted `starting` jobs become reclaimable only after the two-minute lease expires. A newer claim version fences off late results from an older worker. Active duplicate deliveries retry after the remaining lease instead of being acknowledged.
-- A robots denial or unavailable robots.txt fails closed.
+- A robots denial is terminal for the affected path. If robots.txt cannot be fetched, the job remains fail-closed and is retried by the queue; source-page requests are never attempted until robots policy can be read.
 
 ## Activation rule
 The owner may approve integration and runtime wiring, but each real source grant must still identify the exact registered source, official host, reviewer, date, and documented basis. A general project approval cannot create third-party permissions or override site terms. Global automation flags may only be enabled once the intended source set has valid, reviewed grants.
