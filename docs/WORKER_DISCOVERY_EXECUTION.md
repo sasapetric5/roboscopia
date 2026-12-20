@@ -6,7 +6,7 @@
 3. The Worker resolves the URL against the evidence registry and the explicit source-access registry.
 4. Only a unique, verified, source-bound access grant with the global policy enabled can reach the network adapter.
 5. The adapter checks robots.txt, same-host redirects, HTTPS, response size, page count, depth, and time bounds.
-6. The ledger stores a compact result with page metadata, capture SHA-256 values, PDF candidate URLs, rejection details, and status.
+6. Evidence Intake creates deterministic candidate IDs for captured source pages (bound to capture SHA-256) and document references (bound to source ID and URL). The ledger stores these candidates with metadata, rejection details, and status.
 
 ## Current authorization state
 The checked-in production access registry remains deliberately default-deny:
@@ -18,7 +18,7 @@ Therefore current production queue jobs are held before network access. Syntheti
 
 ## Safety boundaries
 - A discovered PDF URL is only a candidate; no PDF is downloaded by this path.
-- Discovery does not establish `DOWNLOAD`, `PROCESS`, or `PUBLIC_DISPLAY` rights.
+- Discovery candidates are unverified intake records only. They do not establish `DOWNLOAD`, `PROCESS`, or `PUBLIC_DISPLAY` rights, and cannot enter the public catalogue.
 - No HTML body is persisted.
 - No factual verification, catalog mutation, approval, or publication occurs.
 - Ambiguous/interrupted `starting` jobs are not automatically restarted; this avoids duplicate external requests and requires reconciliation.
