@@ -14,7 +14,7 @@ A fallback is rejected with `FALLBACK_NOT_INDEPENDENT` if either its `providerId
 - Existing task-specific benchmark, credential readiness, explicit free-use, quota, health and adapter gates remain mandatory for every candidate.
 - Paid requests remain disabled and the spend ceiling remains exactly USD 0.
 - The runtime remains disabled unless the separate live-execution authorization is explicitly supplied.
-- Fallback ordering is bounded by the configured maximum attempt count.
+- Fallback ordering is bounded by the configured maximum attempt count (currently 3); invalid limits are rejected before a plan is built.
 - A plan is not a factual verification, evidence approval, catalog mutation or publication authorization.
 
 ## Validation
