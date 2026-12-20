@@ -23,9 +23,11 @@ test("orchestrator composes inventory, adapter contracts and a fail-closed plan"
   assert.equal(result.mode, "offline_orchestration");
   assert.equal(result.inventory.length, 7);
   assert.equal(result.adapterContracts.find(x => x.credentialId === "gemini-1").available, true);
-  assert.equal(result.adapterContracts.find(x => x.credentialId === "gemini-1").transportImplemented, false);
+  assert.equal(result.adapterContracts.find(x => x.credentialId === "gemini-1").transportImplemented, true);
   assert.equal(result.plan.status, "blocked");
-  assert.ok(result.plan.rejected.some(x => x.credentialId === "gemini-1" && x.blockers.includes("PROVIDER_ADAPTER_MISSING")));
+  assert.ok(result.plan.globalBlockers.includes("RUNTIME_DISABLED"));
+  assert.ok(result.plan.globalBlockers.includes("LIVE_INFERENCE_NOT_AUTHORIZED"));
+  assert.equal(result.plan.rejected.some(x => x.credentialId === "gemini-1" && x.blockers.includes("PROVIDER_ADAPTER_MISSING")), false);
   assert.equal(result.executionAllowed, false);
   assert.equal(result.sideEffects.networkRequests, 0);
   assert.equal(JSON.stringify(result).includes("test-secret-value"), false);
