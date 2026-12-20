@@ -6,6 +6,39 @@ import { discoverWorkerNativeSource } from "./worker-native-source-discovery.mjs
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
+async function stableCandidateId(sourceId, kind, url, captureSha256 = "") {
+  const bytes = new TextEncoder().encode([sourceId, kind, url, captureSha256].join("\\n"));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hex = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  return "evc-" + hex.slice(0, 32);
+}
+
+async function buildEvidenceCandidates({ sourceId, documentRegistryId, pages, documentCandidates }) {
+  const candidates = [];
+  for (const page of pages.slice(0, 20)) {
+    candidates.push({
+      candidateId: await stableCandidateId(sourceId, "source_page_capture", page.url, page.captureSha256),
+      kind: "source_page_capture", sourceId, documentRegistryId, sourceUrl: page.url,
+      captureSha256: page.captureSha256, byteSize: page.byteSize,
+      title: page.title, capturedAt: page.capturedAt,
+      status: "candidate_for_review", factualVerification: "not_performed",
+      processingStatus: "not_started", publicDisplayStatus: "not_authorized",
+    });
+  }
+  const boundedDocuments = documentCandidates.slice(0, 50);
+  for (const document of boundedDocuments) {
+    candidates.push({
+      candidateId: await stableCandidateId(sourceId, "document_reference", document.url),
+      kind: "document_reference", sourceId, documentRegistryId, sourceUrl: document.url,
+      captureSha256: null, byteSize: null, title: null, capturedAt: null,
+      status: "awaiting_document_rights", factualVerification: "not_performed",
+      downloadEligible: false, reason: "DOCUMENT_SCOPED_DOWNLOAD_RIGHTS_REQUIRED",
+      processingStatus: "not_started", publicDisplayStatus: "not_authorized",
+    });
+  }
+  return { candidates, documentCandidatesOmitted: Math.max(0, documentCandidates.length - boundedDocuments.length) };
+}
+
 function validRequest(input) {
   return plain(input) && input.schemaVersion === 1 && input.kind === "discover" &&
     JOB_ID.test(input.jobId || "") &&
@@ -54,12 +87,20 @@ export function createRoboscopiaDiscoveryExecutor({
       source: resolved.source, policy: accessRegistry.policy, fetchImpl,
       now, maxPages: input.maxPages, maxDepth: input.maxDepth,
     });
+    const intake = discovery.ok ? await buildEvidenceCandidates({
+      sourceId: input.sourceId, documentRegistryId: input.documentRegistryId,
+      pages: discovery.pages, documentCandidates: discovery.documentCandidates,
+    }) : null;
     const result = discovery.ok ? {
       schemaVersion: 1, jobId: input.jobId, status: "completed",
       documentRegistryId: input.documentRegistryId, sourceId: input.sourceId,
-      capturedAt: now(), pages: discovery.pages,
-      documentCandidates: discovery.documentCandidates, rejected: discovery.rejected,
-      counts: discovery.counts, policy: discovery.policy,
+      capturedAt: now(), pages: discovery.pages.slice(0, 20),
+      documentCandidates: discovery.documentCandidates.slice(0, 50),
+      evidenceCandidates: intake.candidates,
+      documentCandidatesOmitted: intake.documentCandidatesOmitted,
+      rejected: discovery.rejected.slice(0, 50),
+      counts: { ...discovery.counts, evidenceCandidates: intake.candidates.length },
+      policy: discovery.policy,
     } : {
       schemaVersion: 1, jobId: input.jobId, status: "held",
       documentRegistryId: input.documentRegistryId, sourceId: input.sourceId,
