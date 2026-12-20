@@ -2,6 +2,7 @@
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
 import evidenceRegistry from "../data/evidence-document-registry.json" with { type: "json" };
 import accessRegistry from "../data/source-access-registry.json" with { type: "json" };
+import sourceRegistry from "../data/robots.json" with { type: "json" };
 import {
   createRoboscopiaDiscoveryExecutor, createRoboscopiaDiscoveryQueueHandler,
 } from "../adapters/roboscopia-worker-discovery-executor.mjs";
@@ -44,7 +45,7 @@ async function persistDiscoveryResult(env, result, claim) {
 }
 async function handleDiscoveryQueue(batch, env) {
   const execute = createRoboscopiaDiscoveryExecutor({
-    evidenceRegistry, accessRegistry,
+    evidenceRegistry, accessRegistry, sourceRegistry,
     persistResult: (result, claim) => persistDiscoveryResult(env, result, claim),
   });
   const handler = createRoboscopiaDiscoveryQueueHandler({
