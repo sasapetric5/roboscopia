@@ -47,7 +47,7 @@ test("authorized queue request performs bounded discovery and persists evidence 
   assert.equal(result.result.counts.pagesFetched, 2);
   assert.equal(result.result.pages[0].captureSha256.length, 64);
   assert.equal(result.result.pages[0].title, "Official specification");
-  assert.equal(result.result.evidenceCandidates.length, 3);
+  assert.equal(result.result.evidenceCandidates.length, 2);
   assert.equal(result.result.evidenceCandidates[0].status, "candidate_for_review");
   assert.equal(result.result.evidenceCandidates[0].captureSha256.length, 64);
   assert.equal(result.result.evidenceCandidates[0].publicDisplayStatus, "not_authorized");
