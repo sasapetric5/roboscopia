@@ -39,8 +39,9 @@ const parser = async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nPayloa
 test("complete authorized Worker path hashes, rechecks PROCESS, extracts page locators and persists unverified candidates", async () => {
   const fixture = fixtures();
   let persisted;
+  const batches = [];
   const execute = createWorkerAuthorizedPdfIntakeExecutor({
-    ...fixture, parser, now: () => "2026-12-20T00:00:00.000Z",
+    ...fixture, parser, persistIntelligenceBatch: async batch => { batches.push(batch); return true; }, now: () => "2026-12-20T00:00:00.000Z",
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf", "content-length": String(bytes.length) }),
     persistReport: async report => { persisted = report; return true; },
   });
@@ -57,6 +58,9 @@ test("complete authorized Worker path hashes, rechecks PROCESS, extracts page lo
   assert.equal(persisted.policy.factualVerification, false);
   assert.equal(persisted.policy.catalogMutation, false);
   assert.equal(persisted.policy.publication, false);
+  assert.equal(batches.length, 1);
+  assert.equal(batches[0].batchId, "fixture-pdf:p1-1");
+  assert.equal(batches[0].pages[0].text, "FixtureBot\nPayload: 5 kg");
 });
 
 test("unapproved source rights are held before any network request", async () => {
@@ -65,7 +69,7 @@ test("unapproved source rights are held before any network request", async () =>
   let fetched = false;
   const execute = createWorkerAuthorizedPdfIntakeExecutor({
     ...fixture, parser, fetchImpl: async () => { fetched = true; return response(bytes); },
-    persistReport: async () => true,
+    persistReport: async () => true, persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
   assert.equal(result.status, "held");
@@ -77,7 +81,7 @@ test("cross-host redirects are rejected and no report is persisted", async () =>
   let persisted = false;
   const execute = createWorkerAuthorizedPdfIntakeExecutor({
     ...fixture, parser, fetchImpl: async () => response(null, 302, { location: "https://evil.example/file.pdf" }),
-    persistReport: async () => { persisted = true; return true; },
+    persistReport: async () => { persisted = true; return true; }, persistIntelligenceBatch: async () => true,
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_UNSAFE_REDIRECT" });
   assert.equal(persisted, false);
@@ -91,6 +95,7 @@ test("SHA mismatch prevents parsing and persistence", async () => {
     ...fixture, parser: async () => { parsed = true; return { pages: [] }; },
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_SHA256_MISMATCH" });
   assert.equal(parsed, false);
@@ -103,6 +108,7 @@ test("oversized declared response is rejected before body consumption", async ()
     ...fixture, parser,
     fetchImpl: async () => response(bytes, 200, { "content-length": String(4 * 1024 * 1024 + 1) }),
     persistReport: async () => true,
+    persistIntelligenceBatch: async () => true,
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_SIZE_OUT_OF_BOUNDS" });
 });
@@ -115,6 +121,7 @@ test("empty extraction is held instead of completing an empty evidence report", 
     parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nNo technical values here" }], pageCount: 1 }),
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
   assert.equal(result.status, "held");
@@ -130,6 +137,7 @@ test("candidate count above the report budget is held without silently truncatin
     parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\n" + Array(101).fill("Payload: 5 kg").join("\n") }], pageCount: 1 }),
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
   assert.equal(result.status, "held");

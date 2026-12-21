@@ -236,6 +236,7 @@ const pdfSummary = (overrides = {}) => ({
   modelId: "model-1",
   documentSha256: "a".repeat(64),
   candidateCount: 4,
+  intelligenceBatchCount: 1,
   reasonCodes: [],
   generatedAt: new Date(now + 10).toISOString(),
   reportPersisted: true,

@@ -53,6 +53,8 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intake-result") return await this.recordPdfIntakeResult(input);
       if (path === "/job/pdf-intake-report") return await this.recordPdfIntakeReport(input);
       if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
+      if (path === "/job/pdf-intelligence-batch") return await this.recordPdfIntelligenceBatch(input);
+      if (path === "/job/pdf-intelligence-batches-get") return await this.getPdfIntelligenceBatches(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       if (path === "/quota/provider-reserve") return await this.reserveProviderQuota(input);
       if (path === "/pdf/provider-attempt") return await this.recordPdfProviderAttempt(input);
@@ -335,7 +337,7 @@ export class RoboscopiaSpiderLedgerDO {
     const summary = input.summary;
     const summaryKeys = new Set([
       "schemaVersion", "jobId", "status", "sourceId", "documentId", "modelId",
-      "documentSha256", "candidateCount", "reasonCodes", "generatedAt",
+      "documentSha256", "candidateCount", "intelligenceBatchCount", "reasonCodes", "generatedAt",
       "reportPersisted", "publication", "catalogMutation", "factualVerification",
     ]);
     if (Object.keys(summary).some(key => !summaryKeys.has(key)) ||
@@ -346,6 +348,8 @@ export class RoboscopiaSpiderLedgerDO {
         (summary.modelId !== null && typeof summary.modelId !== "string") ||
         (summary.documentSha256 !== null && !/^[a-f0-9]{64}$/.test(summary.documentSha256)) ||
         !Number.isSafeInteger(summary.candidateCount) || summary.candidateCount < 0 || summary.candidateCount > 1000 ||
+        !Number.isSafeInteger(summary.intelligenceBatchCount) || summary.intelligenceBatchCount < 0 || summary.intelligenceBatchCount > 5 ||
+        (summary.status === "completed" && summary.intelligenceBatchCount < 1) ||
         !Array.isArray(summary.reasonCodes) || summary.reasonCodes.length > 20 ||
         summary.reasonCodes.some(code => typeof code !== "string" || !/^[A-Z0-9_]{2,80}$/.test(code)) ||
         typeof summary.generatedAt !== "string" || !Number.isFinite(Date.parse(summary.generatedAt)) ||
@@ -420,6 +424,85 @@ export class RoboscopiaSpiderLedgerDO {
     if (!state || state.jobId !== input.jobId) return json({ ok: true, state: null, report: null });
     const report = await this.ctx.storage.get("pdfIntakeReport");
     return json({ ok: true, state, report: report ?? null });
+  }
+
+  async recordPdfIntelligenceBatch(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
+        !plain(input.batch) || Object.keys(input).some(key => !["jobId", "claimVersion", "batch"].includes(key))) {
+      return fail("INVALID_PDF_INTELLIGENCE_BATCH");
+    }
+    const batch = input.batch;
+    const allowed = ["schemaVersion", "batchId", "jobId", "sourceId", "documentId", "sha256",
+      "pageStart", "pageEnd", "pages", "charCount", "factualVerification", "catalogMutation", "publication"];
+    if (Object.keys(batch).some(key => !allowed.includes(key)) ||
+        batch.schemaVersion !== 1 || batch.jobId !== input.jobId ||
+        typeof batch.documentId !== "string" || !batch.documentId ||
+        !/^src-\d{4,}$/.test(batch.sourceId || "") ||
+        !/^[a-f0-9]{64}$/.test(batch.sha256 || "") ||
+        !Number.isSafeInteger(batch.pageStart) || batch.pageStart < 1 ||
+        !Number.isSafeInteger(batch.pageEnd) || batch.pageEnd < batch.pageStart || batch.pageEnd > 10 ||
+        batch.pageEnd - batch.pageStart > 1 ||
+        batch.batchId !== batch.documentId + ":p" + batch.pageStart + "-" + batch.pageEnd ||
+        !Array.isArray(batch.pages) || batch.pages.length !== batch.pageEnd - batch.pageStart + 1 ||
+        !Number.isSafeInteger(batch.charCount) || batch.charCount < 0 || batch.charCount > 12_000 ||
+        batch.factualVerification !== false || batch.catalogMutation !== false || batch.publication !== false) {
+      return fail("INVALID_PDF_INTELLIGENCE_BATCH");
+    }
+    let charCount = 0;
+    for (let index = 0; index < batch.pages.length; index += 1) {
+      const page = batch.pages[index];
+      if (!plain(page) || Object.keys(page).some(key => !["pageNumber", "text"].includes(key)) ||
+          page.pageNumber !== batch.pageStart + index || typeof page.text !== "string" ||
+          page.text.length > 12_000) return fail("INVALID_PDF_INTELLIGENCE_BATCH_PAGE");
+      charCount += page.text.length;
+    }
+    if (charCount !== batch.charCount || charCount > 12_000 ||
+        !batch.pages.some(page => page.text.trim().length > 0)) return fail("PDF_INTELLIGENCE_BATCH_SIZE_INVALID");
+
+    const stored = {
+      schemaVersion: batch.schemaVersion, batchId: batch.batchId, jobId: batch.jobId,
+      sourceId: batch.sourceId, documentId: batch.documentId, sha256: batch.sha256,
+      pageStart: batch.pageStart, pageEnd: batch.pageEnd, pages: batch.pages,
+      charCount: batch.charCount, factualVerification: false, catalogMutation: false, publication: false,
+    };
+    const key = "pdfIntelligenceBatch:" + input.jobId + ":" + batch.batchId;
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfIntakeJob");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) {
+        return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
+      }
+      if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId) {
+        return { ok: false, code: "PDF_INTELLIGENCE_BATCH_IDENTITY_MISMATCH" };
+      }
+      const existing = await txn.get(key);
+      if (existing) return JSON.stringify(existing) === JSON.stringify(stored)
+        ? { ok: true, duplicate: true } : { ok: false, code: "PDF_INTELLIGENCE_BATCH_CONFLICT" };
+      const index = await txn.get("pdfIntelligenceBatchIndex") || [];
+      if (!Array.isArray(index) || index.length >= 5) return { ok: false, code: "PDF_INTELLIGENCE_BATCH_LIMIT_EXCEEDED" };
+      await txn.put(key, stored);
+      await txn.put("pdfIntelligenceBatchIndex", [...index, batch.batchId]);
+      return { ok: true, duplicate: false };
+    });
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async getPdfIntelligenceBatches(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PDF_INTELLIGENCE_BATCH_QUERY");
+    const current = await this.ctx.storage.get("pdfIntakeJob");
+    if (!current || current.jobId !== input.jobId) return json({ ok: true, batches: [] });
+    const index = await this.ctx.storage.get("pdfIntelligenceBatchIndex") || [];
+    if (!Array.isArray(index) || index.length > 5) return fail("PDF_INTELLIGENCE_BATCH_INDEX_INVALID", 500);
+    const batches = [];
+    for (const batchId of index) {
+      if (typeof batchId !== "string") return fail("PDF_INTELLIGENCE_BATCH_INDEX_INVALID", 500);
+      const batch = await this.ctx.storage.get("pdfIntelligenceBatch:" + input.jobId + ":" + batchId);
+      if (batch) batches.push(batch);
+    }
+    return json({ ok: true, batches });
   }
 
   async claimQuota(input) {

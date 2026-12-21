@@ -17,8 +17,9 @@ The flow is review-only. Extracted candidates are not verified facts and are nev
 7. Re-evaluate PROCESS permission against the acquired SHA-256 before parsing.
 8. Extract page-preserving text with the bounded PDF.js adapter (maximum 10 pages and 1,000,000 extracted characters).
 9. Generate evidence candidates with page/line locators, exact quotes, source/document/model identity, and `extracted_unverified` review status.
-10. Persist the bounded report in the Durable Object before writing the terminal job summary. The report is immutable for the job/document identity; retries may reuse an identical report, but a changed report conflicts.
-11. Commit the terminal result only while the claim version and lease are current. A stale worker cannot commit after lease expiry or a newer claim.
+10. Split extracted page text into deterministic batches of at most two pages and 12,000 characters. Persist every batch in the private per-job Durable Object ledger before completing the intake job.
+11. Persist the bounded evidence report in the Durable Object before writing the terminal job summary. The report is immutable for the job/document identity; retries may reuse an identical report, but a changed report conflicts.
+12. Commit the terminal result only while the claim version and lease are current. A stale worker cannot commit after lease expiry or a newer claim.
 
 ## Resource limits
 
@@ -31,6 +32,9 @@ The flow is review-only. Extracted candidates are not verified facts and are nev
 | Extracted text | 1,000,000 characters |
 | Evidence candidates per report | 100 |
 | Serialized report | 48 KiB |
+| Intelligence batch size | 12,000 characters |
+| Pages per intelligence batch | 2 |
+| Intelligence batches per document | 5 |
 
 Empty extraction, candidate-count overflow, or report-size overflow is held with an explicit reason code. Candidates are never silently truncated.
 
@@ -41,6 +45,8 @@ Empty extraction, candidate-count overflow, or report-size overflow is held with
 - `/job/pdf-intake-report`: persist the bounded evidence report under the active claim.
 - `/job/pdf-intake-result`: commit the compact terminal summary under the active, unexpired claim.
 - `/job/pdf-intake-get`: retrieve the job state and persisted evidence report.
+- `/job/pdf-intelligence-batch`: persist one immutable page-text batch under the active claim.
+- `/job/pdf-intelligence-batches-get`: retrieve the persisted batches for resumable downstream processing.
 
 A retry after report persistence but before terminal commit can safely submit the same stable report under a newer claim. The ledger compares the source/document/model, final URL, SHA-256, page count, candidates, and policy fields, while excluding per-attempt timestamps and claim version.
 
@@ -51,6 +57,7 @@ A retry after report persistence but before terminal commit can safely submit th
 - PUBLIC_DISPLAY is not inferred from DOWNLOAD or PROCESS.
 - Candidate extraction is not factual verification.
 - No automatic approval, catalog mutation, public display, or publication occurs.
+- Extracted page text is stored only in the private per-job Durable Object ledger, with a 12,000-character batch limit. It is not public catalog content.
 - The Worker consumer does not activate model-provider APIs or spend quota.
 - Existing registry records without explicit DOWNLOAD and PROCESS evidence remain held. Synthetic grants exist only in tests and do not alter the production source registry.
 - This change does not enable global network automation, automatic PDF download, production Worker deployment, R2, or provider credentials.
