@@ -51,6 +51,9 @@ test("falls back from a transient primary failure to an independent provider", a
   assert.deepEqual(calls, ["gemini-1", "mistral-1"]);
   assert.equal(reservations.length, 2);
   assert.equal(audits.length, 2);
+  assert.equal(audits[0].attemptId, batch.batchId + ":1");
+  assert.equal(audits[0].documentSha256, batch.sha256);
+  assert.equal(Number.isSafeInteger(audits[0].recordedAt), true);
   assert.equal(result.status, "candidates_ready_for_review");
   assert.equal(result.selectedCredentialId, "mistral-1");
   assert.equal(result.candidates[0].verificationStatus, "unverified");
@@ -135,7 +138,8 @@ test("quota exhaustion may move only to the next independent candidate", async (
     reserveQuota: async ({ credentialId }) => credentialId === "gemini-1"
       ? { reserved: false, category: "quota_exhausted" } : reservation(),
     resolveSecret: async () => "synthetic-secret-value",
-    executeBatch: async input => { calls.push(input.credentialId); return success; }
+    executeBatch: async input => { calls.push(input.credentialId); return success; },
+    recordAttempt: async () => {}
   });
   assert.deepEqual(calls, ["mistral-1"]);
   assert.equal(result.status, "candidates_ready_for_review");
@@ -154,4 +158,23 @@ test("missing atomic quota adapter or authorization fails closed", async () => {
     resolveSecret: async () => "synthetic-secret-value",
     executeBatch: async () => success
   }), /EXECUTION_NOT_AUTHORIZED/);
+});
+
+test("attempt ledger persistence failure stops fallback before another provider is called", async () => {
+  let calls = 0, auditWrites = 0;
+  await assert.rejects(executePdfIntelligenceBatchWithFallback({
+    batch, runtimePlan: plan(), authorization,
+    reserveQuota: async () => reservation(),
+    resolveSecret: async () => "synthetic-secret-value",
+    executeBatch: async () => {
+      calls++;
+      return { status: "provider_request_blocked", category: "timeout", retryable: true };
+    },
+    recordAttempt: async () => {
+      auditWrites++;
+      throw new Error("LEDGER_UNAVAILABLE");
+    }
+  }), /LEDGER_UNAVAILABLE/);
+  assert.equal(calls, 1);
+  assert.equal(auditWrites, 1);
 });
