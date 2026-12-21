@@ -223,7 +223,7 @@ export async function executePdfIntelligenceBatchWithFallback({
         category: "PDF_INTELLIGENCE_OUTPUT_INVALID", retryable: false };
     }
 
-    const audit = compactAttempt(candidate, result, reservation, index + 1);
+    const audit = compactAttempt(batch, candidate, result, reservation, index + 1, now());
     attempts.push(audit);
     await recordAttempt(audit);
 
