@@ -50,7 +50,7 @@ def main(out):
       {"id":"synthetic-range-over-4mib-12-pages-v1","path":str(large),"timeoutMs":300000,"expectedPageCount":12,
        "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
        "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-12","text":"PAGE 12"}]}]}
-    (out/"parser-benchmark-manifest.json").write_text(json.dumps(manifest,indent=2)+"\\n",encoding="utf-8")
+    (out/"parser-benchmark-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     print(pdf)
     print(large)
 if __name__=="__main__": main(Path(sys.argv[1] if len(sys.argv)>1 else "artifacts/parser-fixtures").resolve())
