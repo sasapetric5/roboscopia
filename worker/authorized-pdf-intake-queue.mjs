@@ -68,6 +68,7 @@ export async function handleAuthorizedPdfIntakeQueue(batch, {
         modelId: typeof report.modelId === "string" ? report.modelId : null,
         documentSha256: typeof report.documentSha256 === "string" ? report.documentSha256 : null,
         candidateCount: Number.isSafeInteger(report.candidateCount) ? report.candidateCount : 0,
+        intelligenceBatchCount: Number.isSafeInteger(report.intelligenceBatchCount) ? report.intelligenceBatchCount : 0,
         reasonCodes: Array.isArray(result.handoff?.reasonCodes) ? result.handoff.reasonCodes.slice(0, 20) : [],
         generatedAt: now(), reportPersisted: result.persisted === true,
         publication: false, catalogMutation: false, factualVerification: false,
