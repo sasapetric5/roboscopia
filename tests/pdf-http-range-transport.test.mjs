@@ -100,12 +100,27 @@ test("rejects ignored ranges and cancels a full-response body", async () => {
   assert.deepEqual(transport.received, []);
 });
 
-test("rejects malformed, unaligned, overlapping and out-of-document ranges", async () => {
+test("routes invalid PDF.js ranges through the failure handler", async () => {
   const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
+  let failureCode = null;
+  transport.setFailureHandler(error => { failureCode = error.code; });
+
   await assert.rejects(transport.requestDataRange(1, 5),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
-  await assert.rejects(transport.requestDataRange(0, 9),
+  assert.equal(failureCode, "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+  await assert.rejects(transport.whenIdle(),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+});
+
+test("rejects malformed, unaligned, overlapping and out-of-document ranges", async () => {
+  const invalidRequests = [[1, 5], [0, 9], [0, 8]];
+  for (const [begin, end] of invalidRequests) {
+    const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
+    await assert.rejects(transport.requestDataRange(begin, end),
+      error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+  }
+
+  const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
   await transport.requestDataRange(0, 4);
   await assert.rejects(transport.requestDataRange(0, 8),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
@@ -118,7 +133,7 @@ test("requires a stable validator and enforces a cumulative byte budget", async 
   }), error => error.code === "PDF_RANGE_VALIDATOR_REQUIRED");
 
   const transport = createTransport(async (url, options) => {
-    const begin = Number(/bytes=(\d+)-/.exec(options.headers.range)[1]);
+    const begin = Number(/bytes=(\\d+)-/.exec(options.headers.range)[1]);
     return begin === 0
       ? rangeResponse(0, 4, 8, [37, 80, 68, 70])
       : rangeResponse(4, 8, 8, [45, 49, 46, 55]);
