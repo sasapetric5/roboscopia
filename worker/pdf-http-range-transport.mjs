@@ -58,7 +58,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
 
   class BoundedPdfHttpRangeTransport extends config.PDFDataRangeTransport {
     constructor() {
-      super(config.totalBytes, new Uint8Array(0), true);
+      super(config.totalBytes, new Uint8Array(0), false);
       this.failure = null;
       this.requestCount = 0;
       this.receivedBytes = 0;
@@ -70,6 +70,10 @@ export function createBoundedPdfHttpRangeTransport(options) {
       this.failureHandler = null;
       this.idleWaiters = [];
       this.controllers = new Set();
+    }
+
+    abort() {
+      this.#recordFailure(fail("PDF_RANGE_TRANSPORT_ABORTED"));
     }
 
     setFailureHandler(handler) {
