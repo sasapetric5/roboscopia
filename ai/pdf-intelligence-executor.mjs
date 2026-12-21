@@ -10,6 +10,7 @@ export async function executePdfIntelligenceBatch({
   authorization,
   resolveSecret,
   fetchImpl = globalThis.fetch,
+  timeoutMs,
   transport = executeProviderRequest
 } = {}) {
   if (typeof transport !== "function") throw new Error("PDF_INTELLIGENCE_TRANSPORT_REQUIRED");
@@ -18,7 +19,8 @@ export async function executePdfIntelligenceBatch({
     request,
     authorization: { ...authorization, taskFamilyApproved: authorization?.taskFamilyApproved === true },
     resolveSecret,
-    fetchImpl
+    fetchImpl,
+    ...(Number.isInteger(timeoutMs) ? { timeoutMs } : {})
   });
   if (!result?.ok || typeof result.text !== "string") {
     return Object.freeze({
