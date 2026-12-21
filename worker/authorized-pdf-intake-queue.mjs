@@ -30,6 +30,12 @@ export async function handleAuthorizedPdfIntakeQueue(batch, {
       });
       return true;
     },
+    persistIntelligenceBatch: async (batch, context) => {
+      await post(stub, "/job/pdf-intelligence-batch", {
+        jobId, claimVersion: context.claimVersion, batch,
+      });
+      return true;
+    },
   });
   for (const message of batch?.messages || []) {
     const body = message?.body;
