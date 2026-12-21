@@ -40,6 +40,10 @@ export default {
             rangeChunkSize: 65_536,
             maxTotalBytes: MAX_RANGE_FIXTURE_BYTES,
             fetchImpl: async (_url, options) => {
+              globalThis.__roboscopiaRangeProbeCount = (globalThis.__roboscopiaRangeProbeCount || 0) + 1;
+              if (globalThis.__roboscopiaRangeProbeCount <= 16) {
+                console.log("[pdf-range-probe] request", globalThis.__roboscopiaRangeProbeCount, options.headers.range);
+              }
               const match = /^bytes=(\d+)-(\d+)$/.exec(options.headers.range || "");
               if (!match || options.headers["if-range"] !== ETAG) {
                 return new Response(null, { status: 416 });
