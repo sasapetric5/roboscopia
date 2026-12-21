@@ -6,8 +6,11 @@ on:
     paths:
       - "tests/worker-pdf-parser-probe.mjs"
       - "tests/worker-pdfjs-text-extractor.test.mjs"
+      - "tests/pdf-http-range-transport.test.mjs"
       - "worker/package.json"
       - "worker/pdfjs-text-extractor.mjs"
+      - "worker/pdfjs-range-extractor.mjs"
+      - "worker/pdf-http-range-transport.mjs"
       - "worker/authorized-pdf-intake-executor.mjs"
       - "worker/authorized-pdf-intake-queue.mjs"
       - "adapters/pdf-intake-handoff.mjs"
@@ -76,6 +79,14 @@ jobs:
             --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-spec.pdf" \
             http://127.0.0.1:8787/extract > "$RUNNER_TEMP/worker-pdf-result.json"
           cat "$RUNNER_TEMP/worker-pdf-result.json"
+      - name: Extract the large synthetic PDF through PDF.js HTTP Range transport
+        run: |
+          test "$(wc -c < "$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-range-spec.pdf")" -gt 4194304
+          curl --silent --show-error --fail-with-body \\
+            -H "Content-Type: application/pdf" \\
+            --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-range-spec.pdf" \\
+            http://127.0.0.1:8787/extract-range > "$RUNNER_TEMP/worker-pdf-range-result.json"
+          cat "$RUNNER_TEMP/worker-pdf-range-result.json"
       - name: Assert page extraction and fail-closed policy flags
         env:
           RESULT_FILE: ${{ runner.temp }}/worker-pdf-result.json
@@ -100,13 +111,28 @@ jobs:
             catalogMutation: false,
             publication: false,
           });
+          const range = JSON.parse(fs.readFileSync(process.env.RESULT_FILE.replace("worker-pdf-result.json", "worker-pdf-range-result.json"), "utf8"));
+          assert.equal(range.ok, true, JSON.stringify(range));
+          assert.equal(range.parser, "pdfjs-serverless");
+          assert.equal(range.transport, "bounded-http-range");
+          assert.equal(range.pageCount, 12);
+          assert.ok(range.range.totalBytes > 4 * 1024 * 1024);
+          assert.ok(range.range.requestCount > 1);
+          assert.equal(range.policy.wholeDocumentSha256Verified, false);
+          assert.equal(range.policy.catalogMutation, false);
+          assert.equal(range.policy.publication, false);
+          assert.ok(range.text.includes("[PAGE 1]"));
+          assert.ok(range.text.includes("[PAGE 12]"));
           console.log(JSON.stringify({
             status: "passed",
             runtime: health.runtime,
             parser: result.parser,
-            pages: result.pageCount,
-            extractedCharacters: result.text.length,
-            publication: result.policy.publication,
+            baselinePages: result.pageCount,
+            rangePages: range.pageCount,
+            rangeBytes: range.range.totalBytes,
+            rangeRequests: range.range.requestCount,
+            wholeDocumentSha256Verified: range.policy.wholeDocumentSha256Verified,
+            publication: range.policy.publication,
           }, null, 2));
           NODE
       - name: Stop local Workerd runtime
