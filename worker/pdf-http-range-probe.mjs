@@ -67,9 +67,12 @@ export async function probePdfHttpRangeSupport(url, expectedHost, fetchImpl = fe
 
       const match = RANGE.exec(response.headers.get("content-range") || "");
       const totalBytes = match ? Number(match[1]) : NaN;
-      const contentLength = Number(response.headers.get("content-length"));
+      const rawContentLength = response.headers.get("content-length");
+      const contentLength = rawContentLength === null ? null : Number(rawContentLength);
+      const contentType = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
       if (!match || !Number.isSafeInteger(totalBytes) || totalBytes < 8 ||
-          (Number.isFinite(contentLength) && contentLength !== 1)) {
+          (contentLength !== null && contentLength !== 1) ||
+          (contentType && !["application/pdf", "application/octet-stream"].includes(contentType))) {
         await cancelBody(response);
         throw fail("PDF_RANGE_CONTENT_RANGE_INVALID");
       }
