@@ -38,7 +38,7 @@ test("connects the bounded transport to PDF.js range loading and extracts pages"
   let loadingOptions;
   let destroyed = false;
   const result = await extractPdfTextFromRanges(makeOptions(async (_url, request) => {
-    const begin = Number(/^bytes=(\\d+)-/.exec(request.headers.range)[1]);
+    const begin = Number(/^bytes=(\d+)-/.exec(request.headers.range)[1]);
     const end = begin + 4;
     return validResponse(begin, end, new Uint8Array([37, 80, 68, 70]));
   }), {
