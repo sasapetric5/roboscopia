@@ -2,7 +2,7 @@
 // The caller must first perform the one-byte capability probe and bind this
 // transport to that probe's exact URL, byte length and strong validator.
 const fail = code => Object.assign(new Error(code), { code });
-const CONTENT_RANGE = /^bytes (\\d+)-(\\d+)\\/(\\d+)$/i;
+const CONTENT_RANGE = /^bytes (\d+)-(\d+)\/(\d+)$/i;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 function cancel(response) {
@@ -31,7 +31,7 @@ function validateConfig(options) {
       typeof fetchImpl !== "function") {
     throw fail("PDF_RANGE_TRANSPORT_CONFIG_INVALID");
   }
-  const strongEtag = typeof etag === "string" && etag.length > 0 && !/^W\\//i.test(etag)
+  const strongEtag = typeof etag === "string" && etag.length > 0 && !/^W\//i.test(etag)
     ? etag : null;
   const modified = typeof lastModified === "string" && lastModified.length > 0
     ? lastModified : null;
