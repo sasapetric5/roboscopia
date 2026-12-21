@@ -43,8 +43,14 @@ function validateBaseAuthorization(authorization) {
   }
 }
 
-function compactAttempt(candidate, result, reservation, attemptNumber) {
+function compactAttempt(batch, candidate, result, reservation, attemptNumber, recordedAt) {
   return Object.freeze({
+    attemptId: batch.batchId + ":" + attemptNumber,
+    batchId: batch.batchId,
+    documentId: batch.documentId,
+    sourceId: batch.sourceId,
+    documentSha256: batch.sha256,
+    recordedAt,
     attemptNumber,
     credentialId: candidate.credentialId,
     providerId: candidate.providerId,
@@ -75,7 +81,7 @@ export async function executePdfIntelligenceBatchWithFallback({
   resolveSecret,
   fetchImpl,
   executeBatch,
-  recordAttempt = async () => {},
+  recordAttempt,
   now = () => Date.now()
 } = {}) {
   validatePlan(runtimePlan);
@@ -150,7 +156,7 @@ export async function executePdfIntelligenceBatchWithFallback({
         retryable: false,
         credentialMustPause: false
       };
-      const audit = compactAttempt(candidate, result, plain(reservation) ? reservation : {}, index + 1);
+      const audit = compactAttempt(batch, candidate, result, plain(reservation) ? reservation : {}, index + 1, now());
       attempts.push(audit);
       await recordAttempt(audit);
       // A quota miss may move to a genuinely independent provider; malformed
@@ -174,7 +180,7 @@ export async function executePdfIntelligenceBatchWithFallback({
     const remainingAfterReservation = deadlineMs - (now() - startedAt);
     if (!Number.isFinite(remainingAfterReservation) || remainingAfterReservation < 250) {
       const result = { status: "runtime_deadline_exceeded", category: "total_deadline_exceeded" };
-      const audit = compactAttempt(candidate, result, reservation, index + 1);
+      const audit = compactAttempt(batch, candidate, result, reservation, index + 1, now());
       attempts.push(audit);
       await recordAttempt(audit);
       return Object.freeze({
@@ -217,7 +223,7 @@ export async function executePdfIntelligenceBatchWithFallback({
         category: "PDF_INTELLIGENCE_OUTPUT_INVALID", retryable: false };
     }
 
-    const audit = compactAttempt(candidate, result, reservation, index + 1);
+    const audit = compactAttempt(batch, candidate, result, reservation, index + 1, now());
     attempts.push(audit);
     await recordAttempt(audit);
 

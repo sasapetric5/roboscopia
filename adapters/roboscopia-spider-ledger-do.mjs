@@ -55,6 +55,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       if (path === "/quota/provider-reserve") return await this.reserveProviderQuota(input);
+      if (path === "/pdf/provider-attempt") return await this.recordPdfProviderAttempt(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
   }
@@ -516,6 +517,66 @@ export class RoboscopiaSpiderLedgerDO {
         },
       } : {}),
     }, result.ok ? 200 : 409);
+  }
+
+
+  // A dedicated per-batch Durable Object stores compact PDF provider attempt
+  // receipts. It is deliberately separate from crawler and quota state.
+  async recordPdfProviderAttempt(input) {
+    const allowed = ["attemptId", "batchId", "documentId", "sourceId",
+      "documentSha256", "attemptNumber", "credentialId", "providerId",
+      "quotaGroup", "quotaReserved", "remainingRequests", "status",
+      "category", "retryable", "credentialMustPause", "recordedAt"];
+    const ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+    const STATUS = new Set(["quota_reservation_blocked", "runtime_deadline_exceeded",
+      "provider_request_blocked", "candidates_ready_for_review", "no_claims_found",
+      "intelligence_validation_failed", "execution_failed"]);
+    const CATEGORY = /^[a-z0-9][a-z0-9._-]{0,79}$/i;
+    if (!plain(input) ||
+        typeof input.attemptId !== "string" || !/^[A-Za-z0-9:._-]{1,200}$/.test(input.attemptId) ||
+        typeof input.batchId !== "string" || !/^[A-Za-z0-9:._-]{1,160}$/.test(input.batchId) ||
+        typeof input.documentId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$/.test(input.documentId) ||
+        typeof input.sourceId !== "string" || !/^src-\d{4,}$/.test(input.sourceId) ||
+        !/^[a-f0-9]{64}$/.test(input.documentSha256 || "") ||
+        !Number.isSafeInteger(input.attemptNumber) || input.attemptNumber < 1 || input.attemptNumber > 3 ||
+        !ID.test(input.credentialId || "") || !ID.test(input.providerId || "") || !ID.test(input.quotaGroup || "") ||
+        typeof input.quotaReserved !== "boolean" ||
+        !(input.remainingRequests === null || (Number.isSafeInteger(input.remainingRequests) && input.remainingRequests >= 0)) ||
+        !STATUS.has(input.status) ||
+        !(input.category === null || (typeof input.category === "string" && CATEGORY.test(input.category))) ||
+        typeof input.retryable !== "boolean" || typeof input.credentialMustPause !== "boolean" ||
+        !Number.isSafeInteger(input.recordedAt) || input.recordedAt < 0 ||
+        input.attemptId !== input.batchId + ":" + input.attemptNumber ||
+        Object.keys(input).some(key => !allowed.includes(key))) {
+      return fail("INVALID_PDF_PROVIDER_ATTEMPT");
+    }
+    const record = { schemaVersion: 1, ...input };
+    const encoded = JSON.stringify(record);
+    if (new TextEncoder().encode(encoded).byteLength > 4096) return fail("PDF_PROVIDER_ATTEMPT_TOO_LARGE", 413);
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfProviderAttempts") || {
+        schemaVersion: 1, batchId: input.batchId, documentId: input.documentId,
+        sourceId: input.sourceId, documentSha256: input.documentSha256, attempts: {},
+      };
+      if (current.batchId !== input.batchId || current.documentId !== input.documentId ||
+          current.sourceId !== input.sourceId || current.documentSha256 !== input.documentSha256) {
+        return { ok: false, code: "PDF_PROVIDER_ATTEMPT_SCOPE_CONFLICT" };
+      }
+      const previous = current.attempts[input.attemptId];
+      if (previous) {
+        return JSON.stringify(previous) === encoded
+          ? { ok: true, duplicate: true, record: previous }
+          : { ok: false, code: "PDF_PROVIDER_ATTEMPT_IDEMPOTENCY_CONFLICT" };
+      }
+      if (Object.keys(current.attempts).length >= 3) {
+        return { ok: false, code: "PDF_PROVIDER_ATTEMPT_LIMIT_EXCEEDED" };
+      }
+      const next = { ...current, attempts: { ...current.attempts, [input.attemptId]: record } };
+      await txn.put("pdfProviderAttempts", next);
+      return { ok: true, duplicate: false, record };
+    });
+    if (result.ok && !result.duplicate) await this.ctx.storage.setAlarm(input.recordedAt + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
   }
 
   async alarm() { await this.ctx.storage.deleteAll(); }
