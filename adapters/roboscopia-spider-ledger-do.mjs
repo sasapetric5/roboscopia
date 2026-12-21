@@ -536,7 +536,7 @@ export class RoboscopiaSpiderLedgerDO {
         typeof input.attemptId !== "string" || !/^[A-Za-z0-9:._-]{1,200}$/.test(input.attemptId) ||
         typeof input.batchId !== "string" || !/^[A-Za-z0-9:._-]{1,160}$/.test(input.batchId) ||
         typeof input.documentId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{1,127}$/.test(input.documentId) ||
-        typeof input.sourceId !== "string" || !/^src-\\d{4,}$/.test(input.sourceId) ||
+        typeof input.sourceId !== "string" || !/^src-\d{4,}$/.test(input.sourceId) ||
         !/^[a-f0-9]{64}$/.test(input.documentSha256 || "") ||
         !Number.isSafeInteger(input.attemptNumber) || input.attemptNumber < 1 || input.attemptNumber > 3 ||
         !ID.test(input.credentialId || "") || !ID.test(input.providerId || "") || !ID.test(input.quotaGroup || "") ||
