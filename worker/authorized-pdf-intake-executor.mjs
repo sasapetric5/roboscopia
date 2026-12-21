@@ -2,6 +2,7 @@ import { resolvePdfIntakeHandoff } from "../adapters/pdf-intake-handoff.mjs";
 import { evaluateRightsDecision } from "../scripts/rights-decision-engine.mjs";
 import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-core.mjs";
 import { extractPdfTextFromBytes, PDFJS_LIMITS } from "./pdfjs-text-extractor.mjs";
+import { buildPdfIntelligenceBatches } from "../ai/pdf-intelligence-batch-builder.mjs";
 
 const MAX_BYTES = PDFJS_LIMITS.maxPdfBytes;
 const TIMEOUT_MS = 20_000;
@@ -71,9 +72,10 @@ async function acquirePdf(url, expectedHost, fetchImpl) {
  */
 export function createWorkerAuthorizedPdfIntakeExecutor({
   sourceRegistry, documentRegistry, fetchImpl = fetch,
-  persistReport, parser = extractPdfTextFromBytes, now = () => new Date().toISOString(),
+  persistReport, persistIntelligenceBatch, parser = extractPdfTextFromBytes, now = () => new Date().toISOString(),
 } = {}) {
   if (typeof persistReport !== "function") throw new TypeError("PDF_REPORT_PERSISTENCE_REQUIRED");
+  if (typeof persistIntelligenceBatch !== "function") throw new TypeError("PDF_INTELLIGENCE_BATCH_PERSISTENCE_REQUIRED");
   return async (candidate, context = {}) => {
     const handoff = resolvePdfIntakeHandoff({ candidate, documentRegistry, sourceRegistry });
     if (handoff.status !== "ready_for_authorized_node_intake") {
@@ -120,6 +122,20 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
         extraction.candidates.length === 0 ? "PDF_NO_EVIDENCE_CANDIDATES" : "PDF_EVIDENCE_CANDIDATE_LIMIT_EXCEEDED",
       ] }, persisted: false };
     }
+    const intelligenceBatches = buildPdfIntelligenceBatches({
+      identity: {
+        jobId: context.jobId, sourceId: source.id, documentId: document.id,
+        documentSha256: actualSha256,
+      },
+      pages: parsed.pages,
+    });
+    for (const batch of intelligenceBatches) {
+      const stored = await persistIntelligenceBatch(batch, {
+        jobId: context.jobId, claimVersion: context.claimVersion,
+      });
+      if (stored !== true) throw fail("PDF_INTELLIGENCE_BATCH_PERSISTENCE_FAILED");
+    }
+
     const report = {
       schemaVersion: 1, jobId: context.jobId, claimVersion: context.claimVersion,
       sourceId: source.id, documentId: document.id, modelId: model.id,
@@ -145,6 +161,7 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
         documentId: document.id, modelId: model.id,
         documentSha256: actualSha256,
         candidateCount: extraction.candidates.length,
+        intelligenceBatchCount: intelligenceBatches.length,
         acquisition: { sha256: actualSha256 },
         binding: { candidateCount: extraction.candidates.length },
       },
