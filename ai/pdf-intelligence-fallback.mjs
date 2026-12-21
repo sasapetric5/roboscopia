@@ -45,6 +45,12 @@ function validateBaseAuthorization(authorization) {
 
 function compactAttempt(batch, candidate, result, reservation, attemptNumber, recordedAt) {
   return Object.freeze({
+    attemptId: batch.batchId + ":" + attemptNumber,
+    batchId: batch.batchId,
+    documentId: batch.documentId,
+    sourceId: batch.sourceId,
+    documentSha256: batch.sha256,
+    recordedAt,
     attemptNumber,
     credentialId: candidate.credentialId,
     providerId: candidate.providerId,
