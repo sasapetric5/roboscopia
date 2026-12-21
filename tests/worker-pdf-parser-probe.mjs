@@ -40,7 +40,7 @@ export default {
             rangeChunkSize: 65_536,
             maxTotalBytes: MAX_RANGE_FIXTURE_BYTES,
             fetchImpl: async (_url, options) => {
-              const match = /^bytes=(\\d+)-(\\d+)$/.exec(options.headers.range || "");
+              const match = /^bytes=(\d+)-(\d+)$/.exec(options.headers.range || "");
               if (!match || options.headers["if-range"] !== ETAG) {
                 return new Response(null, { status: 416 });
               }
