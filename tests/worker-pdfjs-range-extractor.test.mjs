@@ -52,6 +52,7 @@ test("connects the bounded transport to PDF.js range loading and extracts pages"
       loadingOptions = options;
       return {
         promise: (async () => {
+          await Promise.resolve();
           options.range.addRangeListener(() => {});
           assert.equal(options.range.ready, true);
           await options.range.requestDataRange(0, 4);
@@ -91,6 +92,7 @@ test("destroys the PDF.js loading task when a range response is ignored", async 
     PDFDataRangeTransportImpl: FakeRangeTransport,
     getDocumentImpl: options => ({
       promise: (async () => {
+        await Promise.resolve();
         options.range.addRangeListener(() => {});
         assert.equal(options.range.ready, true);
         await options.range.requestDataRange(0, 4);
