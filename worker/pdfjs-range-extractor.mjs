@@ -99,7 +99,7 @@ export async function extractPdfTextFromRanges(options, {
       transport: "bounded-http-range",
       pageCount: document.numPages,
       pages,
-      text: pages.map(page => "[PAGE " + page.pageNumber + "]\\n" + page.text).join("\\n\\n"),
+      text: pages.map(page => "[PAGE " + page.pageNumber + "]\n" + page.text).join("\n\n"),
       range: Object.freeze({
         requestCount: rangeTransport.requestCount,
         receivedBytes: rangeTransport.receivedBytes,
