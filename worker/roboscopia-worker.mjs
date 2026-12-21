@@ -7,6 +7,7 @@ import {
   createRoboscopiaDiscoveryExecutor, createRoboscopiaDiscoveryQueueHandler,
 } from "../adapters/roboscopia-worker-discovery-executor.mjs";
 import { RoboscopiaQuarantineStoreDO } from "./quarantine-store-do.mjs";
+import { handleAuthorizedPdfIntakeQueue } from "./authorized-pdf-intake-queue.mjs";
 import { verifyCloudflareAccessJwt, verifyQuarantineIngestSignature } from "./quarantine-auth.mjs";
 import { buildOwnerQuarantineList, ownerQuarantineControls, validateOwnerDecision } from "./quarantine-policy.mjs";
 import { quarantinePanelHtml } from "./quarantine-panel.mjs";
@@ -283,8 +284,13 @@ export default {
     if (batch.queue === "roboscopia-spider-dead-letter") return deadLetterHandler(batch, env);
     if (batch.queue === "roboscopia-spider-jobs") {
       const discoveryMessages = (batch.messages || []).filter(message => message.body?.kind === "discover");
-      const legacyMessages = (batch.messages || []).filter(message => message.body?.kind !== "discover");
+      const pdfIntakeMessages = (batch.messages || []).filter(message => message.body?.kind === "authorized_pdf_intake");
+      const legacyMessages = (batch.messages || []).filter(message =>
+        message.body?.kind !== "discover" && message.body?.kind !== "authorized_pdf_intake");
       if (discoveryMessages.length) await handleDiscoveryQueue({ messages: discoveryMessages }, env);
+      if (pdfIntakeMessages.length) await handleAuthorizedPdfIntakeQueue({ messages: pdfIntakeMessages }, {
+        env, sourceRegistry, documentRegistry: evidenceRegistry,
+      });
       for (const message of legacyMessages) {
         const attempts = Number.isSafeInteger(message.attempts) && message.attempts > 0 ? message.attempts : 1;
         message.retry({ delaySeconds: getRoboscopiaRetryDelaySeconds(attempts) });
