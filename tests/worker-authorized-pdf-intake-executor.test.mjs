@@ -44,6 +44,7 @@ test("complete authorized Worker path hashes, rechecks PROCESS, extracts page lo
     ...fixture, parser, persistIntelligenceBatch: async batch => { batches.push(batch); return true; }, now: () => "2026-12-20T00:00:00.000Z",
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf", "content-length": String(bytes.length) }),
     persistReport: async report => { persisted = report; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 3 });
   assert.equal(result.status, "bound_for_review");
@@ -121,6 +122,7 @@ test("empty extraction is held instead of completing an empty evidence report", 
     parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nNo technical values here" }], pageCount: 1 }),
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
   assert.equal(result.status, "held");
@@ -136,6 +138,7 @@ test("candidate count above the report budget is held without silently truncatin
     parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\n" + Array(101).fill("Payload: 5 kg").join("\n") }], pageCount: 1 }),
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 1 });
   assert.equal(result.status, "held");
