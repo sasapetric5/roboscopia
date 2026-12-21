@@ -54,6 +54,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intake-report") return await this.recordPdfIntakeReport(input);
       if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
+      if (path === "/quota/provider-reserve") return await this.reserveProviderQuota(input);
       return fail("NOT_FOUND", 404);
     } catch { return fail("LEDGER_UNAVAILABLE", 503); }
   }
@@ -447,6 +448,74 @@ export class RoboscopiaSpiderLedgerDO {
     });
     if (result.ok) await this.ctx.storage.setAlarm(input.now + QUOTA_TTL_MS);
     return json(result);
+  }
+
+
+  // Atomic, one-shot reservation for a PDF-intelligence provider attempt.
+  // The Durable Object is addressed by quotaGroup + UTC date so concurrent
+  // workers serialize against the same free-request budget.
+  async reserveProviderQuota(input) {
+    const allowed = ["credentialId", "providerId", "quotaGroup", "idempotencyKey",
+      "batchId", "dailyLimit", "now", "credentialReady", "freeUseConfirmed",
+      "modelBenchmarkPassed", "requestBudgetRemaining"];
+    const ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
+    if (!plain(input) ||
+        !ID.test(input.credentialId || "") || !ID.test(input.providerId || "") ||
+        !ID.test(input.quotaGroup || "") ||
+        typeof input.idempotencyKey !== "string" || !/^[A-Za-z0-9:._-]{1,200}$/.test(input.idempotencyKey) ||
+        typeof input.batchId !== "string" || !/^[A-Za-z0-9:._-]{1,160}$/.test(input.batchId) ||
+        !Number.isSafeInteger(input.dailyLimit) || input.dailyLimit < 1 || input.dailyLimit > 10_000 ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        input.credentialReady !== true || input.freeUseConfirmed !== true ||
+        input.modelBenchmarkPassed !== true || input.requestBudgetRemaining !== true ||
+        Object.keys(input).some(key => !allowed.includes(key))) {
+      return fail("INVALID_PROVIDER_QUOTA_RESERVATION");
+    }
+    const date = new Date(input.now).toISOString().slice(0, 10);
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("providerQuota") || {
+        schemaVersion: 1, quotaGroup: input.quotaGroup, date,
+        count: 0, reservations: {},
+      };
+      if (current.quotaGroup !== input.quotaGroup || current.date !== date) {
+        return { ok: false, code: "PROVIDER_QUOTA_SCOPE_MISMATCH" };
+      }
+      const previous = current.reservations[input.idempotencyKey];
+      if (previous) {
+        const same = previous.credentialId === input.credentialId &&
+          previous.providerId === input.providerId && previous.batchId === input.batchId;
+        return same
+          ? { ok: true, reserved: false, duplicate: true, category: "reservation_already_consumed",
+              remainingRequests: Math.max(0, input.dailyLimit - current.count) }
+          : { ok: false, code: "PROVIDER_QUOTA_IDEMPOTENCY_CONFLICT" };
+      }
+      if (current.count >= input.dailyLimit) {
+        return { ok: true, reserved: false, duplicate: false, category: "quota_exhausted",
+          remainingRequests: 0 };
+      }
+      const reservation = {
+        credentialId: input.credentialId, providerId: input.providerId,
+        batchId: input.batchId, reservedAt: input.now,
+      };
+      const next = {
+        ...current, count: current.count + 1,
+        reservations: { ...current.reservations, [input.idempotencyKey]: reservation },
+      };
+      await txn.put("providerQuota", next);
+      return { ok: true, reserved: true, duplicate: false,
+        remainingRequests: Math.max(0, input.dailyLimit - next.count) };
+    });
+    if (result.ok && result.reserved) await this.ctx.storage.setAlarm(input.now + QUOTA_TTL_MS);
+    return json({
+      ...result,
+      ...(result.reserved ? {
+        billingMode: "free", spendCeilingUsd: 0,
+        authorization: {
+          credentialReady: true, freeUseConfirmed: true,
+          modelBenchmarkPassed: true, requestBudgetRemaining: true,
+        },
+      } : {}),
+    }, result.ok ? 200 : 409);
   }
 
   async alarm() { await this.ctx.storage.deleteAll(); }
