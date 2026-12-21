@@ -69,6 +69,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
       this.intervals = [];
       this.failureHandler = null;
       this.idleWaiters = [];
+      this.controllers = new Set();
     }
 
     setFailureHandler(handler) {
@@ -119,6 +120,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
     #recordFailure(error) {
       if (!this.failure) {
         this.failure = error?.code ? error : fail("PDF_RANGE_TRANSPORT_FAILED");
+        for (const controller of this.controllers) controller.abort();
         for (const item of this.queue.splice(0)) {
           this.inflight.delete(item.key);
           item.reject(this.failure);
@@ -136,6 +138,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
         this.activeRequests += 1;
         this.activeBytes = (this.activeBytes || 0) + item.bytes;
         this.#fetchRange(item).then(data => {
+          if (this.failure) throw this.failure;
           this.receivedBytes += data.byteLength;
           this.completed.add(item.key);
           this.onDataRange(item.begin, data);
@@ -155,6 +158,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
 
     async #fetchRange(item) {
       const controller = new AbortController();
+      this.controllers.add(controller);
       const timer = setTimeout(() => controller.abort(), config.timeoutMs);
       try {
         const response = await config.fetchImpl(config.url, {
@@ -225,7 +229,10 @@ export function createBoundedPdfHttpRangeTransport(options) {
       } catch (error) {
         if (error?.name === "AbortError") throw fail("PDF_RANGE_REQUEST_TIMEOUT");
         throw error;
-      } finally { clearTimeout(timer); }
+      } finally {
+        clearTimeout(timer);
+        this.controllers.delete(controller);
+      }
     }
 
     async whenIdle() {
