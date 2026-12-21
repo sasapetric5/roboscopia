@@ -60,7 +60,7 @@ test("complete authorized Worker path hashes, rechecks PROCESS, extracts page lo
   assert.equal(persisted.policy.publication, false);
   assert.equal(batches.length, 1);
   assert.equal(batches[0].batchId, "fixture-pdf:p1-1");
-  assert.equal(batches[0].pages[0].text, "FixtureBot\\nPayload: 5 kg");
+  assert.equal(batches[0].pages[0].text, "FixtureBot\nPayload: 5 kg");
 });
 
 test("unapproved source rights are held before any network request", async () => {
@@ -81,7 +81,7 @@ test("cross-host redirects are rejected and no report is persisted", async () =>
   let persisted = false;
   const execute = createWorkerAuthorizedPdfIntakeExecutor({
     ...fixture, parser, fetchImpl: async () => response(null, 302, { location: "https://evil.example/file.pdf" }),
-    persistReport: async () => { persisted = true; return true; }, persistIntelligenceBatch: async () => true, persistIntelligenceBatch: async () => true,
+    persistReport: async () => { persisted = true; return true; }, persistIntelligenceBatch: async () => true,
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_UNSAFE_REDIRECT" });
   assert.equal(persisted, false);
@@ -95,6 +95,7 @@ test("SHA mismatch prevents parsing and persistence", async () => {
     ...fixture, parser: async () => { parsed = true; return { pages: [] }; },
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf" }),
     persistReport: async () => { persisted = true; return true; },
+    persistIntelligenceBatch: async () => true,
   });
   await assert.rejects(execute(fixture.candidate, { jobId, claimVersion: 1 }), { code: "PDF_SHA256_MISMATCH" });
   assert.equal(parsed, false);
