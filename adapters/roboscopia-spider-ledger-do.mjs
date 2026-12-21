@@ -337,7 +337,7 @@ export class RoboscopiaSpiderLedgerDO {
     const summary = input.summary;
     const summaryKeys = new Set([
       "schemaVersion", "jobId", "status", "sourceId", "documentId", "modelId",
-      "documentSha256", "candidateCount", "reasonCodes", "generatedAt",
+      "documentSha256", "candidateCount", "intelligenceBatchCount", "reasonCodes", "generatedAt",
       "reportPersisted", "publication", "catalogMutation", "factualVerification",
     ]);
     if (Object.keys(summary).some(key => !summaryKeys.has(key)) ||
@@ -348,6 +348,8 @@ export class RoboscopiaSpiderLedgerDO {
         (summary.modelId !== null && typeof summary.modelId !== "string") ||
         (summary.documentSha256 !== null && !/^[a-f0-9]{64}$/.test(summary.documentSha256)) ||
         !Number.isSafeInteger(summary.candidateCount) || summary.candidateCount < 0 || summary.candidateCount > 1000 ||
+        !Number.isSafeInteger(summary.intelligenceBatchCount) || summary.intelligenceBatchCount < 0 || summary.intelligenceBatchCount > 5 ||
+        (summary.status === "completed" && summary.intelligenceBatchCount < 1) ||
         !Array.isArray(summary.reasonCodes) || summary.reasonCodes.length > 20 ||
         summary.reasonCodes.some(code => typeof code !== "string" || !/^[A-Z0-9_]{2,80}$/.test(code)) ||
         typeof summary.generatedAt !== "string" || !Number.isFinite(Date.parse(summary.generatedAt)) ||
