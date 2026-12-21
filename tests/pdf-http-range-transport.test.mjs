@@ -50,7 +50,7 @@ test("requests one exact byte range and delivers it to PDF.js", async () => {
   await transport.whenIdle();
 
   assert.equal(transport.length, 8);
-  assert.equal(transport.progressiveDone, true);
+  assert.equal(transport.progressiveDone, false);
   assert.equal(request.url, "https://docs.example/manual.pdf");
   assert.equal(request.options.headers.range, "bytes=0-3");
   assert.equal(request.options.headers["if-range"], '"v1"');
