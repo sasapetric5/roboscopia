@@ -44,7 +44,6 @@ test("complete authorized Worker path hashes, rechecks PROCESS, extracts page lo
     ...fixture, parser, persistIntelligenceBatch: async batch => { batches.push(batch); return true; }, now: () => "2026-12-20T00:00:00.000Z",
     fetchImpl: async () => response(bytes, 200, { "content-type": "application/pdf", "content-length": String(bytes.length) }),
     persistReport: async report => { persisted = report; return true; },
-    persistIntelligenceBatch: async () => true,
   });
   const result = await execute(fixture.candidate, { jobId, claimVersion: 3 });
   assert.equal(result.status, "bound_for_review");
