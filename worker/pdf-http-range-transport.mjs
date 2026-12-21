@@ -211,7 +211,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
         try {
           while (offset < bytes.byteLength) {
             const part = await reader.read();
-            if (part.done || !(part.value instanceof Uint8Array) ||
+            if (part.done || !(part.value instanceof Uint8Array) || part.value.byteLength === 0 ||
                 part.value.byteLength > bytes.byteLength - offset) {
               await reader.cancel();
               throw fail("PDF_RANGE_BODY_LENGTH_INVALID");
