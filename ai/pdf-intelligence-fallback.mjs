@@ -172,7 +172,7 @@ export async function executePdfIntelligenceBatchWithFallback({
     }
 
     const remainingAfterReservation = deadlineMs - (now() - startedAt);
-    if (!Number.isFinite(remainingAfterReservation) || remainingAfterReservation <= 0) {
+    if (!Number.isFinite(remainingAfterReservation) || remainingAfterReservation < 250) {
       const result = { status: "runtime_deadline_exceeded", category: "total_deadline_exceeded" };
       const audit = compactAttempt(candidate, result, reservation, index + 1);
       attempts.push(audit);
