@@ -7,9 +7,14 @@ class FakeRangeTransport {
     this.length = length;
     this.initialData = initialData;
     this.progressiveDone = progressiveDone;
+    this.rangeListeners = [];
+    this.ready = false;
   }
-  transportReady(listener) { this.listener = listener; }
-  onDataRange(begin, chunk) { this.listener({ type: "range", begin, chunk }); }
+  addRangeListener(listener) { this.rangeListeners.push(listener); }
+  transportReady() { this.ready = true; }
+  onDataRange(begin, chunk) {
+    for (const listener of this.rangeListeners) listener(begin, chunk);
+  }
 }
 
 const validResponse = (begin, end, body, etag = '"v1"') => new Response(body, {
@@ -47,7 +52,8 @@ test("connects the bounded transport to PDF.js range loading and extracts pages"
       loadingOptions = options;
       return {
         promise: (async () => {
-          options.range.transportReady(() => {});
+          options.range.addRangeListener(() => {});
+          assert.equal(options.range.ready, true);
           await options.range.requestDataRange(0, 4);
           return {
             numPages: 1,
@@ -85,7 +91,8 @@ test("destroys the PDF.js loading task when a range response is ignored", async 
     PDFDataRangeTransportImpl: FakeRangeTransport,
     getDocumentImpl: options => ({
       promise: (async () => {
-        options.range.transportReady(() => {});
+        options.range.addRangeListener(() => {});
+        assert.equal(options.range.ready, true);
         await options.range.requestDataRange(0, 4);
         throw new Error("parser should not continue");
       })(),
