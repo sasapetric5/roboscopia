@@ -103,7 +103,8 @@ test("billing-required response stops fallback immediately", async () => {
       calls++;
       return { status: "provider_request_blocked", category: "billing_required",
         credentialMustPause: true, retryable: false };
-    }
+    },
+    recordAttempt: async () => {}
   });
   assert.equal(calls, 1);
   assert.equal(result.category, "billing_required");
@@ -119,7 +120,8 @@ test("invalid model output is not hidden by trying another provider", async () =
     executeBatch: async () => {
       calls++;
       throw new Error("PDF_INTELLIGENCE_LOCATOR_QUOTE_NOT_IN_SOURCE");
-    }
+    },
+    recordAttempt: async () => {}
   });
   assert.equal(calls, 1);
   assert.equal(result.status, "intelligence_validation_failed");
