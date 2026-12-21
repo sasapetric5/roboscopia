@@ -94,7 +94,7 @@ test("adapter binds reservations to quota-group Durable Object and trusted autho
   const adapter = createPdfProviderQuotaReservation({
     ledgerNamespace: {
       idFromName(name) { objectName = name; return name; },
-      get() { return { fetch: request => ledger.fetch(request) }; },
+      get() { return { fetch: (input, init) => ledger.fetch(new Request(input, init)) }; },
     },
     getCredentialAuthorization: async credentialId => {
       assert.equal(credentialId, "gemini-1");
@@ -119,7 +119,7 @@ test("adapter binds reservations to quota-group Durable Object and trusted autho
 test("adapter fails closed when dependencies or trusted authorization are unavailable", async () => {
   assert.throws(() => createPdfProviderQuotaReservation(), /DEPENDENCIES_REQUIRED/);
   const adapter = createPdfProviderQuotaReservation({
-    ledgerNamespace: { idFromName: name => name, get: () => ({ fetch: request => makeLedger().fetch(request) }) },
+    ledgerNamespace: { idFromName: name => name, get: () => ({ fetch: (input, init) => makeLedger().fetch(new Request(input, init)) }) },
     getCredentialAuthorization: async () => ({ credentialReady: false }),
     getDailyLimit: async () => 3,
     now: () => now,
