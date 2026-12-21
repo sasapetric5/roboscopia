@@ -2,7 +2,7 @@
 // The caller must first perform the one-byte capability probe and bind this
 // transport to that probe's exact URL, byte length and strong validator.
 const fail = code => Object.assign(new Error(code), { code });
-const CONTENT_RANGE = /^bytes (\d+)-(\d+)\/(\d+)$/i;
+const CONTENT_RANGE = /^bytes (\\d+)-(\\d+)\\/(\\d+)$/i;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 function cancel(response) {
@@ -31,7 +31,7 @@ function validateConfig(options) {
       typeof fetchImpl !== "function") {
     throw fail("PDF_RANGE_TRANSPORT_CONFIG_INVALID");
   }
-  const strongEtag = typeof etag === "string" && etag.length > 0 && !/^W\//i.test(etag)
+  const strongEtag = typeof etag === "string" && etag.length > 0 && !/^W\\//i.test(etag)
     ? etag : null;
   const modified = typeof lastModified === "string" && lastModified.length > 0
     ? lastModified : null;
@@ -90,7 +90,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
           begin % config.rangeChunkSize !== 0 ||
           end - begin > config.rangeChunkSize ||
           end !== Math.min(begin + config.rangeChunkSize, config.totalBytes)) {
-        return Promise.reject(fail("PDF_RANGE_REQUEST_BOUNDS_INVALID"));
+        return Promise.reject(this.#recordFailure(fail("PDF_RANGE_REQUEST_BOUNDS_INVALID")));
       }
       const key = begin + ":" + end;
       if (this.completed.has(key)) return Promise.resolve({ duplicate: true });
