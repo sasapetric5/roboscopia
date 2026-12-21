@@ -124,18 +124,7 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
   assert.equal(batchResult.batches.length, 1);
   assert.equal(batchResult.batches[0].batchId, "fixture-pdf:p1-1");
   assert.equal(batchResult.batches[0].sha256, digest);
-  assert.equal(batchResult.batches[0].pages[0].text, "FixtureBot\\nPayload: 5 kg");
+  assert.equal(batchResult.batches[0].pages[0].text, "FixtureBot\nPayload: 5 kg");
   assert.equal(batchResult.batches[0].publication, false);
 
-  const batchResponse = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intelligence-batches-get", {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jobId }),
-  }));
-  const batchResult = await batchResponse.json();
-  assert.equal(batchResult.ok, true);
-  assert.equal(batchResult.batches.length, 1);
-  assert.equal(batchResult.batches[0].batchId, "fixture-pdf:p1-1");
-  assert.equal(batchResult.batches[0].sha256, digest);
-  assert.equal(batchResult.batches[0].pages[0].text, "FixtureBot\\nPayload: 5 kg");
-  assert.equal(batchResult.batches[0].publication, false);
 });
