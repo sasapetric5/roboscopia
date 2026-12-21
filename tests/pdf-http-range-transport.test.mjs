@@ -133,7 +133,7 @@ test("requires a stable validator and enforces a cumulative byte budget", async 
   }), error => error.code === "PDF_RANGE_VALIDATOR_REQUIRED");
 
   const transport = createTransport(async (url, options) => {
-    const begin = Number(/bytes=(\\d+)-/.exec(options.headers.range)[1]);
+    const begin = Number(/bytes=(\d+)-/.exec(options.headers.range)[1]);
     return begin === 0
       ? rangeResponse(0, 4, 8, [37, 80, 68, 70])
       : rangeResponse(4, 8, 8, [45, 49, 46, 55]);
