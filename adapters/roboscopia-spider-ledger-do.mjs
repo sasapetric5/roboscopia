@@ -441,7 +441,7 @@ export class RoboscopiaSpiderLedgerDO {
         !/^src-\d{4,}$/.test(batch.sourceId || "") ||
         !/^[a-f0-9]{64}$/.test(batch.sha256 || "") ||
         !Number.isSafeInteger(batch.pageStart) || batch.pageStart < 1 ||
-        !Number.isSafeInteger(batch.pageEnd) || batch.pageEnd < batch.pageStart ||
+        !Number.isSafeInteger(batch.pageEnd) || batch.pageEnd < batch.pageStart || batch.pageEnd > 10 ||
         batch.pageEnd - batch.pageStart > 1 ||
         batch.batchId !== batch.documentId + ":p" + batch.pageStart + "-" + batch.pageEnd ||
         !Array.isArray(batch.pages) || batch.pages.length !== batch.pageEnd - batch.pageStart + 1 ||
