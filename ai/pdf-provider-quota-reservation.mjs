@@ -30,7 +30,9 @@ export function createPdfProviderQuotaReservation({
     }
     const authorization = await getCredentialAuthorization(input.credentialId);
     const dailyLimit = await getDailyLimit(input.credentialId);
-    if (!plain(authorization) || !Number.isSafeInteger(dailyLimit) || dailyLimit < 1) {
+    if (!plain(authorization) || !Number.isSafeInteger(dailyLimit) || dailyLimit < 1 ||
+        authorization.credentialReady !== true || authorization.freeUseConfirmed !== true ||
+        authorization.modelBenchmarkPassed !== true || authorization.requestBudgetRemaining !== true) {
       return { reserved: false, category: "FREE_QUOTA_NOT_CONFIRMED" };
     }
     const date = new Date(timestamp).toISOString().slice(0, 10);
