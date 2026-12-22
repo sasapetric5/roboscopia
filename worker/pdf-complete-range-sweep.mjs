@@ -101,7 +101,7 @@ export async function hashPdfByCompleteRangeSweep(options) {
           Number(match[2]) !== endExclusive - 1 ||
           Number(match[3]) !== config.totalBytes ||
           (contentLength !== null && contentLength !== expectedLength) ||
-          (contentType && !["application/pdf", "application/octet-stream"].includes(contentType)) ||
+          !["application/pdf", "application/octet-stream"].includes(contentType) ||
           !["", "identity"].includes(encoding) ||
           response.headers.get(config.validator.responseHeader) !== config.validator.value) {
         await cancel(response);
@@ -111,6 +111,7 @@ export async function hashPdfByCompleteRangeSweep(options) {
       const reader = response.body?.getReader();
       if (!reader) throw fail("PDF_SWEEP_BODY_MISSING");
       let rangeBytes = 0;
+      const pdfSignature = new Uint8Array(5);
       try {
         while (rangeBytes < expectedLength) {
           const part = await reader.read();
@@ -119,9 +120,15 @@ export async function hashPdfByCompleteRangeSweep(options) {
             await reader.cancel();
             throw fail("PDF_SWEEP_RANGE_BODY_LENGTH_INVALID");
           }
-          if (offset === 0 && rangeBytes === 0 && part.value[0] !== 0x25) {
-            await reader.cancel();
-            throw fail("PDF_SWEEP_PDF_SIGNATURE_INVALID");
+          if (offset === 0 && rangeBytes < 5) {
+            const signatureLength = Math.min(part.value.byteLength, 5 - rangeBytes);
+            pdfSignature.set(part.value.subarray(0, signatureLength), rangeBytes);
+            if (rangeBytes + signatureLength === 5 &&
+                (pdfSignature[0] !== 0x25 || pdfSignature[1] !== 0x50 ||
+                 pdfSignature[2] !== 0x44 || pdfSignature[3] !== 0x46 || pdfSignature[4] !== 0x2d)) {
+              await reader.cancel();
+              throw fail("PDF_SWEEP_PDF_SIGNATURE_INVALID");
+            }
           }
           hash.update(part.value);
           rangeBytes += part.value.byteLength;
