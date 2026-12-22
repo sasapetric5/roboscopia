@@ -560,7 +560,8 @@ export class RoboscopiaSpiderLedgerDO {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
-          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) {
+          !Number.isSafeInteger(current.leaseUntil) || stored.verifiedAt < current.updatedAt ||
+          stored.verifiedAt >= current.leaseUntil) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId ||
