@@ -4,7 +4,7 @@ import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-d
 
 const jobId = "123e4567-e89b-42d3-a456-426614174000";
 const jobId2 = "123e4567-e89b-42d3-a456-426614174001";
-const now = Date.parse("2026-12-05T12:00:00Z");
+const now = Date.now();
 
 function storage() {
   const values = new Map();
@@ -420,4 +420,38 @@ test("PDF integrity manifest rejects stale lease versions and malformed digests"
   assert.equal(reclaimed.claimVersion, 2);
   assert.equal(stale.status, 409);
   assert.equal(stale.code, "PDF_INTAKE_LEASE_LOST");
+});
+
+test("PDF intelligence batch rejects writes after the active claim lease expires", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const expiredAt = Date.now() - 3 * 60 * 1000;
+  await call(ledger, "/job/pdf-intake-enqueue", { ...pdfJob, now: expiredAt });
+  const claim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: expiredAt });
+  const batch = {
+    schemaVersion: 1, batchId: pdfJob.documentId + ":p1-1", jobId: pdfJob.jobId,
+    sourceId: pdfJob.sourceId, documentId: pdfJob.documentId, sha256: "d".repeat(64),
+    pageStart: 1, pageEnd: 1, pages: [{ pageNumber: 1, text: "Synthetic page text" }],
+    charCount: 19, factualVerification: false, catalogMutation: false, publication: false,
+  };
+  const rejected = await call(ledger, "/job/pdf-intelligence-batch", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, batch,
+  });
+  assert.equal(claim.claimed, true);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.code, "PDF_INTAKE_LEASE_LOST");
+});
+
+test("PDF integrity manifest rejects an expired lease even with an in-range caller timestamp", async () => {
+  const ledger = new RoboscopiaSpiderLedgerDO({ storage: storage() });
+  const expiredAt = Date.now() - 3 * 60 * 1000;
+  await call(ledger, "/job/pdf-intake-enqueue", { ...pdfJob, now: expiredAt });
+  const claim = await call(ledger, "/job/pdf-intake-claim", { jobId: pdfJob.jobId, now: expiredAt });
+  const manifest = pdfIntegrityManifest({ verifiedAt: expiredAt + 1 });
+  const rejected = await call(ledger, "/job/pdf-integrity-manifest", {
+    jobId: pdfJob.jobId, claimVersion: claim.claimVersion, manifest,
+  });
+  assert.equal(claim.claimed, true);
+  assert.equal(manifest.verifiedAt < claim.leaseUntil, true);
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.code, "PDF_INTAKE_LEASE_LOST");
 });
