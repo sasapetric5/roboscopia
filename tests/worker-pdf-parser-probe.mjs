@@ -53,6 +53,7 @@ export default {
               if (begin < 0 || end > bytes.byteLength || end <= begin) {
                 return new Response(null, { status: 416 });
               }
+              console.log("[pdf-range-probe] response", begin, end, end - begin);
               return new Response(bytes.slice(begin, end), {
                 status: 206,
                 headers: {
