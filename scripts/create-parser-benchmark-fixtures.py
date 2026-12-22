@@ -40,25 +40,27 @@ def main(out):
     # the xref contains the object, but no page or catalog references it.
     import re
     original=large.read_bytes()
-    startxref_matches=list(re.finditer(rb"startxref\\s+(\\d+)\\s+%%EOF",original))
+    startxref_matches=list(re.finditer(rb"startxref\s+(\d+)\s+%%EOF",original))
     if not startxref_matches:
         raise RuntimeError("RANGE_FIXTURE_STARTXREF_MISSING")
     previous_xref=int(startxref_matches[-1].group(1))
     trailer_start=original.rfind(b"trailer",0,startxref_matches[-1].start())
     trailer=original[trailer_start:startxref_matches[-1].start()]
-    size_match=re.search(rb"/Size\\s+(\\d+)",trailer)
-    root_match=re.search(rb"/Root\\s+(\\d+\\s+\\d+\\s+R)",trailer)
+    size_match=re.search(rb"/Size\s+(\d+)",trailer)
+    root_match=re.search(rb"/Root\s+(\d+\s+\d+\s+R)",trailer)
     if not size_match or not root_match:
         raise RuntimeError("RANGE_FIXTURE_TRAILER_INVALID")
     object_number=int(size_match.group(1))
     padding=b"x"*(5*1024*1024)
     with large.open("ab") as stream:
-        stream.write(("\\n"+str(object_number)+" 0 obj\\n<< /Length "+str(len(padding))+" >>\\nstream\\n").encode("ascii"))
+        object_offset=stream.tell()
+        stream.write(("\n"+str(object_number)+" 0 obj\n<< /Length "+str(len(padding))+" >>\nstream\n").encode("ascii"))
         stream.write(padding)
-        stream.write(b"\\nendstream\\nendobj\\n")
+        stream.write(b"\nendstream\nendobj\n")
         xref_offset=stream.tell()
-        stream.write(("xref\\n"+str(object_number)+" 1\\n"+str(stream.tell()-len(("xref\\n"+str(object_number)+" 1\\n").encode("ascii"))).zfill(10)+" 00000 n \\n").encode("ascii"))
-        stream.write(("trailer\\n<< /Size "+str(object_number+1)+" /Root "+root_match.group(1).decode("ascii")+" /Prev "+str(previous_xref)+" >>\\nstartxref\\n"+str(xref_offset)+"\\n%%EOF\\n").encode("ascii"))
+        xref_entry=f"{object_offset:010d} 00000 n \n"
+        stream.write(("xref\n"+str(object_number)+" 1\n"+xref_entry).encode("ascii"))
+        stream.write(("trailer\n<< /Size "+str(object_number+1)+" /Root "+root_match.group(1).decode("ascii")+" /Prev "+str(previous_xref)+" >>\nstartxref\n"+str(xref_offset)+"\n%%EOF\n").encode("ascii"))
     if large.stat().st_size <= 4*1024*1024:
         raise RuntimeError("RANGE_FIXTURE_NOT_LARGE_ENOUGH")
 
