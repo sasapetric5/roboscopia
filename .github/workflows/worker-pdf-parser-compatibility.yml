@@ -6,8 +6,12 @@ on:
     paths:
       - "tests/worker-pdf-parser-probe.mjs"
       - "tests/worker-pdfjs-text-extractor.test.mjs"
+      - "tests/pdf-http-range-transport.test.mjs"
+      - "tests/worker-pdfjs-range-extractor.test.mjs"
       - "worker/package.json"
       - "worker/pdfjs-text-extractor.mjs"
+      - "worker/pdfjs-range-extractor.mjs"
+      - "worker/pdf-http-range-transport.mjs"
       - "worker/authorized-pdf-intake-executor.mjs"
       - "worker/authorized-pdf-intake-queue.mjs"
       - "adapters/pdf-intake-handoff.mjs"
@@ -46,7 +50,7 @@ jobs:
       - name: Install the pinned Worker runtime dependency
         run: npm install --prefix worker --no-save --no-package-lock pdfjs-serverless@2.1.2
       - name: Test bounded PDF parser and authorized intake executor
-        run: node --test tests/worker-pdfjs-text-extractor.test.mjs tests/worker-authorized-pdf-intake-executor.test.mjs tests/worker-authorized-pdf-intake-queue.test.mjs
+        run: node --test tests/worker-pdfjs-text-extractor.test.mjs tests/worker-pdfjs-range-extractor.test.mjs tests/pdf-http-range-transport.test.mjs tests/worker-authorized-pdf-intake-executor.test.mjs tests/worker-authorized-pdf-intake-queue.test.mjs
       - name: Generate original synthetic PDF fixture
         run: |
           python -m pip install --disable-pip-version-check reportlab==5.1.0
@@ -76,6 +80,15 @@ jobs:
             --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-spec.pdf" \
             http://127.0.0.1:8787/extract > "$RUNNER_TEMP/worker-pdf-result.json"
           cat "$RUNNER_TEMP/worker-pdf-result.json"
+      - name: Extract the large synthetic PDF through PDF.js HTTP Range transport
+        run: |
+          test "$(wc -c < "$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-range-spec.pdf")" -gt 4194304
+          status=$(curl --silent --show-error -o "$RUNNER_TEMP/worker-pdf-range-result.json" -w "%{http_code}" \
+            -H "Content-Type: application/pdf" \
+            --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-range-spec.pdf" \
+            http://127.0.0.1:8787/extract-range)
+          cat "$RUNNER_TEMP/worker-pdf-range-result.json"
+          test "$status" = "200"
       - name: Assert page extraction and fail-closed policy flags
         env:
           RESULT_FILE: ${{ runner.temp }}/worker-pdf-result.json
@@ -100,15 +113,41 @@ jobs:
             catalogMutation: false,
             publication: false,
           });
+          const range = JSON.parse(fs.readFileSync(process.env.RESULT_FILE.replace("worker-pdf-result.json", "worker-pdf-range-result.json"), "utf8"));
+          assert.equal(range.ok, true, JSON.stringify(range));
+          assert.equal(range.parser, "pdfjs-serverless");
+          assert.equal(range.transport, "bounded-http-range");
+          assert.equal(range.pageCount, 12);
+          assert.ok(range.range.totalBytes > 4 * 1024 * 1024);
+          assert.ok(range.range.requestCount > 1);
+          assert.equal(range.policy.wholeDocumentSha256Verified, false);
+          assert.equal(range.policy.catalogMutation, false);
+          assert.equal(range.policy.publication, false);
+          assert.ok(range.text.includes("[PAGE 1]"));
+          assert.ok(range.text.includes("[PAGE 12]"));
           console.log(JSON.stringify({
             status: "passed",
             runtime: health.runtime,
             parser: result.parser,
-            pages: result.pageCount,
-            extractedCharacters: result.text.length,
-            publication: result.policy.publication,
+            baselinePages: result.pageCount,
+            rangePages: range.pageCount,
+            rangeBytes: range.range.totalBytes,
+            rangeRequests: range.range.requestCount,
+            wholeDocumentSha256Verified: range.policy.wholeDocumentSha256Verified,
+            publication: range.policy.publication,
           }, null, 2));
           NODE
+      - name: Print Workerd diagnostics
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/worker-pdf-range-result.json" ]; then
+            echo "Range extraction response:"
+            cat "$RUNNER_TEMP/worker-pdf-range-result.json"
+          fi
+          if [ -f "$RUNNER_TEMP/wrangler-pdf-probe.log" ]; then
+            echo "Workerd runtime log:"
+            tail -n 160 "$RUNNER_TEMP/wrangler-pdf-probe.log"
+          fi
       - name: Stop local Workerd runtime
         if: always()
         run: |

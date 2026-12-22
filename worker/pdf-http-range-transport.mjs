@@ -58,7 +58,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
 
   class BoundedPdfHttpRangeTransport extends config.PDFDataRangeTransport {
     constructor() {
-      super(config.totalBytes, new Uint8Array(0), true);
+      super(config.totalBytes, new Uint8Array(0), false);
       this.failure = null;
       this.requestCount = 0;
       this.receivedBytes = 0;
@@ -70,6 +70,10 @@ export function createBoundedPdfHttpRangeTransport(options) {
       this.failureHandler = null;
       this.idleWaiters = [];
       this.controllers = new Set();
+    }
+
+    abort() {
+      this.#recordFailure(fail("PDF_RANGE_TRANSPORT_ABORTED"));
     }
 
     setFailureHandler(handler) {
@@ -86,7 +90,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
           begin % config.rangeChunkSize !== 0 ||
           end - begin > config.rangeChunkSize ||
           end !== Math.min(begin + config.rangeChunkSize, config.totalBytes)) {
-        return Promise.reject(fail("PDF_RANGE_REQUEST_BOUNDS_INVALID"));
+        return Promise.reject(this.#recordFailure(fail("PDF_RANGE_REQUEST_BOUNDS_INVALID")));
       }
       const key = begin + ":" + end;
       if (this.completed.has(key)) return Promise.resolve({ duplicate: true });
@@ -141,6 +145,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
           if (this.failure) throw this.failure;
           this.receivedBytes += data.byteLength;
           this.completed.add(item.key);
+          console.log("[pdf-range-transport] deliver", item.begin, data.byteLength);
           this.onDataRange(item.begin, data);
           item.resolve({ duplicate: false, bytes: data.byteLength });
         }).catch(error => {
@@ -161,6 +166,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
       this.controllers.add(controller);
       const timer = setTimeout(() => controller.abort(), config.timeoutMs);
       try {
+        console.log("[pdf-range-transport] fetch-start", item.begin, item.end);
         const response = await config.fetchImpl(config.url, {
           method: "GET",
           redirect: "manual",
@@ -173,6 +179,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
             "user-agent": "ROBOSCOPIA-ResearchBot/1.0",
           },
         });
+        console.log("[pdf-range-transport] fetch-response", item.begin, response.status);
         if (REDIRECTS.has(response.status)) {
           await cancel(response);
           throw fail("PDF_RANGE_REDIRECT_REJECTED");
@@ -204,6 +211,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
           await cancel(response);
           throw fail("PDF_RANGE_RESPONSE_VALIDATION_FAILED");
         }
+        console.log("[pdf-range-transport] response-validated", item.begin);
         const reader = response.body?.getReader();
         if (!reader) throw fail("PDF_RANGE_BODY_MISSING");
         const bytes = new Uint8Array(item.end - item.begin);
@@ -211,6 +219,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
         try {
           while (offset < bytes.byteLength) {
             const part = await reader.read();
+            console.log("[pdf-range-transport] body-read", item.begin, part.done, part.value?.byteLength || 0);
             if (part.done || !(part.value instanceof Uint8Array) || part.value.byteLength === 0 ||
                 part.value.byteLength > bytes.byteLength - offset) {
               await reader.cancel();
@@ -220,6 +229,7 @@ export function createBoundedPdfHttpRangeTransport(options) {
             offset += part.value.byteLength;
           }
           const tail = await reader.read();
+          console.log("[pdf-range-transport] body-tail", item.begin, tail.done, tail.value?.byteLength || 0);
           if (!tail.done) {
             await reader.cancel();
             throw fail("PDF_RANGE_BODY_OVERFLOW");

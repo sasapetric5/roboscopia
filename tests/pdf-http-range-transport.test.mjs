@@ -50,7 +50,7 @@ test("requests one exact byte range and delivers it to PDF.js", async () => {
   await transport.whenIdle();
 
   assert.equal(transport.length, 8);
-  assert.equal(transport.progressiveDone, true);
+  assert.equal(transport.progressiveDone, false);
   assert.equal(request.url, "https://docs.example/manual.pdf");
   assert.equal(request.options.headers.range, "bytes=0-3");
   assert.equal(request.options.headers["if-range"], '"v1"');
@@ -100,12 +100,27 @@ test("rejects ignored ranges and cancels a full-response body", async () => {
   assert.deepEqual(transport.received, []);
 });
 
-test("rejects malformed, unaligned, overlapping and out-of-document ranges", async () => {
+test("routes invalid PDF.js ranges through the failure handler", async () => {
   const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
+  let failureCode = null;
+  transport.setFailureHandler(error => { failureCode = error.code; });
+
   await assert.rejects(transport.requestDataRange(1, 5),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
-  await assert.rejects(transport.requestDataRange(0, 9),
+  assert.equal(failureCode, "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+  await assert.rejects(transport.whenIdle(),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+});
+
+test("rejects malformed, unaligned, overlapping and out-of-document ranges", async () => {
+  const invalidRequests = [[1, 5], [0, 9], [0, 8]];
+  for (const [begin, end] of invalidRequests) {
+    const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
+    await assert.rejects(transport.requestDataRange(begin, end),
+      error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
+  }
+
+  const transport = createTransport(async () => rangeResponse(0, 4, 8, [37, 80, 68, 70]));
   await transport.requestDataRange(0, 4);
   await assert.rejects(transport.requestDataRange(0, 8),
     error => error.code === "PDF_RANGE_REQUEST_BOUNDS_INVALID");
