@@ -118,6 +118,17 @@ test("publication rights report with future review timestamp is quarantined", as
   assert.equal(result.publicationActionPerformed, false);
 });
 
+test("publication rights report cannot be detached from the candidate record hash", async () => {
+  const { candidate, evidencePackage } = await fixture();
+  candidate.publicationRightsReport = publicationRightsReport(evidencePackage);
+  candidate.candidateRecord.documentSha256 = "0".repeat(64);
+  const result = evaluate(candidate);
+
+  assert.equal(result.publicationRightsAssessment.status, "quarantine");
+  assert.equal(result.readiness.gates.find(item => item.name === "publication_rights").status, "quarantine");
+  assert.equal(result.readiness.publishEligible, false);
+});
+
 test("publication rights decision cannot be reused for another source, document or license evidence", async () => {
   for (const mutate of [
     report => { report.sourceId = "src-other"; },

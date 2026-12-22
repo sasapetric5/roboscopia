@@ -19,7 +19,7 @@ The report must bind all of the following:
 
 - `reviewStatus: "verified"`
 - `operation: "PUBLIC_DISPLAY"`
-- exact package `sourceId`, `documentId`, and document `documentSha256`
+- exact package `sourceId`, `documentId`, and document `documentSha256`, also matching the candidate record's source ID and document hash
 - non-empty `reviewedBy`, valid `reviewedAt` not later than the pilot timestamp,
   and a non-empty `evidenceLocator`
 - an `APPROVED` `PUBLIC_DISPLAY` decision whose source, document, license ID,
@@ -39,8 +39,8 @@ action and does not mutate the catalog.
 2. A separate exact-document review can satisfy only the publication-rights
    gate; other missing gates still prevent readiness.
 3. Document hash mismatch and future-dated review quarantine the gate.
-4. Source, document, license, evidence hash, and decision-status substitutions
-   are rejected.
+4. Source, document, candidate-record hash, license, evidence hash, and
+   decision-status substitutions are rejected.
 
 This report contract records the independently reviewed decision; it does not
 manufacture rights or infer permissions from a license label.

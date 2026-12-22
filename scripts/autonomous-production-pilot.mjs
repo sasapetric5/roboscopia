@@ -19,7 +19,7 @@ function pendingGates(reason) {
   }]));
 }
 
-function evaluateScopedPublicationRights({ report, evidencePackage, now }) {
+function evaluateScopedPublicationRights({ report, evidencePackage, candidateRecord, now }) {
   if (!evidencePackage) return null;
   if (!report) return {
     status: "needs_verification",
@@ -39,6 +39,9 @@ function evaluateScopedPublicationRights({ report, evidencePackage, now }) {
     typeof report.documentSha256 === "string" &&
     /^[a-f0-9]{64}$/i.test(report.documentSha256) &&
     report.documentSha256.toLowerCase() === String(document.sha256 ?? "").toLowerCase() &&
+    candidateRecord?.sourceId === document.sourceId &&
+    typeof candidateRecord?.documentSha256 === "string" &&
+    candidateRecord.documentSha256.toLowerCase() === String(document.sha256 ?? "").toLowerCase() &&
     typeof report.reviewedBy === "string" && report.reviewedBy.trim().length > 0 &&
     typeof reviewedAt === "string" && Number.isFinite(Date.parse(reviewedAt)) &&
     Date.parse(reviewedAt) <= Date.parse(now) &&
@@ -163,6 +166,7 @@ export function evaluateAutonomousProductionPilot({
         publicationRightsAssessment = evaluateScopedPublicationRights({
           report: input.publicationRightsReport,
           evidencePackage: input.evidencePackage,
+          candidateRecord: record,
           now: generatedAt
         });
         gates.gates.publication_rights = publicationRightsAssessment;
