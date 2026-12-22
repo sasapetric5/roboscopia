@@ -11,8 +11,12 @@ class FakeRangeTransport {
     this.ready = false;
   }
   addRangeListener(listener) { this.rangeListeners.push(listener); }
-  transportReady() { this.ready = true; }
+  transportReady(listener) {
+    this.ready = true;
+    this.listener = listener;
+  }
   onDataRange(begin, chunk) {
+    if (typeof this.listener === "function") this.listener({ type: "range", begin, chunk });
     for (const listener of this.rangeListeners) listener(begin, chunk);
   }
 }
@@ -53,6 +57,7 @@ test("connects the bounded transport to PDF.js range loading and extracts pages"
       return {
         promise: (async () => {
           await Promise.resolve();
+          options.range.transportReady(() => {});
           options.range.addRangeListener(() => {});
           assert.equal(options.range.ready, true);
           await options.range.requestDataRange(0, 4);
