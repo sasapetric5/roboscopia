@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { bindAcquisitionToExtraction } from "../scripts/evidence-acquisition-extraction-adapter.mjs";
 
 test("evidence source registry contains manufacturer-primary records including the integrated PAROL6 document", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
@@ -190,6 +191,13 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.localDocument.sourceCaptureMethod, "user_supplied_library_copy");
     assert.ok(Number.isFinite(Date.parse(report.localDocument.processedAt)));
     assert.equal(report.source.sourceId, "src-0003");
+    assert.equal(report.extraction.document.documentId, "unitree-go2-product-page");
+    const binding = bindAcquisitionToExtraction({ acquisitionReport: report });
+    assert.equal(binding.status, "bound_for_review");
+    assert.equal(binding.candidateCounts.boundForReview, report.extraction.candidates.length);
+    assert.equal(binding.candidateCounts.quarantined, 0);
+    assert.equal(binding.policy.publicationEligible, false);
+    assert.equal(binding.policy.automaticApproval, false);
     assert.equal(report.rightsReview.processingPermitted, true);
     assert.equal(report.rightsReview.redistribution, "unknown");
     assert.equal(report.verification.factualVerification, "not_performed");
