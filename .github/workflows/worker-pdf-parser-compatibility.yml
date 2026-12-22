@@ -130,7 +130,7 @@ jobs:
           assert.ok(authorized.report.candidateCount > 0);
           assert.equal(authorized.batchCount, 5);
           assert.equal(authorized.report.policy.reviewStatus, "extracted_unverified");
-          assert.equal(authorized.report.manifestCoverageComplete, true);
+          assert.equal(authorized.manifest.coverageComplete, true);
           assert.equal(authorized.report.documentSha256, authorized.manifest.sha256);
           assert.ok(authorized.manifest.byteLength > 4 * 1024 * 1024);
           assert.ok(authorized.manifest.rangeCount > 1);
