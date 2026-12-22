@@ -112,4 +112,18 @@ def main(out):
     (out/"parser-benchmark-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     print(pdf)
     print(large)
+if __name__=="__main__": main(Path(sys.argv[1] if len(sys.argv)>1 else "artifacts/parser-fixtures").resolve())    manifest={"schemaVersion":"1.2.0","fixtures":[
+      {"id":"synthetic-spec-table-v1","path":str(pdf),"timeoutMs":300000,"expectedPageCount":2,
+       "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
+       "expectedEvidence":[{"id":"model","text":"Model identity: Spot"},{"id":"payload","text":"Maximum payload 14 kg"},{"id":"speed","text":"Maximum speed 1.6 m/s"},{"id":"mass","text":"Mass with battery 33.8 kg"},{"id":"battery","text":"Battery capacity 564 Wh"}],
+       "expectedTableRows":[["Maximum payload","14","kg"],["Maximum speed","1.6","m/s"],["Mass with battery","33.8","kg"],["Battery capacity","564","Wh"]]},
+      {"id":"synthetic-range-over-4mib-12-pages-v1","path":str(large),"timeoutMs":300000,"expectedPageCount":12,
+       "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
+       "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-12","text":"PAGE 12"}]},
+      {"id":"synthetic-authorized-range-over-4mib-10-pages-v1","path":str(authorized),"timeoutMs":300000,"expectedPageCount":10,
+       "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
+       "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-10","text":"PAGE 10"}]}]}
+    (out/"parser-benchmark-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
+    print(pdf)
+    print(large)
 if __name__=="__main__": main(Path(sys.argv[1] if len(sys.argv)>1 else "artifacts/parser-fixtures").resolve())

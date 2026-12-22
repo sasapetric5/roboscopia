@@ -92,10 +92,7 @@ jobs:
       - name: Exercise authorized large-PDF intake in Workerd
         run: |
           test "$(wc -c < "$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-authorized-range-spec.pdf")" -gt 4194304
-          status=$(curl --silent --show-error -o "$RUNNER_TEMP/worker-pdf-authorized-range-result.json" -w "%{http_code}" \\
-            -H "Content-Type: application/pdf" \\
-            --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-authorized-range-spec.pdf" \\
-            http://127.0.0.1:8787/intake-range)
+          status=$(curl --silent --show-error -o "$RUNNER_TEMP/worker-pdf-authorized-range-result.json" -w "%{http_code}" -H "Content-Type: application/pdf" --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-authorized-range-spec.pdf" http://127.0.0.1:8787/intake-range)
           cat "$RUNNER_TEMP/worker-pdf-authorized-range-result.json"
           test "$status" = "200"
       - name: Assert page extraction and fail-closed policy flags

@@ -69,7 +69,7 @@ export default {
           sourceRegistry, documentRegistry,
           fetchImpl: async (_sourceUrl, options = {}) => {
             const range = options.headers?.range;
-            const match = /^bytes=(\\d+)-(\\d+)$/.exec(range || "");
+            const match = /^bytes=(\d+)-(\d+)$/.exec(range || "");
             if (!match || (options.headers?.["if-range"] && options.headers["if-range"] !== ETAG)) {
               return new Response(null, { status: 416 });
             }
