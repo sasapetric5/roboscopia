@@ -1,6 +1,7 @@
 import { extractPdfTextFromBytes } from "../worker/pdfjs-text-extractor.mjs";
 import { extractPdfTextFromRanges } from "../worker/pdfjs-range-extractor.mjs";
 import { executeWithPdfRangeIntegrity } from "../worker/pdf-range-intake-integration.mjs";
+import { createWorkerAuthorizedPdfIntakeExecutor } from "../worker/authorized-pdf-intake-executor.mjs";
 
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 const MAX_RANGE_FIXTURE_BYTES = 32 * 1024 * 1024;
@@ -63,47 +64,55 @@ export default {
         };
         const documentRegistry = { sources: [document] };
         let manifest = null;
+        let persistedReport = null;
+        const persistedBatches = [];
+        let rangeDetails = null;
+        const fetchImpl = async (_sourceUrl, options = {}) => {
+          const match = /^bytes=(\d+)-(\d+)$/.exec(options.headers?.range || "");
+          if (!match || (options.headers?.["if-range"] && options.headers["if-range"] !== ETAG)) {
+            return new Response(null, { status: 416 });
+          }
+          const begin = Number(match[1]);
+          const end = Number(match[2]) + 1;
+          if (begin < 0 || end > bytes.byteLength || end <= begin) {
+            return new Response(null, { status: 416 });
+          }
+          return new Response(bytes.slice(begin, end), {
+            status: 206,
+            headers: {
+              "content-range": "bytes " + begin + "-" + (end - 1) + "/" + bytes.byteLength,
+              "content-length": String(end - begin),
+              "content-type": "application/pdf", etag: ETAG,
+            },
+          });
+        };
+        const executor = createWorkerAuthorizedPdfIntakeExecutor({
+          sourceRegistry, documentRegistry, fetchImpl,
+          persistReport: async report => { persistedReport = report; return true; },
+          persistIntelligenceBatch: async batch => { persistedBatches.push(batch); return true; },
+          now: () => "2026-12-22T00:00:00.000Z",
+        });
         const result = await executeWithPdfRangeIntegrity({
           candidate: { url: downloadUrl, sourceId: source.id, robotsAllowed: true },
           context: { jobId: "123e4567-e89b-12d3-a456-426614174099", claimVersion: 1 },
-          sourceRegistry, documentRegistry,
-          fetchImpl: async (_sourceUrl, options = {}) => {
-            const range = options.headers?.range;
-            const match = /^bytes=(\d+)-(\d+)$/.exec(range || "");
-            if (!match || (options.headers?.["if-range"] && options.headers["if-range"] !== ETAG)) {
-              return new Response(null, { status: 416 });
-            }
-            const begin = Number(match[1]);
-            const end = Number(match[2]) + 1;
-            if (begin < 0 || end > bytes.byteLength || end <= begin) {
-              return new Response(null, { status: 416 });
-            }
-            return new Response(bytes.slice(begin, end), {
-              status: 206,
-              headers: {
-                "content-range": "bytes " + begin + "-" + (end - 1) + "/" + bytes.byteLength,
-                "content-length": String(end - begin),
-                "content-type": "application/pdf", etag: ETAG,
-              },
-            });
-          },
+          sourceRegistry, documentRegistry, fetchImpl,
           getIntegrityManifest: async () => manifest,
           persistIntegrityManifest: async value => { manifest = value; return true; },
-          executeBoundedIntake: async (_candidate, context) => ({
-            status: "bound_for_review", persisted: true,
-            report: {
-              documentSha256: context.verifiedRange.manifest.sha256,
-              pageCount: context.verifiedRange.parsed.pageCount,
-              rangeRequests: context.verifiedRange.parsed.range.requestCount,
-              parser: context.verifiedRange.parsed.parser,
-              transport: context.verifiedRange.parsed.transport,
-              manifestCoverageComplete: context.verifiedRange.manifest.coverageComplete,
-            },
-          }),
+          now: () => "2026-12-22T00:00:00.000Z",
+          executeBoundedIntake: async (candidate, context) => {
+            rangeDetails = context.verifiedRange.parsed;
+            return executor(candidate, context);
+          },
         });
         return Response.json({
-          ok: true, status: result.status, persisted: result.persisted,
-          report: result.report, manifest: {
+          ok: result.status === "bound_for_review" && result.persisted === true &&
+            persistedReport !== null && persistedBatches.length > 0,
+          status: result.status, persisted: result.persisted,
+          report: persistedReport ? {
+            ...persistedReport, parser: rangeDetails?.parser, transport: rangeDetails?.transport,
+          } : null,
+          batchCount: persistedBatches.length,
+          manifest: {
             sha256: manifest?.sha256, byteLength: manifest?.totalBytes,
             rangeCount: manifest?.rangeCount, coverageComplete: manifest?.coverageComplete,
           },

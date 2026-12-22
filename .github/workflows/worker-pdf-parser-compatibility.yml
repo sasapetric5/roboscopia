@@ -127,6 +127,9 @@ jobs:
           assert.equal(authorized.report.parser, "pdfjs-serverless");
           assert.equal(authorized.report.transport, "bounded-http-range");
           assert.equal(authorized.report.pageCount, 10);
+          assert.ok(authorized.report.candidateCount > 0);
+          assert.equal(authorized.batchCount, 5);
+          assert.equal(authorized.report.policy.reviewStatus, "extracted_unverified");
           assert.equal(authorized.report.manifestCoverageComplete, true);
           assert.equal(authorized.report.documentSha256, authorized.manifest.sha256);
           assert.ok(authorized.manifest.byteLength > 4 * 1024 * 1024);
