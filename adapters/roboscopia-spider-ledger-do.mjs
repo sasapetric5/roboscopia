@@ -56,6 +56,7 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intelligence-batch") return await this.recordPdfIntelligenceBatch(input);
       if (path === "/job/pdf-intelligence-batches-get") return await this.getPdfIntelligenceBatches(input);
       if (path === "/job/pdf-integrity-manifest") return await this.recordPdfIntegrityManifest(input);
+      if (path === "/job/pdf-integrity-manifest-get") return await this.getPdfIntegrityManifest(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       if (path === "/quota/provider-reserve") return await this.reserveProviderQuota(input);
       if (path === "/pdf/provider-attempt") return await this.recordPdfProviderAttempt(input);
@@ -472,7 +473,8 @@ export class RoboscopiaSpiderLedgerDO {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
-          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) {
+          !Number.isSafeInteger(current.leaseUntil) || stored.verifiedAt < current.updatedAt ||
+          stored.verifiedAt >= current.leaseUntil) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId) {
@@ -573,6 +575,14 @@ export class RoboscopiaSpiderLedgerDO {
       return { ok: true, duplicate: false, manifest: stored };
     });
     return json(result, result.ok ? 200 : 409);
+  }
+
+  async getPdfIntegrityManifest(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PDF_INTEGRITY_MANIFEST_QUERY");
+    const current = await this.ctx.storage.get("pdfIntakeJob");
+    if (!current || current.jobId !== input.jobId) return json({ ok: true, manifest: null });
+    return json({ ok: true, manifest: (await this.ctx.storage.get("pdfIntegrityManifest")) ?? null });
   }
 
   async claimQuota(input) {
