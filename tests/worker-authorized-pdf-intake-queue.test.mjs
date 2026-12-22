@@ -203,3 +203,140 @@ test("Worker queue rejects a representation change between Range hashing and bou
   assert.equal(manifest.manifest.sha256, digest);
   assert.equal(manifest.manifest.validator, '"fixture-rev-1"');
 });
+
+
+test("Worker queue parses a >4 MiB PDF through the hash-bound Range path without whole-file buffering", async () => {
+  const largeBytes = new Uint8Array(4 * 1024 * 1024 + 131_072);
+  largeBytes.set(new TextEncoder().encode("%PDF-1.7"));
+  for (let i = 8; i < largeBytes.length; i += 1) largeBytes[i] = i % 251;
+  const largeDigest = createHash("sha256").update(largeBytes).digest("hex");
+  const largeDocument = {
+    ...document,
+    rightsEvidence: { ...document.rightsEvidence, documentSha256: largeDigest },
+  };
+  const largeRegistry = { sources: [largeDocument] };
+  const largeJobId = "123e4567-e89b-12d3-a456-426614174002";
+  const storage = new MemoryStorage();
+  const durableObject = new RoboscopiaSpiderLedgerDO({ storage });
+  const stub = { async fetch(url, init) { return durableObject.fetch(new Request(url, init)); } };
+  const enqueue = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-enqueue", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jobId: largeJobId, sourceId: source.id, documentId: largeDocument.id,
+      downloadUrl: largeDocument.downloadUrl, deliveryHost: largeDocument.deliveryHost, now: Date.now(),
+    }),
+  }));
+  assert.equal(enqueue.status, 200);
+  const env = { ROBO_SPIDER_LEDGER: {
+    idFromName: value => value,
+    get: value => { assert.equal(value, "job:" + largeJobId); return stub; },
+  } };
+  const message = {
+    body: { schemaVersion: 1, kind: "authorized_pdf_intake", jobId: largeJobId, candidate },
+    attempts: 1, acked: false, retried: false,
+    ack() { this.acked = true; }, retry() { this.retried = true; },
+  };
+  let rangeParserCalls = 0;
+  let wholeBufferParserCalls = 0;
+  await handleAuthorizedPdfIntakeQueue({ messages: [message] }, {
+    env, sourceRegistry, documentRegistry: largeRegistry,
+    fetchImpl: rangeFetchFor(largeBytes),
+    parser: async () => {
+      wholeBufferParserCalls += 1;
+      throw new Error("whole-buffer parser must not run for a large PDF");
+    },
+    rangeParser: async options => {
+      rangeParserCalls += 1;
+      assert.equal(options.totalBytes, largeBytes.length);
+      assert.equal(options.maxPages, 10);
+      assert.equal(options.etag, '"fixture-rev-1"');
+      return {
+        pageCount: 2,
+        pages: [
+          { pageNumber: 1, text: "FixtureBot model specifications" },
+          { pageNumber: 2, text: "Payload: 5 kg" },
+        ],
+      };
+    },
+    now: () => "2026-12-22T00:00:00.000Z",
+  });
+  assert.equal(message.acked, true);
+  assert.equal(message.retried, false);
+  assert.equal(rangeParserCalls, 1);
+  assert.equal(wholeBufferParserCalls, 0);
+
+  const stored = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId: largeJobId }),
+  }));
+  const result = await stored.json();
+  assert.equal(result.state.status, "completed");
+  assert.equal(result.report.documentSha256, largeDigest);
+  assert.equal(result.report.pageCount, 2);
+  assert.equal(result.report.candidates[0].reviewStatus, "extracted_unverified");
+  assert.equal(result.report.policy.factualVerification, false);
+  assert.equal(result.report.policy.catalogMutation, false);
+  assert.equal(result.report.policy.publication, false);
+
+  const batchesResponse = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intelligence-batches-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId: largeJobId }),
+  }));
+  const batches = await batchesResponse.json();
+  assert.equal(batches.batches.length, 1);
+  assert.equal(batches.batches[0].sha256, largeDigest);
+  assert.equal(batches.batches[0].pageEnd, 2);
+});
+
+test("Worker queue holds a large PDF above the ten-page intelligence cap", async () => {
+  const largeBytes = new Uint8Array(4 * 1024 * 1024 + 16);
+  largeBytes.set(new TextEncoder().encode("%PDF-1.7"));
+  const largeDigest = createHash("sha256").update(largeBytes).digest("hex");
+  const largeDocument = {
+    ...document,
+    rightsEvidence: { ...document.rightsEvidence, documentSha256: largeDigest },
+  };
+  const largeJobId = "123e4567-e89b-12d3-a456-426614174003";
+  const storage = new MemoryStorage();
+  const durableObject = new RoboscopiaSpiderLedgerDO({ storage });
+  const stub = { async fetch(url, init) { return durableObject.fetch(new Request(url, init)); } };
+  const enqueue = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-enqueue", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jobId: largeJobId, sourceId: source.id, documentId: largeDocument.id,
+      downloadUrl: largeDocument.downloadUrl, deliveryHost: largeDocument.deliveryHost, now: Date.now(),
+    }),
+  }));
+  assert.equal(enqueue.status, 200);
+  const env = { ROBO_SPIDER_LEDGER: {
+    idFromName: value => value,
+    get: value => { assert.equal(value, "job:" + largeJobId); return stub; },
+  } };
+  const message = {
+    body: { schemaVersion: 1, kind: "authorized_pdf_intake", jobId: largeJobId, candidate },
+    attempts: 1, acked: false, retried: false,
+    ack() { this.acked = true; }, retry() { this.retried = true; },
+  };
+  let wholeBufferParserCalls = 0;
+  await handleAuthorizedPdfIntakeQueue({ messages: [message] }, {
+    env, sourceRegistry, documentRegistry: { sources: [largeDocument] },
+    fetchImpl: rangeFetchFor(largeBytes),
+    rangeParser: async () => {
+      const error = new Error("page cap");
+      error.code = "PDF_PAGE_COUNT_OUT_OF_BOUNDS";
+      throw error;
+    },
+    parser: async () => { wholeBufferParserCalls += 1; return { pages: [] }; },
+  });
+  assert.equal(message.acked, true);
+  assert.equal(message.retried, false);
+  assert.equal(wholeBufferParserCalls, 0);
+  const stored = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId: largeJobId }),
+  }));
+  const result = await stored.json();
+  assert.equal(result.state.status, "held");
+  assert.deepEqual(result.state.result.reasonCodes, ["PDF_PAGE_COUNT_OUT_OF_BOUNDS"]);
+  assert.equal(result.state.result.reportPersisted, false);
+});

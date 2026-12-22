@@ -84,8 +84,36 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
     const source = sourceRegistry.sources.find(item => item.id === handoff.sourceId);
     const document = documentRegistry.sources.find(item => item.id === handoff.documentId);
     const model = sourceRegistry.records.find(item => item.id === handoff.modelId);
-    const { bytes, finalUrl } = await acquirePdf(handoff.downloadUrl, handoff.deliveryHost, fetchImpl);
-    const actualSha256 = await sha256(bytes);
+    const verifiedRange = context.verifiedRange;
+    let bytes = null;
+    let parsed = null;
+    let finalUrl = handoff.downloadUrl;
+    let actualSha256;
+    if (verifiedRange) {
+      const manifest = verifiedRange.manifest;
+      if (!manifest || manifest.status !== "complete" || manifest.coverageComplete !== true ||
+          manifest.sha256 !== handoff.documentSha256 || manifest.sha256 !== verifiedRange.sha256 ||
+          manifest.jobId !== context.jobId || manifest.sourceId !== handoff.sourceId ||
+          manifest.documentId !== handoff.documentId || manifest.sourceUrl !== handoff.downloadUrl ||
+          manifest.sourceHost !== handoff.deliveryHost.toLowerCase() ||
+          !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= MAX_BYTES ||
+          manifest.totalBytes > 32 * 1024 * 1024 ||
+          manifest.coverageStart !== 0 || manifest.coverageEnd !== manifest.totalBytes - 1 ||
+          manifest.coveredBytes !== manifest.totalBytes ||
+          !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
+          !Array.isArray(verifiedRange.parsed?.pages) ||
+          verifiedRange.parsed.pages.length < 1 || verifiedRange.parsed.pages.length > PDFJS_LIMITS.maxPages ||
+          verifiedRange.parsed.pages.some((page, index) => page?.pageNumber !== index + 1 || typeof page.text !== "string")) {
+        throw fail("PDF_VERIFIED_RANGE_BINDING_INVALID");
+      }
+      actualSha256 = manifest.sha256;
+      parsed = verifiedRange.parsed;
+    } else {
+      const acquired = await acquirePdf(handoff.downloadUrl, handoff.deliveryHost, fetchImpl);
+      bytes = acquired.bytes;
+      finalUrl = acquired.finalUrl;
+      actualSha256 = await sha256(bytes);
+    }
     if (actualSha256 !== handoff.documentSha256) throw fail("PDF_SHA256_MISMATCH");
 
     const processDecision = evaluateRightsDecision({
@@ -101,7 +129,7 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
         persisted: false, processDecision };
     }
 
-    const parsed = await parser(bytes);
+    if (!parsed) parsed = await parser(bytes);
     const extraction = extractEvidenceCandidates({
       text: parsed.pages.map(page => page.text).join("\f"),
       documentContentType: "application/pdf",

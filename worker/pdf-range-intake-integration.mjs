@@ -1,6 +1,8 @@
 import { resolvePdfIntakeHandoff } from "../adapters/pdf-intake-handoff.mjs";
 import { hashPdfByCompleteRangeSweep } from "./pdf-complete-range-sweep.mjs";
 import { PDFJS_LIMITS } from "./pdfjs-text-extractor.mjs";
+import { PDFJS_RANGE_LIMITS, extractPdfTextFromRanges } from "./pdfjs-range-extractor.mjs";
+import { evaluateRightsDecision } from "../scripts/rights-decision-engine.mjs";
 
 const MAX_INTEGRITY_BYTES = 32 * 1024 * 1024;
 const fail = code => Object.assign(new Error(code), { code });
@@ -106,7 +108,7 @@ function manifestMatches(manifest, identity) {
 export async function executeWithPdfRangeIntegrity({
   candidate, context, sourceRegistry, documentRegistry, fetchImpl = fetch,
   getIntegrityManifest, persistIntegrityManifest, executeBoundedIntake,
-  onCapabilityProbed,
+  onCapabilityProbed, rangeParser = extractPdfTextFromRanges, now = () => new Date().toISOString(),
 } = {}) {
   const handoff = resolvePdfIntakeHandoff({ candidate, sourceRegistry, documentRegistry });
   if (handoff.status !== "ready_for_authorized_node_intake") {
@@ -178,19 +180,58 @@ export async function executeWithPdfRangeIntegrity({
     validator: capability.validator,
   });
   if (manifest.totalBytes > PDFJS_LIMITS.maxPdfBytes) {
-    return {
-      status: "held",
-      handoff: { ...handoff, reasonCodes: ["PDFJS_BUFFER_LIMIT_EXCEEDED"] },
-      persisted: false,
-      integrity: {
-        sha256: manifest.sha256, byteLength: manifest.totalBytes,
-        rangeCount: manifest.rangeCount, manifestPersisted: true,
+    const processDecision = evaluateRightsDecision({
+      source,
+      document: {
+        id: document.id, sourceId: source.id, assetId: document.assetId,
+        sha256: manifest.sha256, rightsEvidence: document.rightsEvidence,
       },
-    };
+      operation: "PROCESS", context: {}, now: now(),
+    });
+    if (processDecision.status !== "APPROVED") {
+      return {
+        status: "held",
+        handoff: { ...handoff, reasonCodes: processDecision.reasonCodes },
+        persisted: false, processDecision,
+      };
+    }
+    let parsed;
+    try {
+      parsed = await rangeParser({
+        url: handoff.downloadUrl, expectedHost: deliveryHost,
+        totalBytes: manifest.totalBytes,
+        etag: capability.etag, lastModified: capability.lastModified,
+        fetchImpl, maxPages: PDFJS_LIMITS.maxPages,
+        maxTextChars: PDFJS_RANGE_LIMITS.maxTextChars,
+      });
+    } catch (error) {
+      if (error?.code === "PDF_PAGE_COUNT_OUT_OF_BOUNDS") {
+        return {
+          status: "held",
+          handoff: { ...handoff, reasonCodes: ["PDF_PAGE_COUNT_OUT_OF_BOUNDS"] },
+          persisted: false,
+          integrity: { sha256: manifest.sha256, byteLength: manifest.totalBytes,
+            rangeCount: manifest.rangeCount, manifestPersisted: true },
+        };
+      }
+      throw error;
+    }
+    if (!Array.isArray(parsed?.pages) || parsed.pages.length < 1 ||
+        parsed.pages.length > PDFJS_LIMITS.maxPages ||
+        parsed.pages.some((page, index) => page?.pageNumber !== index + 1 || typeof page.text !== "string")) {
+      return {
+        status: "held",
+        handoff: { ...handoff, reasonCodes: ["PDF_RANGE_EXTRACTION_RESULT_INVALID"] },
+        persisted: false,
+      };
+    }
+    return executeBoundedIntake(candidate, {
+      ...context,
+      verifiedRange: { manifest, parsed, sha256: manifest.sha256 },
+    });
   }
 
-  // The existing parser path is retained only under its explicit 4 MiB cap.
-  // It independently checks the registered SHA before parsing, preventing a
-  // representation change between the Range sweep and bounded parser fetch.
+  // Files within the existing 4 MiB parser cap retain the original bounded
+  // acquisition path and its independent SHA-256 verification.
   return executeBoundedIntake(candidate, context);
 }
