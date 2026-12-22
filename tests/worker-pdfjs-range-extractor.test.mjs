@@ -7,17 +7,15 @@ class FakeRangeTransport {
     this.length = length;
     this.initialData = initialData;
     this.progressiveDone = progressiveDone;
-    this.rangeListeners = [];
     this.ready = false;
+    this.events = [];
   }
-  addRangeListener(listener) { this.rangeListeners.push(listener); }
   transportReady(listener) {
-    this.ready = true;
     this.listener = listener;
+    this.ready = true;
   }
   onDataRange(begin, chunk) {
-    if (typeof this.listener === "function") this.listener({ type: "range", begin, chunk });
-    for (const listener of this.rangeListeners) listener(begin, chunk);
+    this.listener?.({ type: "range", begin, chunk });
   }
 }
 
@@ -57,10 +55,13 @@ test("connects the bounded transport to PDF.js range loading and extracts pages"
       return {
         promise: (async () => {
           await Promise.resolve();
-          options.range.transportReady(() => {});
-          options.range.addRangeListener(() => {});
+          options.range.transportReady(event => options.range.events.push(event));
           assert.equal(options.range.ready, true);
           await options.range.requestDataRange(0, 4);
+          assert.equal(options.range.events.length, 1);
+          assert.equal(options.range.events[0].type, "range");
+          assert.equal(options.range.events[0].begin, 0);
+          assert.equal(options.range.events[0].chunk.byteLength, 4);
           return {
             numPages: 1,
             async getPage() {
@@ -99,7 +100,6 @@ test("destroys the PDF.js loading task when a range response is ignored", async 
       promise: (async () => {
         await Promise.resolve();
         options.range.transportReady(() => {});
-        options.range.addRangeListener(() => {});
         assert.equal(options.range.ready, true);
         await options.range.requestDataRange(0, 4);
         throw new Error("parser should not continue");
