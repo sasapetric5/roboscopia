@@ -57,6 +57,7 @@ export async function hashPdfByCompleteRangeSweep(options) {
   const hash = new IncrementalSha256();
   let offset = 0;
   let rangeCount = 0;
+  const pdfSignature = new Uint8Array(5);
 
   while (offset < config.totalBytes) {
     const remainingTime = deadline - Date.now();
@@ -111,7 +112,6 @@ export async function hashPdfByCompleteRangeSweep(options) {
       const reader = response.body?.getReader();
       if (!reader) throw fail("PDF_SWEEP_BODY_MISSING");
       let rangeBytes = 0;
-      const pdfSignature = new Uint8Array(5);
       try {
         while (rangeBytes < expectedLength) {
           const part = await reader.read();
@@ -120,10 +120,11 @@ export async function hashPdfByCompleteRangeSweep(options) {
             await reader.cancel();
             throw fail("PDF_SWEEP_RANGE_BODY_LENGTH_INVALID");
           }
-          if (offset === 0 && rangeBytes < 5) {
-            const signatureLength = Math.min(part.value.byteLength, 5 - rangeBytes);
-            pdfSignature.set(part.value.subarray(0, signatureLength), rangeBytes);
-            if (rangeBytes + signatureLength === 5 &&
+          const documentOffset = offset + rangeBytes;
+          if (documentOffset < 5) {
+            const signatureLength = Math.min(part.value.byteLength, 5 - documentOffset);
+            pdfSignature.set(part.value.subarray(0, signatureLength), documentOffset);
+            if (documentOffset + signatureLength === 5 &&
                 (pdfSignature[0] !== 0x25 || pdfSignature[1] !== 0x50 ||
                  pdfSignature[2] !== 0x44 || pdfSignature[3] !== 0x46 || pdfSignature[4] !== 0x2d)) {
               await reader.cancel();
