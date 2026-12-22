@@ -102,6 +102,7 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
           manifest.coveredBytes !== manifest.totalBytes ||
           !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
           !Array.isArray(verifiedRange.parsed?.pages) ||
+          verifiedRange.parsed.pageCount !== verifiedRange.parsed.pages.length ||
           verifiedRange.parsed.pages.length < 1 || verifiedRange.parsed.pages.length > PDFJS_LIMITS.maxPages ||
           verifiedRange.parsed.pages.some((page, index) => page?.pageNumber !== index + 1 || typeof page.text !== "string")) {
         throw fail("PDF_VERIFIED_RANGE_BINDING_INVALID");
@@ -150,13 +151,25 @@ export function createWorkerAuthorizedPdfIntakeExecutor({
         extraction.candidates.length === 0 ? "PDF_NO_EVIDENCE_CANDIDATES" : "PDF_EVIDENCE_CANDIDATE_LIMIT_EXCEEDED",
       ] }, persisted: false };
     }
-    const intelligenceBatches = buildPdfIntelligenceBatches({
-      identity: {
-        jobId: context.jobId, sourceId: source.id, documentId: document.id,
-        documentSha256: actualSha256,
-      },
-      pages: parsed.pages,
-    });
+    let intelligenceBatches;
+    try {
+      intelligenceBatches = buildPdfIntelligenceBatches({
+        identity: {
+          jobId: context.jobId, sourceId: source.id, documentId: document.id,
+          documentSha256: actualSha256,
+        },
+        pages: parsed.pages,
+      });
+    } catch (error) {
+      if (typeof error?.code === "string" && error.code.startsWith("PDF_INTELLIGENCE_")) {
+        return {
+          status: "held",
+          handoff: { ...handoff, reasonCodes: [error.code] },
+          persisted: false,
+        };
+      }
+      throw error;
+    }
     for (const batch of intelligenceBatches) {
       const stored = await persistIntelligenceBatch(batch, {
         jobId: context.jobId, claimVersion: context.claimVersion,

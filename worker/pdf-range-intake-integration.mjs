@@ -216,8 +216,8 @@ export async function executeWithPdfRangeIntegrity({
       }
       throw error;
     }
-    if (!Array.isArray(parsed?.pages) || parsed.pages.length < 1 ||
-        parsed.pages.length > PDFJS_LIMITS.maxPages ||
+    if (!Array.isArray(parsed?.pages) || parsed.pageCount !== parsed.pages.length ||
+        parsed.pages.length < 1 || parsed.pages.length > PDFJS_LIMITS.maxPages ||
         parsed.pages.some((page, index) => page?.pageNumber !== index + 1 || typeof page.text !== "string")) {
       return {
         status: "held",
