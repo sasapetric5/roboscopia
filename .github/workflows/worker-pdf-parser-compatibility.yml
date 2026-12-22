@@ -89,10 +89,20 @@ jobs:
             http://127.0.0.1:8787/extract-range)
           cat "$RUNNER_TEMP/worker-pdf-range-result.json"
           test "$status" = "200"
+      - name: Exercise authorized large-PDF intake in Workerd
+        run: |
+          test "$(wc -c < "$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-authorized-range-spec.pdf")" -gt 4194304
+          status=$(curl --silent --show-error -o "$RUNNER_TEMP/worker-pdf-authorized-range-result.json" -w "%{http_code}" \\
+            -H "Content-Type: application/pdf" \\
+            --data-binary @"$RUNNER_TEMP/worker-pdf-fixture/roboscopia-synthetic-authorized-range-spec.pdf" \\
+            http://127.0.0.1:8787/intake-range)
+          cat "$RUNNER_TEMP/worker-pdf-authorized-range-result.json"
+          test "$status" = "200"
       - name: Assert page extraction and fail-closed policy flags
         env:
           RESULT_FILE: ${{ runner.temp }}/worker-pdf-result.json
           HEALTH_FILE: ${{ runner.temp }}/worker-health.json
+          AUTHORIZED_RESULT_FILE: ${{ runner.temp }}/worker-pdf-authorized-range-result.json
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -113,6 +123,20 @@ jobs:
             catalogMutation: false,
             publication: false,
           });
+          const authorized = JSON.parse(fs.readFileSync(process.env.AUTHORIZED_RESULT_FILE, "utf8"));
+          assert.equal(authorized.ok, true, JSON.stringify(authorized));
+          assert.equal(authorized.status, "bound_for_review");
+          assert.equal(authorized.persisted, true);
+          assert.equal(authorized.report.parser, "pdfjs-serverless");
+          assert.equal(authorized.report.transport, "bounded-http-range");
+          assert.equal(authorized.report.pageCount, 10);
+          assert.equal(authorized.report.manifestCoverageComplete, true);
+          assert.equal(authorized.report.documentSha256, authorized.manifest.sha256);
+          assert.ok(authorized.manifest.byteLength > 4 * 1024 * 1024);
+          assert.ok(authorized.manifest.rangeCount > 1);
+          assert.equal(authorized.policy.factualVerification, false);
+          assert.equal(authorized.policy.catalogMutation, false);
+          assert.equal(authorized.policy.publication, false);
           const range = JSON.parse(fs.readFileSync(process.env.RESULT_FILE.replace("worker-pdf-result.json", "worker-pdf-range-result.json"), "utf8"));
           assert.equal(range.ok, true, JSON.stringify(range));
           assert.equal(range.parser, "pdfjs-serverless");
@@ -133,6 +157,9 @@ jobs:
             rangePages: range.pageCount,
             rangeBytes: range.range.totalBytes,
             rangeRequests: range.range.requestCount,
+            authorizedPages: authorized.report.pageCount,
+            authorizedManifestBytes: authorized.manifest.byteLength,
+            authorizedManifestRanges: authorized.manifest.rangeCount,
             wholeDocumentSha256Verified: range.policy.wholeDocumentSha256Verified,
             publication: range.policy.publication,
           }, null, 2));
@@ -140,6 +167,10 @@ jobs:
       - name: Print Workerd diagnostics
         if: always()
         run: |
+          if [ -f "$RUNNER_TEMP/worker-pdf-authorized-range-result.json" ]; then
+            echo "Authorized Range intake response:"
+            cat "$RUNNER_TEMP/worker-pdf-authorized-range-result.json"
+          fi
           if [ -f "$RUNNER_TEMP/worker-pdf-range-result.json" ]; then
             echo "Range extraction response:"
             cat "$RUNNER_TEMP/worker-pdf-range-result.json"
