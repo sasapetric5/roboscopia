@@ -397,8 +397,8 @@ test("PDF integrity manifest rejects incomplete coverage and source identity mis
   assert.equal(incomplete.code, "INVALID_PDF_INTEGRITY_MANIFEST");
   assert.equal(wrongSource.status, 409);
   assert.equal(wrongSource.code, "PDF_INTEGRITY_MANIFEST_IDENTITY_MISMATCH");
-  assert.equal(wrongHost.status, 409);
-  assert.equal(wrongHost.code, "PDF_INTEGRITY_MANIFEST_IDENTITY_MISMATCH");
+  assert.equal(wrongHost.status, 400);
+  assert.equal(wrongHost.code, "INVALID_PDF_INTEGRITY_MANIFEST");
 });
 
 test("PDF integrity manifest rejects stale lease versions and malformed digests", async () => {
