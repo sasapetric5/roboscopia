@@ -21,7 +21,7 @@ function ledger(env, jobId) {
 
 export async function handleAuthorizedPdfIntakeQueue(batch, {
   env, sourceRegistry, documentRegistry, fetchImpl = fetch,
-  parser, now = () => new Date().toISOString(),
+  parser, rangeParser, now = () => new Date().toISOString(),
 } = {}) {
   const executeFor = (stub, jobId, transportGuard) => createWorkerAuthorizedPdfIntakeExecutor({
     sourceRegistry, documentRegistry,
@@ -89,6 +89,7 @@ export async function handleAuthorizedPdfIntakeQueue(batch, {
           return true;
         },
         onCapabilityProbed: capability => Object.assign(transportGuard, capability),
+        rangeParser, now,
         executeBoundedIntake: execute,
       });
       const report = result.report || {};
