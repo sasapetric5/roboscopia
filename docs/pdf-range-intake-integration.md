@@ -20,7 +20,7 @@ The authorized PDF intake queue performs a complete-document integrity pass befo
 - Integrity sweep maximum: 32 MiB, with the Range module's per-request, request-count, and total-time limits.
 - Whole-buffer PDF.js parser memory limit: 4 MiB.
 - Documents larger than 4 MiB and no larger than 32 MiB use the bounded PDF.js HTTP Range transport after the complete SHA-256 manifest matches the registered document digest. The parser receives the exact probed ETag/Last-Modified validator and validates each response before delivering bytes to PDF.js.
-- The authorized range path is capped at 10 pages and 1 MiB extracted text. The existing intelligence builder further caps batches at 2 pages and 12,000 characters. A page-count overflow is held with `PDF_PAGE_COUNT_OUT_OF_BOUNDS`; it is not truncated or partially published.
+- The authorized range path is capped at 10 pages and 1 MiB extracted text. The existing intelligence builder further caps batches at 2 pages and 12,000 characters. Page-count overflow (`PDF_PAGE_COUNT_OUT_OF_BOUNDS`) and extracted-text overflow (`PDF_EXTRACTED_TEXT_TOO_LARGE`) are held; content is not truncated or partially published.
 - Range-extracted pages are passed to the same PROCESS-rights, evidence extraction, batch persistence, and review-bound report path. The whole PDF is never assembled into a single buffer on this path.
 - A source that ignores Range, changes representation, redirects unexpectedly, returns invalid ranges, lacks a usable validator, or exceeds the integrity bounds fails closed.
 
@@ -32,4 +32,4 @@ The manifest is stored in the existing per-job Durable Object. The ledger's job 
 
 ## Test boundary
 
-Queue integration tests use synthetic local PDF fixtures and the real Durable Object class with in-memory storage. They verify successful complete coverage/manifest persistence, large-file Range parsing without whole-buffer parser invocation, ten-page fail-closed behavior, and rejection when the representation validator changes between hashing and parser acquisition. No live manufacturer document is fetched by these tests.
+Queue integration tests use synthetic PDF-signature payloads, an injected range-parser boundary, and the real Durable Object class with in-memory storage. The separate Workerd compatibility suite exercises the actual PDF.js Range parser against a generated multi-page PDF. They verify successful complete coverage/manifest persistence, large-file Range parsing without whole-buffer parser invocation, ten-page fail-closed behavior, and rejection when the representation validator changes between hashing and parser acquisition. No live manufacturer document is fetched by these tests.

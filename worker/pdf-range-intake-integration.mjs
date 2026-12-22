@@ -205,10 +205,10 @@ export async function executeWithPdfRangeIntegrity({
         maxTextChars: PDFJS_RANGE_LIMITS.maxTextChars,
       });
     } catch (error) {
-      if (error?.code === "PDF_PAGE_COUNT_OUT_OF_BOUNDS") {
+      if (["PDF_PAGE_COUNT_OUT_OF_BOUNDS", "PDF_EXTRACTED_TEXT_TOO_LARGE"].includes(error?.code)) {
         return {
           status: "held",
-          handoff: { ...handoff, reasonCodes: ["PDF_PAGE_COUNT_OUT_OF_BOUNDS"] },
+          handoff: { ...handoff, reasonCodes: [error.code] },
           persisted: false,
           integrity: { sha256: manifest.sha256, byteLength: manifest.totalBytes,
             rangeCount: manifest.rangeCount, manifestPersisted: true },
