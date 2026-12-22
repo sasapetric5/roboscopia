@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { bindAcquisitionToExtraction } from "../scripts/evidence-acquisition-extraction-adapter.mjs";
+import { runAutonomousProductionPilotWithAudit, inspectAutonomousProductionPilotRun } from "../scripts/autonomous-production-pilot-runtime.mjs";
 
 test("evidence source registry contains manufacturer-primary records including the integrated PAROL6 document", async () => {
   const registry = JSON.parse(await readFile(new URL("../data/evidence-document-registry.json", import.meta.url), "utf8"));
@@ -190,6 +192,13 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.localDocument.sourceCaptureMethod, "user_supplied_library_copy");
     assert.ok(Number.isFinite(Date.parse(report.localDocument.processedAt)));
     assert.equal(report.source.sourceId, "src-0003");
+    assert.equal(report.extraction.document.documentId, "unitree-go2-product-page");
+    const binding = bindAcquisitionToExtraction({ acquisitionReport: report });
+    assert.equal(binding.status, "bound_for_review");
+    assert.equal(binding.candidateCounts.boundForReview, report.extraction.candidates.length);
+    assert.equal(binding.candidateCounts.quarantined, 0);
+    assert.equal(binding.policy.publicationEligible, false);
+    assert.equal(binding.policy.automaticApproval, false);
     assert.equal(report.rightsReview.processingPermitted, true);
     assert.equal(report.rightsReview.redistribution, "unknown");
     assert.equal(report.verification.factualVerification, "not_performed");
@@ -199,7 +208,47 @@ test("authorized local HTML evidence is processed with provenance and without ca
     assert.equal(report.extraction.policy.catalogMutated, false);
     assert.ok(report.extraction.counts.candidates >= 2);
     assert.ok(report.extraction.candidates.every((candidate) => candidate.reviewStatus === "extracted_unverified"));
+
     assert.equal(JSON.stringify(JSON.parse(await readFile(join(workspace, "data", "robots.json"), "utf8"))), canonicalBefore);
+
+    // Feed the real CLI receipt into the existing Pilot 100 runtime.
+    // Missing independent factual/publication reports must remain fail-closed.
+    const pilotCandidateId = "unitree-go2-product-page";
+    const pilot = await runAutonomousProductionPilotWithAudit({
+      candidates: [{
+        id: pilotCandidateId,
+        discoveryProvider: "authorized-local-acquisition-cli",
+        canonicalUrl: report.source.sourcePageUrl,
+        documentId: report.source.evidenceDocumentId,
+        sha256: report.localDocument.sha256,
+        acquisitionReport: report,
+        candidateRecord: {
+          id: pilotCandidateId,
+          sourceId: report.source.sourceId,
+          documentSha256: report.localDocument.sha256,
+          claims: [],
+          mediaAssets: []
+        }
+      }],
+      expectedCount: 1,
+      generatedAt: "2026-11-22T06:00:00.000Z",
+      auditPath: join(workspace, "private", "pilot-audit.jsonl"),
+      publicRoot: join(workspace, "public")
+    });
+    assert.equal(pilot.status, "completed");
+    assert.equal(pilot.report.mode, "dry_run");
+    assert.equal(pilot.report.candidates[0].acquisitionBinding.status, "bound_for_review");
+    assert.equal(pilot.report.candidates[0].processingEligible, false);
+    assert.equal(pilot.report.candidates[0].status, "needs_verification");
+    assert.equal(pilot.report.candidates[0].publicationActionPerformed, false);
+    assert.equal(pilot.report.policy.publicationAllowed, false);
+    const pilotSnapshot = await inspectAutonomousProductionPilotRun({
+      auditPath: join(workspace, "private", "pilot-audit.jsonl"),
+      publicRoot: join(workspace, "public"),
+      runId: pilot.runId
+    });
+    assert.equal(pilotSnapshot.completed, true);
+    assert.equal(pilotSnapshot.evaluatedCount, 1);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
