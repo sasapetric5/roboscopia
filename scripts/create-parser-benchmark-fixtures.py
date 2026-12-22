@@ -64,6 +64,40 @@ def main(out):
     if large.stat().st_size <= 4*1024*1024:
         raise RuntimeError("RANGE_FIXTURE_NOT_LARGE_ENOUGH")
 
+    # Ten-page fixture for the authorized Range intake integration in Workerd.
+    authorized=out/"roboscopia-synthetic-authorized-range-spec.pdf"
+    c=canvas.Canvas(str(authorized),pagesize=A4,pageCompression=0)
+    for page in range(1,11):
+        c.setFont("Helvetica-Bold",14)
+        c.drawString(20*mm,height-25*mm,"ROBOSCOPIA AUTHORIZED RANGE FIXTURE — PAGE "+str(page))
+        c.setFont("Helvetica",10)
+        c.drawString(20*mm,height-35*mm,"Synthetic parser test only; no manufacturer claims.")
+        c.showPage()
+    c.save()
+    authorized_original=authorized.read_bytes()
+    authorized_xrefs=list(re.finditer(rb"startxref\\s+(\\d+)\\s+%%EOF",authorized_original))
+    if not authorized_xrefs:
+        raise RuntimeError("AUTHORIZED_RANGE_FIXTURE_STARTXREF_MISSING")
+    authorized_previous_xref=int(authorized_xrefs[-1].group(1))
+    authorized_trailer_start=authorized_original.rfind(b"trailer",0,authorized_xrefs[-1].start())
+    authorized_trailer=authorized_original[authorized_trailer_start:authorized_xrefs[-1].start()]
+    authorized_size_match=re.search(rb"/Size\\s+(\\d+)",authorized_trailer)
+    authorized_root_match=re.search(rb"/Root\\s+(\\d+\\s+\\d+\\s+R)",authorized_trailer)
+    if not authorized_size_match or not authorized_root_match:
+        raise RuntimeError("AUTHORIZED_RANGE_FIXTURE_TRAILER_INVALID")
+    authorized_object_number=int(authorized_size_match.group(1))
+    with authorized.open("ab") as stream:
+        authorized_object_offset=stream.tell()
+        stream.write(("\\n"+str(authorized_object_number)+" 0 obj\\n<< /Length "+str(len(padding))+" >>\\nstream\\n").encode("ascii"))
+        stream.write(padding)
+        stream.write(b"\\nendstream\\nendobj\\n")
+        authorized_xref_offset=stream.tell()
+        authorized_xref_entry=f"{authorized_object_offset:010d} 00000 n \\n"
+        stream.write(("xref\\n"+str(authorized_object_number)+" 1\\n"+authorized_xref_entry).encode("ascii"))
+        stream.write(("trailer\\n<< /Size "+str(authorized_object_number+1)+" /Root "+authorized_root_match.group(1).decode("ascii")+" /Prev "+str(authorized_previous_xref)+" >>\\nstartxref\\n"+str(authorized_xref_offset)+"\\n%%EOF\\n").encode("ascii"))
+    if authorized.stat().st_size <= 4*1024*1024:
+        raise RuntimeError("AUTHORIZED_RANGE_FIXTURE_NOT_LARGE_ENOUGH")
+
     manifest={"schemaVersion":"1.2.0","fixtures":[
       {"id":"synthetic-spec-table-v1","path":str(pdf),"timeoutMs":300000,"expectedPageCount":2,
        "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
@@ -71,7 +105,10 @@ def main(out):
        "expectedTableRows":[["Maximum payload","14","kg"],["Maximum speed","1.6","m/s"],["Mass with battery","33.8","kg"],["Battery capacity","564","Wh"]]},
       {"id":"synthetic-range-over-4mib-12-pages-v1","path":str(large),"timeoutMs":300000,"expectedPageCount":12,
        "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
-       "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-12","text":"PAGE 12"}]}]}
+       "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-12","text":"PAGE 12"}]},
+      {"id":"synthetic-authorized-range-over-4mib-10-pages-v1","path":str(authorized),"timeoutMs":300000,"expectedPageCount":10,
+       "rights":{"processingPermitted":True,"reviewer":"ROBOSCOPIA test fixture","basis":"Original synthetic content authored in this repository."},
+       "expectedEvidence":[{"id":"page-1","text":"PAGE 1"},{"id":"page-10","text":"PAGE 10"}]}]}
     (out/"parser-benchmark-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf-8")
     print(pdf)
     print(large)
