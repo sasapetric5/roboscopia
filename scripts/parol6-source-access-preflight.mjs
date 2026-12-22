@@ -14,6 +14,22 @@ export function evaluateParol6SourceAccess({ evidencePackage, canonicalSource, n
     };
   }
 
+  const packageUrl = evidencePackage.document?.sourceUrl;
+  if (typeof packageUrl !== "string" || !packageUrl ||
+      typeof canonicalSource.url !== "string" || !canonicalSource.url ||
+      typeof canonicalSource.canonicalUrl !== "string" || !canonicalSource.canonicalUrl ||
+      packageUrl !== canonicalSource.url ||
+      packageUrl !== canonicalSource.canonicalUrl) {
+    return {
+      schemaVersion: "1.0.0",
+      status: "BLOCKED_SOURCE_OR_PACKAGE_MISMATCH",
+      authorized: false,
+      operations: [],
+      reasonCodes: ["PACKAGE_SOURCE_URL_MISMATCH"],
+      networkAccessPerformed: false,
+    };
+  }
+
   const operations = ["AUTOMATED_ACCESS", "DOWNLOAD"].map((operation) => {
     const decision = evaluateEvidencePackageRights({ evidencePackage, canonicalSource, operation, now });
     return { operation, status: decision.status, reasonCodes: decision.reasonCodes ?? [] };

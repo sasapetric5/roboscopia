@@ -23,6 +23,27 @@ test("PAROL6 PROCESS-only scope blocks automated access and download before any 
   assert.equal(report.policy.processingPermissionDoesNotImplyDownload, true);
 });
 
+test("package URL must match both canonical Source Registry URL fields", async () => {
+  const { evidencePackage, canonicalSource } = await fixtures();
+  const alteredPackage = structuredClone(evidencePackage);
+  alteredPackage.document.sourceUrl = "https://unregistered.example/PAROL6-manual.pdf";
+  const report = evaluateParol6SourceAccess({ evidencePackage: alteredPackage, canonicalSource });
+  assert.equal(report.authorized, false);
+  assert.equal(report.status, "BLOCKED_SOURCE_OR_PACKAGE_MISMATCH");
+  assert.deepEqual(report.reasonCodes, ["PACKAGE_SOURCE_URL_MISMATCH"]);
+  assert.equal(report.networkAccessPerformed, false);
+});
+
+test("canonical URL mismatch fails closed even when package URL is unchanged", async () => {
+  const { evidencePackage, canonicalSource } = await fixtures();
+  const alteredSource = { ...canonicalSource, canonicalUrl: "https://unregistered.example/PAROL6-manual.pdf" };
+  const report = evaluateParol6SourceAccess({ evidencePackage, canonicalSource: alteredSource });
+  assert.equal(report.authorized, false);
+  assert.equal(report.status, "BLOCKED_SOURCE_OR_PACKAGE_MISMATCH");
+  assert.deepEqual(report.reasonCodes, ["PACKAGE_SOURCE_URL_MISMATCH"]);
+  assert.equal(report.networkAccessPerformed, false);
+});
+
 test("missing canonical source fails closed without network access", () => {
   const report = evaluateParol6SourceAccess({ evidencePackage: { id: "package" }, canonicalSource: null });
   assert.equal(report.authorized, false);
