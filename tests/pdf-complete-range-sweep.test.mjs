@@ -83,19 +83,23 @@ test("sweep rejects changed validator and incorrect Content-Range", async () => 
 
 test("sweep rejects short and overflowing range bodies", async () => {
   const bytes = Uint8Array.from([0x25, ...new Array(18).fill(1)]);
+  const expectedHeaders = begin => ({
+    headers: {
+      "content-range": `bytes ${begin}-${begin + 6}/19`,
+      "content-length": "7",
+    },
+  });
   const short = fixtureFetch(bytes, (_res, { begin, part }) =>
-    response(part.subarray(0, Math.max(1, part.length - 1)), begin, bytes.length));
+    response(part.subarray(0, part.length - 1), begin, bytes.length, expectedHeaders(begin)));
   await assert.rejects(hashPdfByCompleteRangeSweep({ ...input(), fetchImpl: short.fetchImpl }),
-    error => error.code === "PDF_SWEEP_RANGE_RESPONSE_INVALID" ||
-      error.code === "PDF_SWEEP_RANGE_BODY_LENGTH_INVALID");
+    error => error.code === "PDF_SWEEP_RANGE_BODY_LENGTH_INVALID");
 
   const overflow = fixtureFetch(bytes, (_res, { begin, part }) => {
     const extra = new Uint8Array(part.length + 1); extra.set(part); extra[extra.length - 1] = 9;
-    return response(extra, begin, bytes.length);
+    return response(extra, begin, bytes.length, expectedHeaders(begin));
   });
   await assert.rejects(hashPdfByCompleteRangeSweep({ ...input(), fetchImpl: overflow.fetchImpl }),
-    error => error.code === "PDF_SWEEP_RANGE_RESPONSE_INVALID" ||
-      error.code === "PDF_SWEEP_RANGE_BODY_OVERFLOW");
+    error => error.code === "PDF_SWEEP_RANGE_BODY_LENGTH_INVALID");
 });
 
 test("sweep validates bounds, host, validator and request budget before fetching", async () => {
