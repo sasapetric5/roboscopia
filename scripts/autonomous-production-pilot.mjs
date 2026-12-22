@@ -19,6 +19,53 @@ function pendingGates(reason) {
   }]));
 }
 
+function evaluateScopedPublicationRights({ report, evidencePackage, candidateRecord, now }) {
+  if (!evidencePackage) return null;
+  if (!report) return {
+    status: "needs_verification",
+    reasonCodes: ["SCOPED_PROCESSING_DOES_NOT_GRANT_PUBLICATION"],
+    details: "A PROCESS-only evidence package cannot satisfy PUBLIC_DISPLAY. A separate document-bound publication rights review is required."
+  };
+
+  const document = evidencePackage.document ?? {};
+  const license = evidencePackage.rights?.licenseEvidence ?? {};
+  const decision = report.decision ?? {};
+  const decisionEvidence = decision.evidence ?? {};
+  const reviewedAt = report.reviewedAt;
+  const valid = report.reviewStatus === "verified" &&
+    report.operation === "PUBLIC_DISPLAY" &&
+    report.sourceId === document.sourceId &&
+    report.documentId === evidencePackage.id &&
+    typeof report.documentSha256 === "string" &&
+    /^[a-f0-9]{64}$/i.test(report.documentSha256) &&
+    report.documentSha256.toLowerCase() === String(document.sha256 ?? "").toLowerCase() &&
+    candidateRecord?.sourceId === document.sourceId &&
+    typeof candidateRecord?.documentSha256 === "string" &&
+    candidateRecord.documentSha256.toLowerCase() === String(document.sha256 ?? "").toLowerCase() &&
+    typeof report.reviewedBy === "string" && report.reviewedBy.trim().length > 0 &&
+    typeof reviewedAt === "string" && Number.isFinite(Date.parse(reviewedAt)) &&
+    Date.parse(reviewedAt) <= Date.parse(now) &&
+    typeof report.evidenceLocator === "string" && report.evidenceLocator.trim().length > 0 &&
+    decision.status === "APPROVED" &&
+    decision.operation === "PUBLIC_DISPLAY" &&
+    decisionEvidence.sourceId === document.sourceId &&
+    decisionEvidence.documentId === evidencePackage.id &&
+    decisionEvidence.licenseId === license.licenseId &&
+    typeof decisionEvidence.evidenceSha256 === "string" &&
+    decisionEvidence.evidenceSha256.toLowerCase() === String(license.sha256 ?? "").toLowerCase();
+
+  if (!valid) return {
+    status: "quarantine",
+    reasonCodes: ["PUBLICATION_RIGHTS_REPORT_IDENTITY_OR_DECISION_INVALID"],
+    details: "The PUBLIC_DISPLAY decision must be approved, independently reviewed, and bound to the exact source, document, SHA-256 and license evidence."
+  };
+  return {
+    status: "passed",
+    reasonCodes: [],
+    details: "A separately reviewed PUBLIC_DISPLAY decision is bound to the exact evidence package document and license evidence."
+  };
+}
+
 /**
  * Evaluate a fixed manifest against Roboscopia's existing publication gates.
  * This composes existing engines but deliberately never calls the publisher,
@@ -68,6 +115,7 @@ export function evaluateAutonomousProductionPilot({
     let gates;
     let contradictionRegister = null;
     let rightsAssessment = null;
+    let publicationRightsAssessment = null;
     let acquisitionBinding = null;
     let upstreamError = null;
 
@@ -114,6 +162,15 @@ export function evaluateAutonomousProductionPilot({
         candidate: record,
         ...reports
       });
+      if (input.evidencePackage) {
+        publicationRightsAssessment = evaluateScopedPublicationRights({
+          report: input.publicationRightsReport,
+          evidencePackage: input.evidencePackage,
+          candidateRecord: record,
+          now: generatedAt
+        });
+        gates.gates.publication_rights = publicationRightsAssessment;
+      }
       contradictionRegister = buildContradictionRegister({
         claims: record.claims,
         generatedAt
@@ -158,6 +215,7 @@ export function evaluateAutonomousProductionPilot({
       readiness,
       contradictionRegister,
       rightsAssessment,
+      publicationRightsAssessment,
       acquisitionBinding,
       processingEligible: acquisitionBinding?.status === "bound_for_review" && rightsAssessment?.candidateBinding?.status === "matched" && rightsAssessment.decisions.some(item => item.operation === "PROCESS" && item.status === "APPROVED"),
       publicationActionPerformed: false
