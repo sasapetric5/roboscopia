@@ -55,6 +55,8 @@ export class RoboscopiaSpiderLedgerDO {
       if (path === "/job/pdf-intake-get") return await this.getPdfIntakeJob(input);
       if (path === "/job/pdf-intelligence-batch") return await this.recordPdfIntelligenceBatch(input);
       if (path === "/job/pdf-intelligence-batches-get") return await this.getPdfIntelligenceBatches(input);
+      if (path === "/job/pdf-integrity-manifest") return await this.recordPdfIntegrityManifest(input);
+      if (path === "/job/pdf-integrity-manifest-get") return await this.getPdfIntegrityManifest(input);
       if (path === "/quota/claim") return await this.claimQuota(input);
       if (path === "/quota/provider-reserve") return await this.reserveProviderQuota(input);
       if (path === "/pdf/provider-attempt") return await this.recordPdfProviderAttempt(input);
@@ -470,8 +472,9 @@ export class RoboscopiaSpiderLedgerDO {
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      const checkedAt = Date.now();
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
-          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= Date.now()) {
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= checkedAt) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId) {
@@ -503,6 +506,85 @@ export class RoboscopiaSpiderLedgerDO {
       if (batch) batches.push(batch);
     }
     return json({ ok: true, batches });
+  }
+
+  // Immutable full-document integrity receipt. A complete record can only be
+  // written by the current intake lease after a successful contiguous Range sweep.
+  async recordPdfIntegrityManifest(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
+        !plain(input.manifest) ||
+        Object.keys(input).some(key => !["jobId", "claimVersion", "manifest"].includes(key))) {
+      return fail("INVALID_PDF_INTEGRITY_MANIFEST");
+    }
+    const manifest = input.manifest;
+    const allowed = ["schemaVersion", "jobId", "claimVersion", "sourceId", "documentId",
+      "sourceUrl", "sourceHost", "totalBytes", "validatorType", "validator", "sha256",
+      "rangeCount", "coverageStart", "coverageEnd", "coveredBytes", "coverageComplete",
+      "status", "verifiedAt"];
+    let parsedUrl;
+    try { parsedUrl = new URL(manifest.sourceUrl); } catch { return fail("INVALID_PDF_INTEGRITY_MANIFEST"); }
+    const validatorValid = manifest.validatorType === "etag"
+      ? typeof manifest.validator === "string" && manifest.validator.length <= 512 &&
+        manifest.validator.length > 0 && !/^W\//i.test(manifest.validator)
+      : manifest.validatorType === "last-modified" && typeof manifest.validator === "string" &&
+        manifest.validator.length > 0 && manifest.validator.length <= 128 &&
+        Number.isFinite(Date.parse(manifest.validator));
+    if (Object.keys(manifest).some(key => !allowed.includes(key)) ||
+        manifest.schemaVersion !== 1 || manifest.jobId !== input.jobId ||
+        manifest.claimVersion !== input.claimVersion || !/^src-[0-9]{4,}$/.test(manifest.sourceId || "") ||
+        typeof manifest.documentId !== "string" || !/^[a-z0-9][a-z0-9._-]{1,127}$/i.test(manifest.documentId) ||
+        typeof manifest.sourceUrl !== "string" || manifest.sourceUrl.length > 2048 ||
+        parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password || parsedUrl.port ||
+        parsedUrl.toString() !== manifest.sourceUrl ||
+        typeof manifest.sourceHost !== "string" || parsedUrl.hostname.toLowerCase() !== manifest.sourceHost.toLowerCase() ||
+        !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes < 8 || manifest.totalBytes > 64 * 1024 * 1024 ||
+        !validatorValid || !/^[a-f0-9]{64}$/.test(manifest.sha256 || "") ||
+        !Number.isSafeInteger(manifest.rangeCount) || manifest.rangeCount < 1 || manifest.rangeCount > 4096 ||
+        manifest.coverageStart !== 0 || manifest.coverageEnd !== manifest.totalBytes - 1 ||
+        manifest.coveredBytes !== manifest.totalBytes || manifest.coverageComplete !== true ||
+        manifest.status !== "complete" || !Number.isSafeInteger(manifest.verifiedAt) || manifest.verifiedAt < 0) {
+      return fail("INVALID_PDF_INTEGRITY_MANIFEST");
+    }
+    const stored = {
+      schemaVersion: 1, jobId: manifest.jobId, claimVersion: manifest.claimVersion,
+      sourceId: manifest.sourceId, documentId: manifest.documentId,
+      sourceUrl: manifest.sourceUrl, sourceHost: manifest.sourceHost.toLowerCase(),
+      totalBytes: manifest.totalBytes, validatorType: manifest.validatorType,
+      validator: manifest.validator, sha256: manifest.sha256, rangeCount: manifest.rangeCount,
+      coverageStart: 0, coverageEnd: manifest.totalBytes - 1,
+      coveredBytes: manifest.totalBytes, coverageComplete: true,
+      status: "complete", verifiedAt: manifest.verifiedAt,
+    };
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("pdfIntakeJob");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      const checkedAt = Date.now();
+      if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= checkedAt ||
+          stored.verifiedAt < current.updatedAt || stored.verifiedAt > checkedAt) {
+        return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
+      }
+      if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId ||
+          current.downloadUrl !== stored.sourceUrl || current.deliveryHost.toLowerCase() !== stored.sourceHost) {
+        return { ok: false, code: "PDF_INTEGRITY_MANIFEST_IDENTITY_MISMATCH" };
+      }
+      const existing = await txn.get("pdfIntegrityManifest");
+      if (existing) return JSON.stringify(existing) === JSON.stringify(stored)
+        ? { ok: true, duplicate: true, manifest: existing }
+        : { ok: false, code: "PDF_INTEGRITY_MANIFEST_CONFLICT" };
+      await txn.put("pdfIntegrityManifest", stored);
+      return { ok: true, duplicate: false, manifest: stored };
+    });
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async getPdfIntegrityManifest(input) {
+    if (!plain(input) || !JOB_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PDF_INTEGRITY_MANIFEST_QUERY");
+    const current = await this.ctx.storage.get("pdfIntakeJob");
+    if (!current || current.jobId !== input.jobId) return json({ ok: true, manifest: null });
+    return json({ ok: true, manifest: (await this.ctx.storage.get("pdfIntegrityManifest")) ?? null });
   }
 
   async claimQuota(input) {
