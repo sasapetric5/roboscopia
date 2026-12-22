@@ -98,6 +98,7 @@ test("destroys the PDF.js loading task when a range response is ignored", async 
     getDocumentImpl: options => ({
       promise: (async () => {
         await Promise.resolve();
+        options.range.transportReady(() => {});
         options.range.addRangeListener(() => {});
         assert.equal(options.range.ready, true);
         await options.range.requestDataRange(0, 4);
