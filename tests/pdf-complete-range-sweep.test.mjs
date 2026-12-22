@@ -141,3 +141,12 @@ test("sweep rejects missing and unsupported content types", async () => {
       error => error.code === "PDF_SWEEP_RANGE_RESPONSE_INVALID");
   }
 });
+
+test("sweep validates PDF signature even when it spans separate Range requests", async () => {
+  const bytes = pdfBytes();
+  bytes[4] = 0x58;
+  const { fetchImpl } = fixtureFetch(bytes);
+  await assert.rejects(hashPdfByCompleteRangeSweep({
+    ...input(), fetchImpl, rangeChunkSize: 2, maxRequests: 10,
+  }), error => error.code === "PDF_SWEEP_PDF_SIGNATURE_INVALID");
+});
