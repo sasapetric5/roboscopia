@@ -526,7 +526,7 @@ export class RoboscopiaSpiderLedgerDO {
     try { parsedUrl = new URL(manifest.sourceUrl); } catch { return fail("INVALID_PDF_INTEGRITY_MANIFEST"); }
     const validatorValid = manifest.validatorType === "etag"
       ? typeof manifest.validator === "string" && manifest.validator.length <= 512 &&
-        manifest.validator.length > 0 && !/^W\\//i.test(manifest.validator)
+        manifest.validator.length > 0 && !/^W\//i.test(manifest.validator)
       : manifest.validatorType === "last-modified" && typeof manifest.validator === "string" &&
         manifest.validator.length > 0 && manifest.validator.length <= 128 &&
         Number.isFinite(Date.parse(manifest.validator));
