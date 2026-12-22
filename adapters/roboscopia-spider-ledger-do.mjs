@@ -472,9 +472,9 @@ export class RoboscopiaSpiderLedgerDO {
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      const checkedAt = Date.now();
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
-          !Number.isSafeInteger(current.leaseUntil) || stored.verifiedAt < current.updatedAt ||
-          stored.verifiedAt >= current.leaseUntil) {
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= checkedAt) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId) {
@@ -559,9 +559,10 @@ export class RoboscopiaSpiderLedgerDO {
     const result = await this.ctx.storage.transaction(async txn => {
       const current = await txn.get("pdfIntakeJob");
       if (!current || current.jobId !== input.jobId) return { ok: false, code: "PDF_INTAKE_JOB_NOT_FOUND" };
+      const checkedAt = Date.now();
       if (current.status !== "starting" || current.claimVersion !== input.claimVersion ||
-          !Number.isSafeInteger(current.leaseUntil) || stored.verifiedAt < current.updatedAt ||
-          stored.verifiedAt >= current.leaseUntil) {
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= checkedAt ||
+          stored.verifiedAt < current.updatedAt || stored.verifiedAt > checkedAt) {
         return { ok: false, code: "PDF_INTAKE_LEASE_LOST" };
       }
       if (current.sourceId !== stored.sourceId || current.documentId !== stored.documentId ||
