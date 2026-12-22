@@ -34,6 +34,25 @@ const sourceRegistry = {
 };
 const documentRegistry = { sources: [document] };
 const candidate = { url: document.downloadUrl, sourceId: source.id, robotsAllowed: true };
+function rangeFetchFor(payload, etag = '"fixture-rev-1"', parserEtag = etag) {
+  return async (_url, init = {}) => {
+    const range = init.headers?.range;
+    if (range) {
+      const match = /^bytes=(\d+)-(\d+)$/.exec(range);
+      assert.ok(match, "range request must be exact");
+      const start = Number(match[1]), end = Number(match[2]);
+      return new Response(payload.subarray(start, end + 1), { status: 206, headers: {
+        "content-type": "application/pdf", "content-length": String(end - start + 1),
+        "content-range": `bytes ${start}-${end}/${payload.length}`, etag,
+      } });
+    }
+    assert.equal(new Headers(init.headers || {}).get("if-match"), etag,
+      "bounded parser fetch must be pinned to the probed strong ETag");
+    return new Response(payload, { status: 200, headers: {
+      "content-type": "application/pdf", "content-length": String(payload.length), etag: parserEtag,
+    } });
+  };
+}
 
 class MemoryStorage {
   constructor() { this.values = new Map(); }
@@ -88,9 +107,7 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
   };
   await handleAuthorizedPdfIntakeQueue({ messages: [message] }, {
     env, sourceRegistry, documentRegistry,
-    fetchImpl: async () => new Response(bytes, { status: 200, headers: {
-      "content-type": "application/pdf", "content-length": String(bytes.length),
-    } }),
+    fetchImpl: rangeFetchFor(bytes),
     parser: async () => ({ pages: [{ pageNumber: 1, text: "FixtureBot\nPayload: 5 kg" }], pageCount: 1 }),
     now: () => "2026-12-20T00:00:00.000Z",
   });
@@ -109,6 +126,16 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
   assert.equal(storedResult.state.result.candidateCount, 1);
   assert.equal(storedResult.state.result.intelligenceBatchCount, 1);
   assert.equal(storedResult.report.documentSha256, digest);
+  const manifestResponse = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-integrity-manifest-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId }),
+  }));
+  const manifestResult = await manifestResponse.json();
+  assert.equal(manifestResult.ok, true);
+  assert.equal(manifestResult.manifest.sha256, digest);
+  assert.equal(manifestResult.manifest.coverageComplete, true);
+  assert.equal(manifestResult.manifest.totalBytes, bytes.length);
+  assert.equal(manifestResult.manifest.rangeCount, 1);
   assert.equal(storedResult.report.candidates[0].evidenceLocator.page, 1);
   assert.equal(storedResult.report.candidates[0].reviewStatus, "extracted_unverified");
   assert.equal(storedResult.report.policy.factualVerification, false);
@@ -127,4 +154,52 @@ test("Worker queue completes PDF intake through the real Durable Object ledger",
   assert.equal(batchResult.batches[0].pages[0].text, "FixtureBot\nPayload: 5 kg");
   assert.equal(batchResult.batches[0].publication, false);
 
+});
+
+
+test("Worker queue rejects a representation change between Range hashing and bounded parsing", async () => {
+  const storage = new MemoryStorage();
+  const durableObject = new RoboscopiaSpiderLedgerDO({ storage });
+  const stub = {
+    async fetch(url, init) { return durableObject.fetch(new Request(url, init)); },
+  };
+  const changedJobId = "123e4567-e89b-12d3-a456-426614174001";
+  const enqueue = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-intake-enqueue", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jobId: changedJobId, sourceId: source.id, documentId: document.id,
+      downloadUrl: document.downloadUrl, deliveryHost: document.deliveryHost, now: Date.now(),
+    }),
+  }));
+  assert.equal(enqueue.status, 200);
+  const env = { ROBO_SPIDER_LEDGER: {
+    idFromName: value => value,
+    get: value => { assert.equal(value, "job:" + changedJobId); return stub; },
+  } };
+  const message = {
+    body: { schemaVersion: 1, kind: "authorized_pdf_intake", jobId: changedJobId, candidate },
+    attempts: 1, acked: false, retried: false,
+    ack() { this.acked = true; },
+    retry() { this.retried = true; },
+  };
+  let parserCalls = 0;
+  await handleAuthorizedPdfIntakeQueue({ messages: [message] }, {
+    env, sourceRegistry, documentRegistry,
+    fetchImpl: rangeFetchFor(bytes, '"fixture-rev-1"', '"fixture-rev-2"'),
+    parser: async () => {
+      parserCalls += 1;
+      return { pages: [{ pageNumber: 1, text: "must not parse changed bytes" }], pageCount: 1 };
+    },
+  });
+  assert.equal(message.acked, false);
+  assert.equal(message.retried, true);
+  assert.equal(parserCalls, 0);
+  const manifestResponse = await durableObject.fetch(new Request("https://ledger.internal/job/pdf-integrity-manifest-get", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jobId: changedJobId }),
+  }));
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.ok, true);
+  assert.equal(manifest.manifest.sha256, digest);
+  assert.equal(manifest.manifest.validator, '"fixture-rev-1"');
 });

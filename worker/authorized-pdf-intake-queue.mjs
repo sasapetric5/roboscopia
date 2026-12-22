@@ -1,4 +1,5 @@
 import { createWorkerAuthorizedPdfIntakeExecutor } from "./authorized-pdf-intake-executor.mjs";
+import { executeWithPdfRangeIntegrity } from "./pdf-range-intake-integration.mjs";
 import { validateAuthorizedPdfIntakeMessage } from "../adapters/authorized-pdf-intake-queue.mjs";
 
 const validMessage = body => validateAuthorizedPdfIntakeMessage(body);
@@ -22,8 +23,27 @@ export async function handleAuthorizedPdfIntakeQueue(batch, {
   env, sourceRegistry, documentRegistry, fetchImpl = fetch,
   parser, now = () => new Date().toISOString(),
 } = {}) {
-  const executeFor = (stub, jobId) => createWorkerAuthorizedPdfIntakeExecutor({
-    sourceRegistry, documentRegistry, fetchImpl, parser, now,
+  const executeFor = (stub, jobId, transportGuard) => createWorkerAuthorizedPdfIntakeExecutor({
+    sourceRegistry, documentRegistry,
+    fetchImpl: async (url, init = {}) => {
+      const requestUrl = typeof url === "string" ? url : url?.toString();
+      if (transportGuard.url === requestUrl && !init.headers?.range) {
+        const headers = new Headers(init.headers || {});
+        if (transportGuard.validatorType === "etag") headers.set("if-match", transportGuard.validator);
+        else headers.set("if-unmodified-since", transportGuard.validator);
+        const response = await fetchImpl(url, { ...init, headers, redirect: "manual" });
+        const currentValidator = transportGuard.validatorType === "etag"
+          ? response.headers.get("etag") : response.headers.get("last-modified");
+        if (response.status !== 200 || (response.url && response.url !== requestUrl) ||
+            currentValidator !== transportGuard.validator) {
+          try { await response.body?.cancel?.(); } catch {}
+          throw Object.assign(new Error("PDF_REPRESENTATION_CHANGED"), { code: "PDF_REPRESENTATION_CHANGED" });
+        }
+        return response;
+      }
+      return fetchImpl(url, init);
+    },
+    parser, now,
     persistReport: async report => {
       await post(stub, "/job/pdf-intake-report", {
         jobId, claimVersion: report.claimVersion, report,
@@ -54,10 +74,22 @@ export async function handleAuthorizedPdfIntakeQueue(batch, {
       continue;
     }
     const state = claim.state;
-    const execute = executeFor(stub, body.jobId);
+    const transportGuard = {};
+    const execute = executeFor(stub, body.jobId, transportGuard);
+    const context = { jobId: body.jobId, claimVersion: claim.claimVersion };
     try {
-      const result = await execute(body.candidate, {
-        jobId: body.jobId, claimVersion: claim.claimVersion,
+      const result = await executeWithPdfRangeIntegrity({
+        candidate: body.candidate, context, sourceRegistry, documentRegistry, fetchImpl,
+        getIntegrityManifest: async () =>
+          (await post(stub, "/job/pdf-integrity-manifest-get", { jobId: body.jobId })).manifest ?? null,
+        persistIntegrityManifest: async manifest => {
+          await post(stub, "/job/pdf-integrity-manifest", {
+            jobId: body.jobId, claimVersion: manifest.claimVersion, manifest,
+          });
+          return true;
+        },
+        onCapabilityProbed: capability => Object.assign(transportGuard, capability),
+        executeBoundedIntake: execute,
       });
       const report = result.report || {};
       const held = result.status === "held";
