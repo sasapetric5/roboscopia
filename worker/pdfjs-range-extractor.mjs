@@ -70,12 +70,9 @@ export async function extractPdfTextFromRanges(options, {
     rangeTransport.setFailureHandler(() => {
       Promise.resolve(loadingTask.destroy()).catch(() => {});
     });
-    if (typeof rangeTransport.transportReady !== "function") {
-      throw fail("PDF_RANGE_TRANSPORT_READY_API_UNAVAILABLE");
-    }
-    // PDF.js waits for the custom range source to announce that its
-    // representation metadata and listeners are ready before requesting data.
-    rangeTransport.transportReady();
+    // PDF.js itself registers its range listener through
+    // transportReady(listener). Calling it here without that listener would
+    // overwrite the parser's callback and strand the loading task.
 
     document = await loadingTask.promise;
     if (!Number.isSafeInteger(document?.numPages) ||
