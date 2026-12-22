@@ -6,6 +6,9 @@ import { hashPdfByCompleteRangeSweep } from "../worker/pdf-complete-range-sweep.
 const URL = "https://docs.example.test/manual.pdf";
 const ETAG = '"rev-1"';
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+const pdfBytes = () => Uint8Array.from([
+  0x25,0x50,0x44,0x46,0x2d,0x31,0x2e,0x37,0x0a,1,2,3,4,5,6,7,8,9,10,
+]);
 
 function response(bytes, begin, total, overrides = {}) {
   const end = begin + bytes.length - 1;
@@ -46,7 +49,7 @@ const input = () => ({
 });
 
 test("complete range sweep hashes every byte once in ascending contiguous ranges", async () => {
-  const bytes = Uint8Array.from([0x25,0x50,0x44,0x46,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);
+  const bytes = pdfBytes();
   const { fetchImpl, calls } = fixtureFetch(bytes);
   let progress;
   const result = await hashPdfByCompleteRangeSweep({
@@ -62,14 +65,14 @@ test("complete range sweep hashes every byte once in ascending contiguous ranges
 });
 
 test("sweep fails closed if server ignores Range", async () => {
-  const bytes = Uint8Array.from([0x25, ...new Array(18).fill(1)]);
+  const bytes = pdfBytes();
   const { fetchImpl } = fixtureFetch(bytes, () => new Response(bytes, { status: 200 }));
   await assert.rejects(hashPdfByCompleteRangeSweep({ ...input(), fetchImpl }),
     error => error.code === "PDF_SWEEP_RANGE_IGNORED_OR_REPRESENTATION_CHANGED");
 });
 
 test("sweep rejects changed validator and incorrect Content-Range", async () => {
-  const bytes = Uint8Array.from([0x25, ...new Array(18).fill(1)]);
+  const bytes = pdfBytes();
   const changed = fixtureFetch(bytes, res => {
     const body = res.body;
     return new Response(body, { status: 206, headers: {
@@ -82,7 +85,7 @@ test("sweep rejects changed validator and incorrect Content-Range", async () => 
 });
 
 test("sweep rejects short and overflowing range bodies", async () => {
-  const bytes = Uint8Array.from([0x25, ...new Array(18).fill(1)]);
+  const bytes = pdfBytes();
   const expectedHeaders = begin => ({
     headers: {
       "content-range": `bytes ${begin}-${begin + 6}/19`,
@@ -103,7 +106,7 @@ test("sweep rejects short and overflowing range bodies", async () => {
 });
 
 test("sweep validates bounds, host, validator and request budget before fetching", async () => {
-  const bytes = Uint8Array.from([0x25, ...new Array(18).fill(1)]);
+  const bytes = pdfBytes();
   const { fetchImpl, calls } = fixtureFetch(bytes);
   await assert.rejects(hashPdfByCompleteRangeSweep({
     ...input(), fetchImpl, expectedHost: "evil.example.test",
@@ -115,4 +118,26 @@ test("sweep validates bounds, host, validator and request budget before fetching
     ...input(), fetchImpl, maxRequests: 2,
   }), error => error.code === "PDF_SWEEP_CONFIG_INVALID");
   assert.equal(calls.length, 0);
+});
+
+test("sweep rejects an invalid complete PDF signature split across chunks", async () => {
+  const bytes = pdfBytes();
+  bytes[4] = 0x58;
+  const { fetchImpl } = fixtureFetch(bytes);
+  await assert.rejects(hashPdfByCompleteRangeSweep({ ...input(), fetchImpl }),
+    error => error.code === "PDF_SWEEP_PDF_SIGNATURE_INVALID");
+});
+
+test("sweep rejects missing and unsupported content types", async () => {
+  const bytes = pdfBytes();
+  for (const contentType of [null, "text/html"]) {
+    const { fetchImpl } = fixtureFetch(bytes, res => {
+      const headers = new Headers(res.headers);
+      headers.delete("content-type");
+      if (contentType) headers.set("content-type", contentType);
+      return new Response(res.body, { status: 206, headers });
+    });
+    await assert.rejects(hashPdfByCompleteRangeSweep({ ...input(), fetchImpl }),
+      error => error.code === "PDF_SWEEP_RANGE_RESPONSE_INVALID");
+  }
 });
