@@ -144,3 +144,28 @@ The Python tool's signed manifest now includes `ownerUserId`. Before any PDF rea
 The deterministic DeerFlow thread is retained for retry/idempotency and audit. It contains the tool result (including extracted text), so the isolated VM must apply a documented retention/deletion policy. Do not enable this transport until the private intake mount is available to the Gateway host and the signed manifest writer, live Rights Engine callback, custom agent, internal token, pinned Gateway and AIO sandbox image have all been installed and tested together.
 
 **Current status:** this is an implemented and unit-testable transport adapter, not a live Gateway connection. No Gateway token, provider credential, custom agent, Linux VM, sandbox image digest, or live PAROL6 resolver has been configured. The adapter is not routed from the Cloudflare queue consumer, and the original PAROL6 PDF has not been processed. The queue consumer and stage handlers remain unactivated.
+
+
+## Trusted private intake writer (staging)
+
+`integrations/deerflow/python/roboscopia_parol6_intake.py` now provides `create_parol6_private_intake_writer(...)`. The trusted intake service supplies only a `jobId`, already-held PDF bytes, and a server-owned context. The writer resolves the exact job/source/document/filename/SHA/owner from the trusted Registry and calls an injected live PROCESS checker before staging.
+
+The PROCESS callback must return exactly `{operation: "PROCESS", status: "APPROVED", grantId, evaluatedAt}`. The writer refuses `DOWNLOAD`, missing/expired/ambiguous grants, owner/source/document mismatch, PDF signature or SHA mismatch, symlinks, non-private directories, and existing job IDs with different content. It writes the PDF and HMAC-signed schema `2.0.0` manifest into a private `0700` job directory with `0600` files. Repeating the same job/content is idempotent; a conflicting retry fails closed. The manifest binds `ownerUserId` as well as source, document, filename, SHA-256 and the narrowly scoped PROCESS decision.
+
+This writer does not fetch URLs or download manufacturer documents. Its caller must supply an already-held, user-supplied local copy and must not bypass the separate rights gate. The Gateway tool still re-checks the authenticated DeerFlow runtime owner and live PROCESS grant immediately before sandbox transfer.
+
+Example operator composition:
+
+```python
+from roboscopia_parol6_intake import create_parol6_private_intake_writer
+
+stage_pdf = create_parol6_private_intake_writer(
+    intake_root="/var/lib/roboscopia/parol6-intake",
+    manifest_secret=manifest_key,
+    resolve_job=resolve_canonical_parol6_job,
+    assert_process=recheck_live_process_rights,
+)
+receipt = await stage_pdf(job_id, already_held_pdf_bytes, trusted_context)
+```
+
+**Current status:** the private intake writer, signed resolver, authenticated Gateway transport, and isolated-tool contract are implemented and unit-tested. They are not yet composed with the live Roboscopia Registry/Rights Engine, no VM-local intake service or shared private mount is running, and the Gateway/AIO runtime is not installed. No original PAROL6 PDF has been processed.
