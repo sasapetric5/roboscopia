@@ -44,6 +44,7 @@ export class RoboscopiaSpiderLedgerDO {
     } catch { return fail("INVALID_JSON"); }
     if (!plain(input)) return fail("INVALID_REQUEST");
     try {
+      if (path === "/job/parol6-idempotency-reserve") return await this.reserveParol6Idempotency(input);
       if (path === "/job/parol6-create") return await this.createParol6Job(input);
       if (path === "/job/parol6-get") return await this.getParol6Job(input);
       if (path === "/job/parol6-worker-get") return await this.getParol6WorkerJob(input);
@@ -753,6 +754,41 @@ export class RoboscopiaSpiderLedgerDO {
     return json(result, result.ok ? 200 : 409);
   }
 
+
+  // Global idempotency index prevents the same tenant-scoped request key
+  // from creating jobs under different per-job Durable Object names.
+  async reserveParol6Idempotency(input) {
+    const allowed = ["idempotencyKey", "jobId", "sourceId", "workflowId", "userId", "threadId", "now"];
+    if (!plain(input) || !PAROL6_ID.test(input.idempotencyKey || "") ||
+        !PAROL6_ID.test(input.jobId || "") || !PAROL6_ID.test(input.sourceId || "") ||
+        input.workflowId !== "parol6-document-v1" ||
+        !PAROL6_ID.test(input.userId || "") || !PAROL6_ID.test(input.threadId || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PAROL6_IDEMPOTENCY_RESERVATION");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6IdempotencyIndex") || { schemaVersion: 1, entries: {} };
+      const entries = Object.fromEntries(Object.entries(current.entries || {})
+        .filter(([, entry]) => Number.isSafeInteger(entry.expiresAt) && entry.expiresAt > input.now));
+      const identity = {
+        jobId: input.jobId, sourceId: input.sourceId, workflowId: input.workflowId,
+        userId: input.userId, threadId: input.threadId,
+      };
+      const previous = entries[input.idempotencyKey];
+      if (previous) {
+        const same = Object.keys(identity).every(key => previous[key] === identity[key]);
+        return same ? { ok: true, duplicate: true, jobId: previous.jobId }
+          : { ok: false, code: "PAROL6_IDEMPOTENCY_KEY_CONFLICT" };
+      }
+      if (Object.keys(entries).length >= 10_000) {
+        return { ok: false, code: "PAROL6_IDEMPOTENCY_INDEX_CAPACITY" };
+      }
+      entries[input.idempotencyKey] = { ...identity, expiresAt: input.now + JOB_TTL_MS };
+      await txn.put("parol6IdempotencyIndex", { schemaVersion: 1, entries });
+      return { ok: true, duplicate: false, jobId: input.jobId };
+    });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
 
   // PAROL6 state is isolated from crawler/PDF records while reusing this
   // existing per-job Durable Object. Every write is fenced by claimVersion.
