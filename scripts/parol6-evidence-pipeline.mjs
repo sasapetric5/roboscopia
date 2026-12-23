@@ -22,17 +22,34 @@ function pagesFromLocator(locator) {
 
 const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
   .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
-  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g)
-  ?.filter((token) => !new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by"]).has(token)) ?? [];
+  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g) ?? [];
 
 function compareCandidateToPackageClaim(candidate, packageClaim) {
   const expectedText = [packageClaim?.value, packageClaim?.qualifier].filter(Boolean).join(" ");
-  const expected = new Set(semanticTokens(expectedText));
+  const expected = semanticTokens(expectedText);
   const actual = semanticTokens(candidate?.extractedValue);
-  if (!actual.length || !expected.size) return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
-  const missingTokens = [...new Set(actual.filter((token) => !expected.has(token)))];
-  if (missingTokens.length) {
-    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_CONTENT_NOT_COVERED", missingTokens };
+  if (!actual.length || !expected.length) return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
+
+  const expectedNumbers = new Set(expected.filter((token) => /^\\d/.test(token)));
+  const actualNumbers = new Set(actual.filter((token) => /^\\d/.test(token)));
+  const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
+  if (missingNumbers.length) {
+    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
+  }
+
+  // A joint-range candidate is one row of the package's combined six-joint claim.
+  // Numeric containment is the deterministic criterion; speed rows are not inferred
+  // from a prose summary that does not contain their actual numerical limits.
+  if (candidate.field === "joint_ranges") {
+    return { status: actualNumbers.size ? "supported" : "insufficient_evidence", reasonCode: null, missingTokens: [] };
+  }
+
+  const stopWords = new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by"]);
+  const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+  const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+  const missingWords = [...expectedWords].filter((token) => !actualWords.has(token));
+  if (missingWords.length) {
+    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_TERMS_NOT_COVERED", missingTokens: missingWords };
   }
   return { status: "supported", reasonCode: null, missingTokens: [] };
 }
