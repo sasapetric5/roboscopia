@@ -59,7 +59,7 @@ export function createParol6ProcessSourceGate({
       ].join("\\0"), "utf8").digest("hex");
       return {
         ok: true, sourceId, operation: "PROCESS", policyVersion: decision.policyVersion,
-        grantId, evaluatedAt: Math.floor(Date.parse(timestamp) / 1000),
+        decisionId: grantId, evaluatedAt: Math.floor(Date.parse(timestamp) / 1000),
       };
     },
   });
