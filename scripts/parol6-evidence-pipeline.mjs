@@ -75,7 +75,7 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
     // presence is independently verified at the qualifier's registered PDF page.
     const qualifierNumbers = new Set((packageClaim?.qualifierEvidence ?? [])
       .flatMap((item) => semanticTokens(item.requiredText).filter((token) => /^\d/.test(token))));
-    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token) && !qualifierNumbers.has(token)));
+    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token) && (expectedNumbers.has(token) || !qualifierNumbers.has(token))));
     const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
     const uncoveredClaimNumbers = [...expectedNumbers].filter((token) => !actualNumbers.has(token));
     if (missingNumbers.length && candidate.field !== "joint_ranges") {
