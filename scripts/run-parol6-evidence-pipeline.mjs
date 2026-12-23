@@ -128,12 +128,24 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
   if (!modelRecord || modelRecord.model !== "PAROL6" || !modelRecord.manufacturerId) {
     throw new Error("Canonical PAROL6 model identity is incomplete; extraction is blocked.");
   }
+  const canonicalSource = db.sources.find((item) => item.id === evidencePackage.document.sourceId);
+  if (!canonicalSource) throw new Error("Registered PAROL6 canonical source was not found.");
+
+  // Do not invoke a text extractor until the exact package/source has current
+  // PROCESS authorization. Hashing the local bytes above is identity checking,
+  // not extraction; the Rights stage will independently re-check later.
+  const processedAt = new Date().toISOString();
+  const preflightRights = evaluateEvidencePackageRights({
+    evidencePackage, canonicalSource, operation: "PROCESS", now: processedAt,
+  });
+  if (preflightRights.status !== "APPROVED") {
+    throw new Error("PAROL6 extraction blocked before pdftotext: PROCESS rights are not approved (" +
+      preflightRights.reasonCodes.join(", ") + ").");
+  }
   const { stdout } = await execFileAsync("pdftotext", ["-layout", "-enc", "UTF-8", absolutePdf, "-"], {
     encoding: "utf8", timeout: 30_000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
   });
   if (!stdout.trim()) throw new Error("No selectable PDF text was extracted; OCR is not enabled in this pilot.");
-  const canonicalSource = db.sources.find((item) => item.id === evidencePackage.document.sourceId);
-  if (!canonicalSource) throw new Error("Registered PAROL6 canonical source was not found.");
   let extractionReport = extractEvidenceCandidates({
     text: stdout,
     documentContentType: "application/pdf",
@@ -172,6 +184,7 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     evidencePackage, canonicalSource, actualSha256: actualSha,
     byteSize: bytes.length, pageCount: extractionReport.document.pageCount,
     extractionReport,
+    processedAt,
   });
   const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport, acquisitionReport });
   // Keep configuration identity out of the catalog matcher (the canonical record has no
