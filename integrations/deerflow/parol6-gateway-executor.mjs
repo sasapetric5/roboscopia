@@ -1,0 +1,309 @@
+import { createHash } from "node:crypto";
+
+const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const SHA256 = /^[a-f0-9]{64}$/;
+const TOOL_NAME = "parol6_extract_pdf";
+const THREAD_PREFIX = "parol6-";
+const MAX_JSON_BYTES = 32 * 1024;
+const MAX_SSE_BYTES = 12 * 1024 * 1024 + 128 * 1024;
+const REQUEST_TIMEOUT_MS = 90_000;
+
+function fail(code) {
+  throw new Error(code);
+}
+
+function hash(value) {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function validOwnerRecord(record, expected) {
+  return record && record.jobId === expected.jobId &&
+    ID.test(record.userId || "") &&
+    record.sourceId === expected.sourceId &&
+    record.documentId === expected.documentId &&
+    typeof record.sha256 === "string" &&
+    record.sha256.toLowerCase() === expected.sha256.toLowerCase();
+}
+
+function validateBaseUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { fail("DEERFLOW_GATEWAY_URL_INVALID"); }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      url.search || url.hash || (url.pathname !== "/" && url.pathname !== "")) {
+    fail("DEERFLOW_GATEWAY_URL_INVALID");
+  }
+  return url.origin;
+}
+
+async function readBoundedBody(response, limit, code) {
+  if (!response.body || typeof response.body.getReader !== "function") fail(code);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel().catch(() => {});
+        fail(code + "_LIMIT_EXCEEDED");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  const all = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8", { fatal: true }).decode(all);
+}
+
+async function readJson(response, limit = MAX_JSON_BYTES) {
+  const text = await readBoundedBody(response, limit, "DEERFLOW_GATEWAY_RESPONSE");
+  try { return JSON.parse(text); } catch { fail("DEERFLOW_GATEWAY_JSON_INVALID"); }
+}
+
+function parseToolResult(content, expected) {
+  if (typeof content !== "string") fail("DEERFLOW_PAROL6_TOOL_RESULT_INVALID");
+  const marker = "---BEGIN_PAGE_NUMBERED_TEXT---\n";
+  const markerIndex = content.indexOf(marker);
+  if (markerIndex < 0 || content.indexOf(marker, markerIndex + marker.length) >= 0) {
+    fail("DEERFLOW_PAROL6_TOOL_RESULT_FORMAT_INVALID");
+  }
+  const header = content.slice(0, markerIndex).trim().split(/\r?\n/);
+  const fields = Object.create(null);
+  for (const line of header) {
+    const split = line.indexOf("=");
+    if (split <= 0) fail("DEERFLOW_PAROL6_TOOL_RESULT_FORMAT_INVALID");
+    const key = line.slice(0, split);
+    if (Object.hasOwn(fields, key)) fail("DEERFLOW_PAROL6_TOOL_RESULT_FORMAT_INVALID");
+    fields[key] = line.slice(split + 1);
+  }
+  if (fields.status !== "extracted" ||
+      fields.job_id !== expected.jobId ||
+      fields.source_id !== expected.sourceId ||
+      fields.document_id !== expected.documentId ||
+      fields.sha256 !== expected.sha256.toLowerCase() ||
+      fields.pages !== String(expected.pageCount)) {
+    fail("DEERFLOW_PAROL6_TOOL_RESULT_IDENTITY_MISMATCH");
+  }
+  const text = content.slice(markerIndex + marker.length).replace(/\s+$/, "");
+  const pageNumbers = [...text.matchAll(/^\[PAGE (\d+)\]$/gm)].map(match => Number(match[1]));
+  if (pageNumbers.length !== expected.pageCount ||
+      pageNumbers.some((number, index) => number !== index + 1)) {
+    fail("DEERFLOW_PAROL6_TOOL_RESULT_PAGE_SEQUENCE_INVALID");
+  }
+  return text;
+}
+
+function normalizeToolCall(call) {
+  if (!call || typeof call !== "object") return null;
+  let args = call.args;
+  if (args === undefined && typeof call.function?.arguments === "string") {
+    try { args = JSON.parse(call.function.arguments); } catch { return null; }
+  }
+  return {
+    id: call.id || call.tool_call_id || null,
+    name: call.name || call.function?.name || null,
+    args,
+  };
+}
+
+function consumeMessageEvent(payload, calls, results) {
+  if (!Array.isArray(payload) || payload.length !== 2 ||
+      !payload[0] || typeof payload[0] !== "object" || Array.isArray(payload[0])) {
+    fail("DEERFLOW_SSE_MESSAGE_SHAPE_INVALID");
+  }
+  const message = payload[0];
+  if (message.type === "ai" && Array.isArray(message.tool_calls)) {
+    for (const raw of message.tool_calls) {
+      const call = normalizeToolCall(raw);
+      if (!call?.id || !call.name || !call.args || typeof call.args !== "object" || Array.isArray(call.args)) {
+        fail("DEERFLOW_PAROL6_TOOL_CALL_INVALID");
+      }
+      const signature = JSON.stringify(call);
+      const previous = calls.get(call.id);
+      if (previous && previous !== signature) fail("DEERFLOW_PAROL6_TOOL_CALL_CHANGED");
+      calls.set(call.id, signature);
+    }
+  } else if (message.type === "tool") {
+    if (message.name !== TOOL_NAME || typeof message.tool_call_id !== "string" ||
+        typeof message.content !== "string") {
+      fail("DEERFLOW_UNEXPECTED_TOOL_RESULT");
+    }
+    const previous = results.get(message.tool_call_id);
+    if (previous !== undefined && previous !== message.content) {
+      fail("DEERFLOW_PAROL6_TOOL_RESULT_CHANGED");
+    }
+    results.set(message.tool_call_id, message.content);
+  }
+}
+
+function processSseFrame(frame, state) {
+  let eventName = "message";
+  const data = [];
+  for (const line of frame.split(/\r?\n/)) {
+    if (!line || line.startsWith(":")) continue;
+    if (line.startsWith("event:")) eventName = line.slice(6).trim();
+    else if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+  }
+  if (!data.length) return;
+  let payload;
+  try { payload = JSON.parse(data.join("\n")); } catch { fail("DEERFLOW_SSE_JSON_INVALID"); }
+  if (eventName === "messages") consumeMessageEvent(payload, state.calls, state.results);
+  else if (eventName === "error" || eventName === "gap") fail("DEERFLOW_AGENT_RUN_STREAM_FAILED");
+  else if (eventName === "end") state.ended = true;
+}
+
+async function consumeSse(response, signal) {
+  if (!response.body || typeof response.body.getReader !== "function") fail("DEERFLOW_SSE_BODY_MISSING");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const state = { calls: new Map(), results: new Map(), ended: false };
+  let buffer = "";
+  let totalBytes = 0;
+  try {
+    while (!state.ended) {
+      if (signal.aborted) fail("DEERFLOW_AGENT_RUN_ABORTED");
+      const { value, done } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_SSE_BYTES) fail("DEERFLOW_SSE_LIMIT_EXCEEDED");
+      buffer += decoder.decode(value, { stream: true });
+      let boundary;
+      while ((boundary = buffer.search(/\r?\n\r?\n/)) >= 0) {
+        const frame = buffer.slice(0, boundary);
+        const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/)[0];
+        buffer = buffer.slice(boundary + separator.length);
+        processSseFrame(frame, state);
+        if (state.ended) break;
+      }
+    }
+    if (!state.ended && buffer.trim()) processSseFrame(buffer, state);
+  } finally {
+    if (!state.ended) await reader.cancel().catch(() => {});
+    reader.releaseLock?.();
+  }
+  if (!state.ended) fail("DEERFLOW_AGENT_RUN_END_MISSING");
+  if (state.calls.size !== 1 || state.results.size !== 1) {
+    fail("DEERFLOW_PAROL6_TOOL_CALL_COUNT_INVALID");
+  }
+  const [[toolCallId, serializedCall]] = state.calls.entries();
+  const call = JSON.parse(serializedCall);
+  if (call.name !== TOOL_NAME || call.args.job_id === undefined ||
+      Object.keys(call.args).length !== 1 || typeof call.args.job_id !== "string") {
+    fail("DEERFLOW_PAROL6_TOOL_CALL_NOT_EXACT");
+  }
+  if (!state.results.has(toolCallId)) fail("DEERFLOW_PAROL6_TOOL_RESULT_MISSING");
+  return state.results.get(toolCallId);
+}
+
+/**
+ * Call a fixed, operator-configured DeerFlow extraction agent over its internal
+ * Gateway API. The Gateway agent must expose only the PAROL6 extraction tool.
+ * resolveJob is trusted server code: it obtains ownership and canonical job
+ * identity from Roboscopia's durable registry; no caller supplies owner IDs.
+ */
+export function createDeerFlowGatewayPdfExtractor({
+  gatewayUrl,
+  internalToken,
+  assistantId = "roboscopia-parol6-extractor",
+  resolveJob,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+} = {}) {
+  const origin = validateBaseUrl(gatewayUrl);
+  if (typeof internalToken !== "string" || internalToken.length < 32 ||
+      typeof resolveJob !== "function" || typeof fetchImpl !== "function" ||
+      !ID.test(assistantId) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) {
+    throw new TypeError("DEERFLOW_GATEWAY_EXECUTOR_CONFIG_INVALID");
+  }
+
+  return async function extractPdfText(_pdfBytes, expected = {}) {
+    if (!ID.test(expected.jobId || "") || !ID.test(expected.sourceId || "") ||
+        !ID.test(expected.documentId || "") || !SHA256.test(expected.sha256 || "") ||
+        !Number.isSafeInteger(expected.pageCount) || expected.pageCount < 1) {
+      fail("DEERFLOW_PAROL6_EXPECTED_IDENTITY_INVALID");
+    }
+    if (expected.signal?.aborted) fail("DEERFLOW_AGENT_RUN_ABORTED");
+
+    const owner = await resolveJob(expected.jobId);
+    if (!validOwnerRecord(owner, expected)) fail("DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH");
+
+    const threadDigest = hash([owner.userId, expected.jobId, expected.sourceId, expected.documentId, expected.sha256].join("\0"));
+    const threadId = THREAD_PREFIX + threadDigest;
+    const idempotencyKey = "roboscopia-parol6-" + threadDigest;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    expected.signal?.addEventListener("abort", abort, { once: true });
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const headers = {
+      "Content-Type": "application/json",
+      "Accept": "application/json, text/event-stream",
+      "X-DeerFlow-Internal-Token": internalToken,
+      "X-DeerFlow-Owner-User-Id": owner.userId,
+    };
+    const request = async (path, init) => {
+      let response;
+      try {
+        response = await fetchImpl(origin + path, {
+          ...init, headers: { ...headers, ...(init.headers || {}) },
+          signal: controller.signal, redirect: "error",
+        });
+      } catch {
+        fail(controller.signal.aborted ? "DEERFLOW_AGENT_RUN_ABORTED" : "DEERFLOW_GATEWAY_UNAVAILABLE");
+      }
+      return response;
+    };
+
+    try {
+      const created = await request("/api/langgraph/threads", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: JSON.stringify({
+          thread_id: threadId,
+          assistant_id: assistantId,
+          metadata: { roboscopia_workflow: "parol6-extraction" },
+        }),
+      });
+      if (!created.ok) fail("DEERFLOW_THREAD_CREATE_FAILED");
+      const thread = await readJson(created);
+      if (thread.thread_id !== threadId) fail("DEERFLOW_THREAD_ID_MISMATCH");
+
+      const prompt = "Run the PAROL6 PDF extraction now. Call parol6_extract_pdf exactly once with the single argument job_id=" +
+        expected.jobId + ". Do not call any other tool. Do not quote or summarize the PDF. Return no substitute result; the workflow accepts only the tool result.";
+      const stream = await request("/api/langgraph/threads/" + encodeURIComponent(threadId) + "/runs/stream", {
+        method: "POST",
+        headers: {
+          Accept: "text/event-stream",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify({
+          input: { messages: [{ role: "user", content: prompt }] },
+          stream_mode: ["messages-tuple"],
+        }),
+      });
+      if (!stream.ok) fail("DEERFLOW_AGENT_RUN_REJECTED");
+      const contentType = stream.headers?.get?.("content-type") || "";
+      if (!contentType.toLowerCase().includes("text/event-stream")) fail("DEERFLOW_AGENT_RUN_STREAM_TYPE_INVALID");
+      const toolContent = await consumeSse(stream, controller.signal);
+      return parseToolResult(toolContent, expected);
+    } finally {
+      clearTimeout(timer);
+      expected.signal?.removeEventListener("abort", abort);
+    }
+  };
+}
+
+export const DEERFLOW_GATEWAY_EXECUTOR_LIMITS = Object.freeze({
+  requestTimeoutMs: REQUEST_TIMEOUT_MS,
+  maxSseBytes: MAX_SSE_BYTES,
+  maxJsonBytes: MAX_JSON_BYTES,
+  toolName: TOOL_NAME,
+  threadScope: "one deterministic owner/job/document thread",
+});
