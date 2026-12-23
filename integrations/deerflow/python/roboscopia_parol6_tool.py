@@ -67,12 +67,20 @@ def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
     dir_fd = os.open(job_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         dir_stat = os.fstat(dir_fd)
-        if (not stat.S_ISDIR(dir_stat.st_mode) or stat.S_IMODE(dir_stat.st_mode) != 0o700\n                or dir_stat.st_uid != os.geteuid()):
+        if (
+            not stat.S_ISDIR(dir_stat.st_mode)
+            or stat.S_IMODE(dir_stat.st_mode) != 0o700
+            or dir_stat.st_uid != os.geteuid()
+        ):
             raise Parol6ToolError("INTAKE_DIRECTORY_NOT_PRIVATE")
         fd = os.open(record.file_name, flags, dir_fd=dir_fd)
         try:
             info = os.fstat(fd)
-            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1\n                    or info.st_uid != os.geteuid()):
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or info.st_uid != os.geteuid()
+            ):
                 raise Parol6ToolError("INTAKE_FILE_TYPE_REJECTED")
             if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size < 8 or info.st_size > MAX_PDF_BYTES:
                 raise Parol6ToolError("INTAKE_FILE_MODE_OR_SIZE_REJECTED")
