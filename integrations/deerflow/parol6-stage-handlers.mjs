@@ -76,6 +76,9 @@ export function createParol6StageHandlers({
         jobId, sourceId: evidencePackage.document.sourceId, evidencePackage,
         canonicalSource, researchArtifact: research.value, signal,
       });
+      // A timed-out callback may settle after the queue has abandoned this run.
+      // Never checkpoint its late result after cancellation.
+      if (signal?.aborted) throw new Error("PAROL6_EXTRACTION_CANCELLED");
       const result = runParol6ExtractionStage({
         evidencePackage, researchArtifact: research.value, extractionReport, acquisitionReport,
       });
