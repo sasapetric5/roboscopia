@@ -52,6 +52,7 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
             file_name="registered.pdf",
             document_id="document-1",
             sha256=hashlib.sha256(self.pdf).hexdigest(),
+            owner_user_id="owner-1",
             process_permitted=True,
         )
         self.sandbox = FakeSandbox()
@@ -78,6 +79,14 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
         deerflow_sandbox_tools = types.ModuleType("deerflow.sandbox.tools")
         deerflow_sandbox_tools.ensure_sandbox_initialized_async = ensure_sandbox
         deerflow_sandbox_tools.sandbox_authorization_scope_async = auth_scope
+        deerflow_runtime = types.ModuleType("deerflow.runtime")
+        deerflow_runtime.__path__ = []
+        deerflow_user_context = types.ModuleType("deerflow.runtime.user_context")
+        deerflow_user_context.resolve_runtime_user_id = lambda runtime: getattr(runtime, "user_id", "owner-1")
+        deerflow_config = types.ModuleType("deerflow.config")
+        deerflow_config.__path__ = []
+        deerflow_config_paths = types.ModuleType("deerflow.config.paths")
+        deerflow_config_paths.make_safe_user_id = lambda user_id: user_id
         self.modules = {
             "langchain": langchain,
             "langchain.tools": langchain_tools,
@@ -86,6 +95,10 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
             "deerflow.tools.types": deerflow_types,
             "deerflow.sandbox": deerflow_sandbox,
             "deerflow.sandbox.tools": deerflow_sandbox_tools,
+            "deerflow.runtime": deerflow_runtime,
+            "deerflow.runtime.user_context": deerflow_user_context,
+            "deerflow.config": deerflow_config,
+            "deerflow.config.paths": deerflow_config_paths,
         }
         self.patch = patch.dict(sys.modules, self.modules)
         self.patch.start()
