@@ -231,7 +231,7 @@ test("global idempotency index blocks one request key from creating a second job
 
 test("DeerFlow service composition submits and reads status through existing DO and Queue", async () => {
   const { env, sent } = runtime();
-  const services = createParol6CloudflareServices({ env, now: () => Date.parse("2026-12-23T12:00:00.000Z") });
+  const services = createParol6CloudflareServices({ env, sourceGate, now: () => Date.parse("2026-12-23T12:00:00.000Z") });
   const submitted = await services.submit({
     jobId: "parol6-service-job-001", sourceId: request.sourceId,
     idempotencyKey: "df-service-request-001", principal,
