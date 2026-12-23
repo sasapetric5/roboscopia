@@ -21,8 +21,8 @@ function pagesFromLocator(locator) {
 }
 
 const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
-  .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
-  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g) ?? [];
+  .replace(/\btwo\b/g, "2").replace(/\bone\b/g, "1")
+  .match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [];
 
 function verifyPackageQualifierEvidence(packageClaim, document) {
   const required = Array.isArray(packageClaim?.qualifierEvidence) ? packageClaim.qualifierEvidence : [];
@@ -69,8 +69,8 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
       return { status: "not_fully_supported", reasonCode: "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH" };
     }
   } else {
-    const expectedNumbers = new Set(expected.filter((token) => /^\\d/.test(token)));
-    const actualNumbers = new Set(actual.filter((token) => /^\\d/.test(token)));
+    const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
+    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token)));
     const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
     if (missingNumbers.length && candidate.field !== "joint_ranges") {
       return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
