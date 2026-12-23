@@ -32,4 +32,4 @@ jobs:
       - name: Run PAROL6 Python contract tests
         run: python -m unittest discover -s integrations/deerflow/python -p 'test_*.py' -v
       - name: Run DeerFlow Gateway transport and extraction contracts
-        run: node --test integrations/deerflow/parol6-gateway-executor.test.mjs integrations/deerflow/parol6-local-pdf-executor.test.mjs
+        run: node --test integrations/deerflow/parol6-gateway-executor.test.mjs integrations/deerflow/parol6-local-pdf-executor.test.mjs integrations/deerflow/parol6-live-process-authorizer.test.mjs
