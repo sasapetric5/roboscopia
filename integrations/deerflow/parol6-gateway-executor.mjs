@@ -210,15 +210,19 @@ function processSseFrame(frame, state) {
   let payload;
   try { payload = JSON.parse(data.join("\n")); } catch { fail("DEERFLOW_SSE_JSON_INVALID"); }
   if (eventName === "updates") consumeUpdateEvent(payload, state);
-  else if (eventName === "error" || eventName === "gap") fail("DEERFLOW_AGENT_RUN_STREAM_FAILED");
-  else if (eventName === "end") state.ended = true;
+  else if (eventName === "error") fail("DEERFLOW_AGENT_RUN_STREAM_FAILED");
+  else if (eventName === "gap") {
+    if (!payload || payload.recovery !== "reload_durable_state") fail("DEERFLOW_AGENT_RUN_STREAM_FAILED");
+    state.gap = true;
+    state.ended = true;
+  } else if (eventName === "end") state.ended = true;
 }
 
 async function consumeSse(response, signal) {
   if (!response.body || typeof response.body.getReader !== "function") fail("DEERFLOW_SSE_BODY_MISSING");
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  const state = { calls: new Map(), results: new Map(), ended: false };
+  const state = { calls: new Map(), results: new Map(), ended: false, gap: false };
   let buffer = "";
   let totalBytes = 0;
   try {
@@ -244,6 +248,7 @@ async function consumeSse(response, signal) {
     reader.releaseLock?.();
   }
   if (!state.ended) fail("DEERFLOW_AGENT_RUN_END_MISSING");
+  if (state.gap) return { gap: true };
   if (state.calls.size !== 1 || state.results.size !== 1) {
     fail("DEERFLOW_PAROL6_TOOL_CALL_COUNT_INVALID");
   }
@@ -254,11 +259,36 @@ async function consumeSse(response, signal) {
     fail("DEERFLOW_PAROL6_TOOL_CALL_NOT_EXACT");
   }
   if (!state.results.has(toolCallId)) fail("DEERFLOW_PAROL6_TOOL_RESULT_MISSING");
-  return state.results.get(toolCallId);
+  return { gap: false, toolContent: state.results.get(toolCallId) };
+}
+
+async function recoverToolResultFromThreadState(request, threadId, signal) {
+  const response = await request("/api/langgraph/threads/" + encodeURIComponent(threadId) + "/state", {
+    method: "GET",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) fail("DEERFLOW_THREAD_STATE_RECOVERY_FAILED");
+  const body = await readJson(response, MAX_SSE_BYTES);
+  const messages = body?.values?.messages;
+  if (!Array.isArray(messages)) fail("DEERFLOW_THREAD_STATE_RECOVERY_INVALID");
+  const recovered = { calls: new Map(), results: new Map() };
+  consumeUpdateEvent({ messages }, recovered);
+  if (signal.aborted) fail("DEERFLOW_AGENT_RUN_ABORTED");
+  if (recovered.calls.size !== 1 || recovered.results.size !== 1) {
+    fail("DEERFLOW_THREAD_STATE_TOOL_RESULT_NOT_UNIQUE");
+  }
+  const [[toolCallId, serializedCall]] = recovered.calls.entries();
+  const call = JSON.parse(serializedCall);
+  if (call.name !== TOOL_NAME || call.args.job_id === undefined ||
+      Object.keys(call.args).length !== 1 || typeof call.args.job_id !== "string" ||
+      !recovered.results.has(toolCallId)) {
+    fail("DEERFLOW_THREAD_STATE_TOOL_RESULT_MISMATCH");
+  }
+  return recovered.results.get(toolCallId);
 }
 
 /**
- * Call a fixed, operator-configured DeerFlow extraction agent over its internal
+ * Call a fixed, operator-configured DeerFlow agent over its internal
  * Gateway API. The Gateway agent must expose only the PAROL6 extraction tool.
  * resolveJob is trusted server code: it obtains ownership and canonical job
  * identity from Roboscopia's durable registry; no caller supplies owner IDs.
@@ -380,15 +410,18 @@ export function createDeerFlowGatewayPdfExtractor({
       if (!stream.ok) fail("DEERFLOW_AGENT_RUN_REJECTED");
       const contentType = stream.headers?.get?.("content-type") || "";
       if (!contentType.toLowerCase().includes("text/event-stream")) fail("DEERFLOW_AGENT_RUN_STREAM_TYPE_INVALID");
-      let toolContent;
+      let streamed;
       try {
-        toolContent = await consumeSse(stream, controller.signal);
+        streamed = await consumeSse(stream, controller.signal);
       } catch (error) {
         if (controller.signal.aborted) {
           fail(timedOut ? "DEERFLOW_GATEWAY_TIMEOUT" : "DEERFLOW_AGENT_RUN_ABORTED");
         }
         throw error;
       }
+      const toolContent = streamed.gap
+        ? await recoverToolResultFromThreadState(request, threadId, controller.signal)
+        : streamed.toolContent;
       return parseToolResult(toolContent, expected);
     } finally {
       clearTimeout(timer);
