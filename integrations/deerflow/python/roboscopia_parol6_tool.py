@@ -13,6 +13,7 @@ import json
 import os
 import re
 import stat
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Awaitable, Callable
@@ -335,3 +336,61 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
                     cleanup.cancel()
 
     return parol6_extract_pdf
+
+
+def create_signed_process_assertion(*, capability_secret: bytes | str,
+        now: Callable[[], int] = lambda: int(time.time()),
+        max_ttl_seconds: int = 120):
+    """Verify a short-lived PROCESS capability issued by the live Roboscopia Rights Engine."""
+    secret = capability_secret.encode("utf-8") if isinstance(capability_secret, str) else capability_secret
+    if (not isinstance(secret, bytes) or len(secret) < 32 or not callable(now)
+            or not isinstance(max_ttl_seconds, int) or isinstance(max_ttl_seconds, bool)
+            or max_ttl_seconds < 15 or max_ttl_seconds > 180):
+        raise ValueError("PAROL6_PROCESS_CAPABILITY_CONFIG_INVALID")
+
+    def assert_process(record: IntakeRecord, runtime: object) -> bool:
+        context = getattr(runtime, "context", None)
+        if not isinstance(context, dict):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_MISSING")
+        envelope = context.get("roboscopia_process_capability")
+        if not isinstance(envelope, dict) or set(envelope) != {"payload", "signature"}:
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_MISSING")
+        payload, signature = envelope["payload"], envelope["signature"]
+        if not isinstance(payload, dict) or not isinstance(signature, str) or not SHA256_RE.fullmatch(signature):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_INVALID")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        expected_signature = hmac.new(secret, canonical, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected_signature):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_SIGNATURE_INVALID")
+        required = {
+            "schemaVersion", "operation", "status", "jobId", "sourceId",
+            "documentId", "sha256", "ownerUserId", "deerflowThreadId",
+            "grantId", "evaluatedAt", "issuedAt", "expiresAt",
+        }
+        if set(payload) != required or payload.get("schemaVersion") != "1.0.0":
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_SCHEMA_INVALID")
+        if (payload.get("operation") != "PROCESS" or payload.get("status") != "APPROVED"
+                or payload.get("jobId") != record.job_id
+                or payload.get("sourceId") != record.source_id
+                or payload.get("documentId") != record.document_id
+                or payload.get("sha256") != record.sha256
+                or payload.get("ownerUserId") != record.owner_user_id
+                or payload.get("deerflowThreadId") != context.get("thread_id")
+                or not isinstance(payload.get("grantId"), str)
+                or not JOB_ID_RE.fullmatch(payload["grantId"])):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_IDENTITY_MISMATCH")
+        timestamps = (payload.get("evaluatedAt"), payload.get("issuedAt"), payload.get("expiresAt"))
+        if any(not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in timestamps):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_TIME_INVALID")
+        current = now()
+        evaluated_at, issued_at, expires_at = timestamps
+        if (not isinstance(current, int) or isinstance(current, bool) or current < 0
+                or issued_at > current + 5 or evaluated_at > current + 5
+                or expires_at < current or expires_at <= issued_at
+                or expires_at - issued_at > max_ttl_seconds
+                or current - issued_at > max_ttl_seconds
+                or current - evaluated_at > 60):
+            raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_EXPIRED")
+        return True
+
+    return assert_process
