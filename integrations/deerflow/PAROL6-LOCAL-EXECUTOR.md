@@ -97,9 +97,9 @@ These are deterministic unit/contract tests. The DeerFlow APIs are stubbed; they
 
 ```js
 import { createDeerFlowGatewayPdfExtractor } from "./parol6-gateway-executor.mjs";
-import { createParol6ProcessSourceGate } from "./parol6-source-gate.mjs";
+import { createParol6ProcessGate } from "./parol6-source-gate.mjs";
 
-const processGate = createParol6ProcessSourceGate({
+const processGate = createParol6ProcessGate({
   evidencePackage,
   sourceRecords: db.sources,
 });
@@ -184,7 +184,7 @@ receipt = await stage_pdf(job_id, already_held_pdf_bytes, trusted_context)
 
 ## Signed runtime PROCESS capability
 
-The Gateway transport requires a live `assertProcess` dependency. The recommended binding is the existing `createParol6ProcessSourceGate`, which evaluates the canonical Evidence Package and unique Source Registry record immediately before each DeerFlow run. A successful decision carries a deterministic internal authorization reference and evaluation timestamp. The Node adapter signs those values together with the exact job/document identity and a 120-second expiry, then passes the signed envelope through run `config.context`.
+The Gateway transport requires a live `assertProcess` dependency. The recommended binding is the existing `createParol6ProcessGate`, which evaluates the canonical Evidence Package and unique Source Registry record immediately before each DeerFlow run. A successful decision carries a deterministic internal authorization reference and evaluation timestamp. The Node adapter signs those values together with the exact job/document identity and a 120-second expiry, then passes the signed envelope through run `config.context`.
 
 The Python tool must be configured with `create_signed_process_assertion(capability_secret=...)`. DeerFlow's pinned Gateway maps run `config.context` into `ToolRuntime.context` and injects the current `thread_id`; the tool verifies the signed envelope against that thread and the authenticated runtime owner. No token is placed in the model prompt or checkpoint-persisted `configurable` values. Any mismatch, expired capability, revoked/denied live gate, or invalid signature stops before sandbox initialization.
 
