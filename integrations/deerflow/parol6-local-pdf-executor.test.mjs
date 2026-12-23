@@ -11,6 +11,7 @@ const bytes = Buffer.from("%PDF-1.7\nsynthetic-local-pdf\n", "utf8");
 function dependencies(pkg = evidencePackage, overrides = {}) {
   let reads = 0;
   let extracts = 0;
+  const { extractPdfText: customExtractPdfText, ...otherOverrides } = overrides;
   const executor = createParol6LocalPdfExecutor({
     evidencePackage: pkg,
     db: robots,
@@ -21,11 +22,11 @@ function dependencies(pkg = evidencePackage, overrides = {}) {
         return { bytes, fileName: pkg.document.localFileName };
       },
     },
-    extractPdfText: async () => {
+    ...otherOverrides,
+    extractPdfText: async (...args) => {
       extracts++;
-      return "synthetic text";
+      return customExtractPdfText ? customExtractPdfText(...args) : "synthetic text";
     },
-    ...overrides,
   });
   return { executor, get reads() { return reads; }, get extracts() { return extracts; } };
 }
