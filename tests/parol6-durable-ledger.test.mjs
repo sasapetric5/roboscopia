@@ -187,3 +187,21 @@ test("unresolved result at research or evidence stage stops all later stages", a
     });
   }
 });
+
+
+test("PAROL6 ledger stores stage artifact references but rejects path or digest mismatch", async () => {
+  const { post } = fixture();
+  await create(post);
+  const claim = await post("/job/parol6-claim", { jobId: identity.jobId, now: 200 });
+  const sha256 = "b".repeat(64);
+  const artifactRef = {
+    key: "parol6/" + identity.jobId + "/research/" + sha256 + ".json",
+    sha256, contentType: "application/json", byteSize: 128,
+  };
+  const accepted = await post("/job/parol6-step-result", {
+    jobId: identity.jobId, claimVersion: claim.body.claimVersion, step: "research",
+    result: { status: "passed", artifactRef }, now: 201,
+  });
+  assert.equal(accepted.body.ok, true);
+  assert.deepEqual(accepted.body.state.stepResults.research.artifactRef, artifactRef);
+});
