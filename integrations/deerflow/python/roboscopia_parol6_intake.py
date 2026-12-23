@@ -17,7 +17,7 @@ JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
 MAX_PDF_BYTES = 25 * 1024 * 1024
 MAX_MANIFEST_BYTES = 16_384
-SCHEMA_VERSION = "2.0.0"
+SCHEMA_VERSION = "2.1.0"
 
 
 def _fail(code: str) -> None:
@@ -139,11 +139,11 @@ def _stage_private_pdf(root: Path, record: IntakeRecord, pdf: bytes, process_aut
     if actual_sha != record.sha256:
         _fail("PAROL6_INTAKE_PDF_SHA256_MISMATCH")
     if (not isinstance(process_authorization, dict) or
-            set(process_authorization) != {"operation", "status", "grantId", "evaluatedAt"} or
+            set(process_authorization) != {"operation", "status", "decisionId", "evaluatedAt"} or
             process_authorization.get("operation") != "PROCESS" or
             process_authorization.get("status") != "APPROVED" or
-            not isinstance(process_authorization.get("grantId"), str) or
-            not JOB_ID_RE.fullmatch(process_authorization["grantId"]) or
+            not isinstance(process_authorization.get("decisionId"), str) or
+            not JOB_ID_RE.fullmatch(process_authorization["decisionId"]) or
             not isinstance(process_authorization.get("evaluatedAt"), int) or
             isinstance(process_authorization.get("evaluatedAt"), bool) or
             process_authorization["evaluatedAt"] < 0):
