@@ -84,9 +84,9 @@ export function verifyEvidenceCandidate({ candidate, document, claim = null }) {
   if (context) {
     const fullContext = context.text;
     const occurrences = labelOccurrences(context.lines, label);
-    if (occurrences > 1) reasons.push("FIELD_LABEL_AMBIGUOUS_AT_LOCATOR");
+    if (occurrences > 1) reasons.push("FIELD_LABEL_AMBIGUOUS");
     if (!allTokensPresent(labelTokens, fullContext)) reasons.push("FIELD_LABEL_NOT_AT_LOCATOR");
-    if (!allTokensPresent(valueTokens, fullContext)) reasons.push("EXTRACTED_VALUE_NOT_AT_LOCATOR");
+    if (!allTokensPresent(valueTokens, fullContext)) reasons.push("EXTRACTED_VALUE_NOT_IN_LABEL_ROW");
     if (!allTokensPresent(quoteTokens, fullContext)) reasons.push("EVIDENCE_QUOTE_NOT_AT_LOCATOR");
     if (exactMatchTokens.length && !allTokensPresent(exactMatchTokens, fullContext)) {
       reasons.push("EXACT_MATCH_NOT_AT_LOCATOR");
