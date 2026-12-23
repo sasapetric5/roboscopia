@@ -250,3 +250,34 @@ test("DeerFlow service composition submits and reads status through existing DO 
   });
   assert.equal(denied.code, "JOB_NOT_FOUND");
 });
+
+
+test("queue passes bounded artifact references to the next stage and checkpoints them", async () => {
+  const { env, sent } = runtime();
+  await enqueueParol6Workflow(env, request);
+  const seen = [];
+  const steps = ["research", "extraction", "evidence", "rights", "review"];
+  const handlers = Object.fromEntries(steps.map(step => [step, async ({ priorResults }) => {
+    seen.push({ step, priorResults: structuredClone(priorResults) });
+    const sha256 = "a".repeat(64);
+    return { status: "passed", summary: step, artifactRef: {
+      key: "parol6/" + request.jobId + "/" + step + "/" + sha256 + ".json",
+      sha256, contentType: "application/json", byteSize: 42,
+    } };
+  }]));
+  const queue = createParol6QueueHandler({ handlers, sourceGate, now: () => 200 });
+  const message = { body: sent[0], acked: false, ack() { this.acked = true; }, retry() { throw new Error("unexpected retry"); } };
+  await queue({ messages: [message] }, env);
+  assert.equal(message.acked, true);
+  assert.equal(seen[1].priorResults.research.artifactRef.key,
+    "parol6/" + request.jobId + "/research/" + "a".repeat(64) + ".json");
+  const response = await env.ROBO_SPIDER_LEDGER.get("job:" + request.jobId).fetch(
+    new Request("https://ledger.internal/job/parol6-get", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: request.jobId, userId: principal.userId, threadId: principal.threadId }),
+    }),
+  );
+  const state = (await response.json()).state;
+  assert.equal(state.status, "completed");
+  assert.equal(state.stepResults.review.artifactRef.byteSize, 42);
+});
