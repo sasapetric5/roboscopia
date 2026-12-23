@@ -38,6 +38,7 @@ class IntakeRecord:
     file_name: str
     document_id: str
     sha256: str
+    owner_user_id: str
     process_permitted: bool
 
 
@@ -109,7 +110,7 @@ def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str
         expected = hmac.new(secret, canonical, hashlib.sha256).hexdigest()
         if not hmac.compare_digest(signature, expected):
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_SIGNATURE_INVALID")
-        required = {"schemaVersion", "jobId", "sourceId", "documentId", "fileName", "sha256", "processAuthorization"}
+        required = {"schemaVersion", "jobId", "sourceId", "documentId", "fileName", "sha256", "ownerUserId", "processAuthorization"}
         if set(payload) != required or payload.get("schemaVersion") != "1.0.0" or payload.get("jobId") != job_id:
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_IDENTITY_INVALID")
         auth = payload.get("processAuthorization")
@@ -122,7 +123,8 @@ def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str
         if (not JOB_ID_RE.fullmatch(payload.get("sourceId", ""))
                 or not JOB_ID_RE.fullmatch(payload.get("documentId", ""))
                 or not _valid_filename(payload.get("fileName", ""))
-                or not SHA256_RE.fullmatch(payload.get("sha256", ""))):
+                or not SHA256_RE.fullmatch(payload.get("sha256", ""))
+                or not JOB_ID_RE.fullmatch(payload.get("ownerUserId", ""))):
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_DOCUMENT_INVALID")
         return IntakeRecord(
             job_id=job_id,
@@ -130,6 +132,7 @@ def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str
             file_name=payload["fileName"],
             document_id=payload["documentId"],
             sha256=payload["sha256"],
+            owner_user_id=payload["ownerUserId"],
             process_permitted=True,
         )
 
@@ -141,7 +144,8 @@ def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
     if not JOB_ID_RE.fullmatch(record.job_id or ""):
         raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
     if (not JOB_ID_RE.fullmatch(record.source_id or "") or not JOB_ID_RE.fullmatch(record.document_id or "")
-            or not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or "")):
+            or not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or "")
+            or not JOB_ID_RE.fullmatch(record.owner_user_id or "")):
         raise Parol6ToolError("INVALID_REGISTERED_DOCUMENT")
     root_info = root.lstat()
     if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
@@ -229,6 +233,8 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
         ensure_sandbox_initialized_async,
         sandbox_authorization_scope_async,
     )
+    from deerflow.runtime.user_context import resolve_runtime_user_id
+    from deerflow.config.paths import make_safe_user_id
 
     root = Path(intake_root)
 
@@ -252,6 +258,13 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
             raise Parol6ToolError("PAROL6_JOB_NOT_FOUND")
         if not record.process_permitted:
             raise Parol6ToolError("PROCESS_NOT_AUTHORIZED")
+        try:
+            runtime_user_id = resolve_runtime_user_id(runtime)
+            expected_user_id = make_safe_user_id(record.owner_user_id)
+        except Exception as exc:
+            raise Parol6ToolError("PAROL6_RUNTIME_OWNER_UNAVAILABLE") from exc
+        if not expected_user_id or runtime_user_id != expected_user_id:
+            raise Parol6ToolError("PAROL6_JOB_OWNER_MISMATCH")
         decision = await await_if_needed(assert_process(record, runtime))
         if decision is not True:
             raise Parol6ToolError("PROCESS_NOT_AUTHORIZED")
