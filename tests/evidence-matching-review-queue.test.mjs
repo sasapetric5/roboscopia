@@ -137,7 +137,8 @@ test("automatically resolves only matches with both source and package verificat
   assert.equal(queue.items[1].status, "open");
   assert.equal(queue.policy.humanReviewRequired, true);
 });
-\ntest("does not mutate the matching report", () => {
+
+test("does not mutate the matching report", () => {
   const report = baseReport();
   const before = JSON.stringify(report);
   buildEvidenceMatchingReviewQueue(report);
