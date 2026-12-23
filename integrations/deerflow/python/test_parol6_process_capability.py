@@ -27,7 +27,7 @@ class SignedProcessCapabilityTests(unittest.TestCase):
         self.now = 1798050000
         self.thread_id = "parol6-" + "b" * 64
         self.payload = {
-            "schemaVersion": "1.0.0",
+            "schemaVersion": "1.1.0",
             "operation": "PROCESS",
             "status": "APPROVED",
             "jobId": self.record.job_id,
@@ -36,7 +36,7 @@ class SignedProcessCapabilityTests(unittest.TestCase):
             "sha256": self.record.sha256,
             "ownerUserId": self.record.owner_user_id,
             "deerflowThreadId": self.thread_id,
-            "grantId": "parol6-" + "c" * 64,
+            "decisionId": "parol6-" + "c" * 64,
             "evaluatedAt": self.now,
             "issuedAt": self.now,
             "expiresAt": self.now + 120,
