@@ -28,8 +28,11 @@ function canonicalJson(value) {
 }
 
 function createProcessCapability(decision, expected, ownerUserId, threadId, secret, nowSeconds, ttlSeconds) {
-  if (!decision || decision.ok !== true || decision.operation !== "PROCESS" ||
-      decision.sourceId !== expected.sourceId || !ID.test(decision.grantId || "") ||
+  if (!decision || decision.ok !== true || decision.status !== "APPROVED" ||
+      decision.operation !== "PROCESS" || decision.sourceId !== expected.sourceId ||
+      decision.evidence?.sourceId !== expected.sourceId ||
+      decision.evidence?.documentId !== expected.documentId ||
+      !ID.test(decision.grantId || "") ||
       !Number.isSafeInteger(decision.evaluatedAt) || decision.evaluatedAt < 0 ||
       !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
       decision.evaluatedAt > nowSeconds + 5 || nowSeconds - decision.evaluatedAt > 60) {
