@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
-import { enqueueParol6Workflow, createParol6QueueHandler } from "../worker/parol6-queue.mjs";
+import { enqueueParol6Workflow, createParol6QueueHandler, createParol6CloudflareDispatcher } from "../worker/parol6-queue.mjs";
 
 function makeStorage() {
   const data = new Map();
@@ -147,4 +147,24 @@ test("queue message cannot choose arbitrary handler or workflow", async () => {
     acked: false, ack() { this.acked = true; }, retry() { throw new Error("invalid message should be acked"); } };
   await queue({ messages: [message] }, env);
   assert.equal(message.acked, true);
+});
+
+test("Cloudflare dispatcher matches DeerFlow service contract and returns owner-scoped status", async () => {
+  const { env, sent } = runtime();
+  const dispatcher = createParol6CloudflareDispatcher({ env, sourceGate, now: () => 100 });
+  const queued = await dispatcher.enqueueIdempotent({
+    jobId: request.jobId, sourceId: request.sourceId,
+    idempotencyKey: request.idempotencyKey, workflowId: "parol6-document-v1",
+    principal,
+  });
+  assert.equal(queued.ok, true);
+  assert.equal(sent.length, 1);
+  const status = await dispatcher.getStatus({ jobId: request.jobId, principal });
+  assert.equal(status.ok, true);
+  assert.equal(status.status, "queued");
+  const denied = await dispatcher.getStatus({
+    jobId: request.jobId,
+    principal: { authenticated: true, userId: "other-user", threadId: "other-thread" },
+  });
+  assert.equal(denied.code, "JOB_NOT_FOUND");
 });
