@@ -208,3 +208,22 @@ test("queue consumer rechecks PROCESS permission before each stage and quarantin
   assert.equal(status.state.status, "needs_review");
   assert.equal(status.state.outcome.reasonCode, "PROCESS_NOT_AUTHORIZED");
 });
+
+test("global idempotency index blocks one request key from creating a second job ID", async () => {
+  const { env, sent } = runtime();
+  const first = await enqueueParol6Workflow(env, request);
+  const conflict = await enqueueParol6Workflow(env, {
+    ...request, jobId: "parol6-queue-job-002",
+  });
+  assert.equal(first.ok, true);
+  assert.equal(conflict.ok, false);
+  assert.equal(conflict.code, "PAROL6_IDEMPOTENCY_KEY_CONFLICT");
+  assert.equal(conflict.retryable, false);
+  assert.equal(sent.length, 1);
+  const secondJob = await env.ROBO_SPIDER_LEDGER.get("job:parol6-queue-job-002").fetch(
+    new Request("https://ledger.internal/job/parol6-worker-get", {
+      method: "POST", body: JSON.stringify({ jobId: "parol6-queue-job-002" }),
+    }),
+  );
+  assert.equal(secondJob.status, 404);
+});
