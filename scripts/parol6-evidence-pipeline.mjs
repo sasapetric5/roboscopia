@@ -4,6 +4,7 @@ import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter
 import { bindAcquisitionToExtraction } from "./evidence-acquisition-extraction-adapter.mjs";
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
+import { verifyEvidenceCandidate } from "./autonomous-evidence-verifier.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
@@ -64,6 +65,7 @@ export function runParol6EvidencePipeline({
   db,
   extractionReport,
   acquisitionReport,
+  document = null,
   now = new Date().toISOString(),
 } = {}) {
   if (!evidencePackage?.document || !Array.isArray(evidencePackage?.extraction?.claims) ||
@@ -134,6 +136,53 @@ export function runParol6EvidencePipeline({
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
   const reviewQueue = buildEvidenceMatchingReviewQueue(matchingReport);
 
+  // Resolve each matching result back to its exact extraction candidate and
+  // normalized Evidence Package claim before verifying the candidate's PDF page.
+  const candidateById = new Map(extractionReport.candidates.map((candidate) => [candidate.candidateId, candidate]));
+  const claimById = new Map(claims.map((claim) => [claim.claimId, claim]));
+  const sourcePageVerification = matchingReport.matches.map((match) => {
+    const candidate = candidateById.get(match.candidateId);
+    const linkedClaim = claimById.get(match.claimId);
+    const linkage = {
+      matchId: match.matchId,
+      candidateId: match.candidateId ?? null,
+      claimId: match.claimId,
+      packageClaimIndex: linkedClaim?.packageClaimIndex ?? null,
+      packageField: linkedClaim?.packageField ?? null,
+      matchingStatus: match.status,
+      claimLinked: Boolean(candidate && linkedClaim),
+    };
+    if (!candidate || !linkedClaim || !document) {
+      return {
+        ...linkage,
+        status: "insufficient_evidence",
+        reasonCodes: [!candidate ? "MATCH_CANDIDATE_NOT_FOUND" : !linkedClaim ? "PACKAGE_CLAIM_LINK_NOT_FOUND" : "SOURCE_DOCUMENT_CONTEXT_NOT_PROVIDED"],
+        details: {},
+        factualVerificationPerformed: false,
+        automaticApproval: false,
+        publicationEligible: false,
+        catalogMutationAllowed: false,
+        catalogMutated: false,
+      };
+    }
+    const verification = verifyEvidenceCandidate({
+      candidate,
+      document,
+      claim: {
+        modelId: linkedClaim.modelId,
+        configurationId: linkedClaim.configurationId,
+      },
+    });
+    return { ...linkage, ...verification };
+  });
+  const sourcePageVerificationSummary = {
+    total: sourcePageVerification.length,
+    verified: sourcePageVerification.filter((item) => item.status === "verified").length,
+    contradicted: sourcePageVerification.filter((item) => item.status === "contradicted").length,
+    insufficientEvidence: sourcePageVerification.filter((item) => item.status === "insufficient_evidence").length,
+    unlinked: sourcePageVerification.filter((item) => !item.claimLinked).length,
+  };
+
   const claimCoverage = evidencePackage.extraction.claims.map((claim, index) => {
     const claimMatches = matchingReport.matches.filter((match) => match.catalog?.modelId === "parol6" &&
       match.claimId && claims.some((item) => item.claimId === match.claimId && item.packageClaimIndex === index));
@@ -193,10 +242,14 @@ export function runParol6EvidencePipeline({
     },
     matchingReport,
     reviewQueue,
+    sourcePageVerification,
+    sourcePageVerificationSummary,
     policy: {
       pilotOnly: true,
       processingOnly: true,
       humanReviewRequired: true,
+      sourcePageVerificationPerformed: Boolean(document),
+      sourcePageVerificationExceptions: sourcePageVerificationSummary.contradicted + sourcePageVerificationSummary.insufficientEvidence,
       automaticApproval: false,
       automaticPublication: false,
       catalogMutationAllowed: false,
