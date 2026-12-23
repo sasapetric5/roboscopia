@@ -19,6 +19,8 @@ function hash(value) {
 function validOwnerRecord(record, expected) {
   return record && record.jobId === expected.jobId &&
     ID.test(record.userId || "") &&
+    record.workflowId === "parol6-document-v1" &&
+    record.status === "running" &&
     record.sourceId === expected.sourceId &&
     record.documentId === expected.documentId &&
     typeof record.sha256 === "string" &&
