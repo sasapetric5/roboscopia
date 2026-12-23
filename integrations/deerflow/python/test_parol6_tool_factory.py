@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+import roboscopia_parol6_tool as tool_module
 from roboscopia_parol6_tool import IntakeRecord, Parol6ToolError, create_parol6_pdf_tool, STATUS_MARKER
 
 
@@ -138,6 +139,29 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
             await tool("job-1", types.SimpleNamespace(user_id="another-owner"))
         self.assertEqual(self.sandbox_initializations, 0)
         self.assertEqual(self.sandbox.uploads, [])
+
+
+
+    async def test_extraction_timeout_fails_closed_and_attempts_cleanup(self):
+        class SlowSandbox(FakeSandbox):
+            async def execute_command(self, command, timeout=None):
+                self.commands.append((command, timeout))
+                if command.startswith("rm -f "):
+                    return "cleaned"
+                await asyncio.sleep(1)
+                return self.command_result
+
+        self.sandbox = SlowSandbox()
+        tool = create_parol6_pdf_tool(
+            intake_root=str(self.root),
+            resolve_job=lambda job_id: self.record,
+            assert_process=lambda record, runtime: True,
+        )
+        with patch.object(tool_module, "EXECUTION_TIMEOUT_SECONDS", 0.01):
+            with self.assertRaisesRegex(Parol6ToolError, "PDF_EXTRACTION_TIMEOUT"):
+                await tool("job-1", object())
+        self.assertEqual(self.sandbox.downloads, 0)
+        self.assertTrue(any(command.startswith("rm -f ") for command, _ in self.sandbox.commands))
 
     async def test_process_denial_prevents_sandbox_creation(self):
         tool = create_parol6_pdf_tool(
