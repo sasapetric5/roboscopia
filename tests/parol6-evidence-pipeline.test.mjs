@@ -112,6 +112,41 @@ test("does not infer joint-speed values absent from the registered package claim
   assert.equal(result.reasonCode, "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED");
 });
 
+test("accepts speed table detail only when the exact row, label and page are registered", async () => {
+  const { evidencePackage } = await fixtures();
+  const speedClaim = evidencePackage.extraction.claims.find((item) => item.field === "Speed limits");
+  const row = speedClaim.tableRows.find((item) => item.label === "Joint 1");
+  const candidate = {
+    field: "joint_speed_limits",
+    fieldLabel: "Joint 1",
+    extractedValue: row.value,
+    evidenceLocator: { page: 54, line: 8 },
+  };
+  const document = { pages: [{ page: 54, text: "The speed limits are set in the PC software, not in the firmware. Joint 1 132 °/s (15000 steps/s) 395 °/s² 57 °/s (6500 steps/s)" }] };
+  assert.equal(compareCandidateToPackageClaim(candidate, speedClaim, document).status, "supported");
+
+  const altered = { ...candidate, extractedValue: row.value.replace("395", "396") };
+  assert.equal(compareCandidateToPackageClaim(altered, speedClaim, document).reasonCode, "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH");
+
+  const wrongPage = { ...candidate, evidenceLocator: { page: 55, line: 8 } };
+  assert.equal(compareCandidateToPackageClaim(wrongPage, speedClaim, document).reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
+});
+
+test("verifies contextual qualifiers on their separately registered PDF pages", async () => {
+  const { evidencePackage } = await fixtures();
+  const payloadClaim = evidencePackage.extraction.claims.find((item) => item.field === "Payload");
+  const payload = { field: "payload", extractedValue: "1 kg near the base, 0.5 kg across the full workspace" };
+  const payloadDoc = { pages: [{ page: 215, text: "Payload 1 kg near the base, 0.5 kg at full reach, the tool included." }] };
+  assert.equal(compareCandidateToPackageClaim(payload, payloadClaim, payloadDoc).status, "supported");
+
+  const repeatabilityClaim = evidencePackage.extraction.claims.find((item) => item.field === "Repeatability");
+  const repeatability = { field: "repeatability", extractedValue: "0.1 mm" };
+  const repeatabilityDoc = { pages: [{ page: 72, text: "The real resolution under load is coarser than the table, which is why repeatability is specified at 0.1 mm." }] };
+  assert.equal(compareCandidateToPackageClaim(repeatability, repeatabilityClaim, repeatabilityDoc).status, "supported");
+
+  assert.equal(compareCandidateToPackageClaim(payload, payloadClaim, { pages: [] }).status, "insufficient_evidence");
+});
+
 test("runs PAROL6 package through extraction, scoped rights, matching and read-only review queue", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
   const extractionReport = extractEvidenceCandidates({
