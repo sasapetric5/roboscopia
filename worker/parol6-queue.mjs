@@ -50,7 +50,7 @@ export async function enqueueParol6Workflow(env, {
   let authorization;
   try {
     authorization = await sourceGate.assertProcessAllowed({
-      sourceId, principal: { userId: principal.userId, threadId: principal.threadId },
+      sourceId, principal: { authenticated: true, userId: principal.userId, threadId: principal.threadId },
     });
   } catch { return { ok: false, code: "SOURCE_PROCESS_GATE_UNAVAILABLE" }; }
   if (authorization?.ok !== true || authorization.sourceId !== sourceId) {
@@ -182,7 +182,7 @@ export function createParol6QueueHandler({ handlers, sourceGate, now = () => Dat
           let authorization;
           try {
             authorization = await sourceGate.assertProcessAllowed({
-              sourceId: body.sourceId, principal: { userId: job.userId, threadId: job.threadId },
+              sourceId: body.sourceId, principal: { authenticated: true, userId: job.userId, threadId: job.threadId },
             });
           } catch {
             failed = true;
