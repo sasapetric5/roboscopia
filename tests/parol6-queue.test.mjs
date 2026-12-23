@@ -1,0 +1,150 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
+import { enqueueParol6Workflow, createParol6QueueHandler } from "../worker/parol6-queue.mjs";
+
+function makeStorage() {
+  const data = new Map();
+  let tail = Promise.resolve();
+  return {
+    async get(key) { return structuredClone(data.get(key)); },
+    async put(key, value) { data.set(key, structuredClone(value)); },
+    async setAlarm() {},
+    async deleteAll() { data.clear(); },
+    async transaction(fn) {
+      let release;
+      const previous = tail;
+      tail = new Promise(resolve => { release = resolve; });
+      await previous;
+      try {
+        const staged = new Map(data);
+        const result = await fn({
+          async get(key) { return structuredClone(staged.get(key)); },
+          async put(key, value) { staged.set(key, structuredClone(value)); },
+        });
+        data.clear();
+        for (const [key, value] of staged) data.set(key, value);
+        return result;
+      } finally { release(); }
+    },
+  };
+}
+
+function runtime() {
+  const objects = new Map();
+  const sent = [];
+  const env = {
+    ROBO_SPIDER_LEDGER: {
+      idFromName(name) { return name; },
+      get(id) {
+        if (!objects.has(id)) objects.set(id, new RoboscopiaSpiderLedgerDO({ storage: makeStorage() }));
+        const instance = objects.get(id);
+        return { fetch: request => instance.fetch(request) };
+      },
+    },
+    ROBO_SPIDER_QUEUE: { async send(body) { sent.push(structuredClone(body)); } },
+  };
+  return { env, sent };
+}
+
+const principal = { authenticated: true, userId: "owner-1", threadId: "thread-1" };
+const sourceGate = { async assertProcessAllowed({ sourceId }) { return { ok: true, sourceId }; } };
+const request = {
+  jobId: "parol6-queue-job-001", sourceId: "src-0001",
+  idempotencyKey: "df-request-001", principal, sourceGate, now: () => 100,
+};
+
+test("producer rechecks PROCESS authorization and does not create or enqueue on denial", async () => {
+  const { env, sent } = runtime();
+  const denied = await enqueueParol6Workflow(env, {
+    ...request, sourceGate: { async assertProcessAllowed() { return { ok: false }; } },
+  });
+  assert.equal(denied.code, "SOURCE_PROCESS_NOT_AUTHORIZED");
+  assert.equal(sent.length, 0);
+  const missing = await env.ROBO_SPIDER_LEDGER.get("job:" + request.jobId).fetch(
+    new Request("https://ledger.internal/job/parol6-worker-get", {
+      method: "POST", body: JSON.stringify({ jobId: request.jobId }),
+    }),
+  );
+  assert.equal(missing.status, 404);
+});
+
+test("producer creates owner-bound durable job and retries enqueue idempotently", async () => {
+  const { env, sent } = runtime();
+  const first = await enqueueParol6Workflow(env, request);
+  const second = await enqueueParol6Workflow(env, request);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(second.duplicate, true);
+  assert.equal(sent.length, 2); // Queue is at-least-once; the DO lease deduplicates execution.
+  assert.equal(sent[0].kind, "parol6_workflow");
+  const response = await env.ROBO_SPIDER_LEDGER.get("job:" + request.jobId).fetch(
+    new Request("https://ledger.internal/job/parol6-get", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: request.jobId, userId: principal.userId, threadId: principal.threadId }),
+    }),
+  );
+  const status = await response.json();
+  assert.equal(status.state.status, "queued");
+  assert.equal(status.state.userId, principal.userId);
+});
+
+test("queue consumer executes fixed five handlers and checkpoints every stage", async () => {
+  const { env, sent } = runtime();
+  await enqueueParol6Workflow(env, request);
+  const completed = [];
+  const handlers = Object.fromEntries(
+    ["research", "extraction", "evidence", "rights", "review"].map(step => [
+      step, async () => { completed.push(step); return { status: "passed", summary: step }; },
+    ]),
+  );
+  const queue = createParol6QueueHandler({ handlers, now: () => 200 });
+  const message = {
+    body: sent[0], acked: false, retried: false,
+    ack() { this.acked = true; }, retry() { this.retried = true; },
+  };
+  await queue({ messages: [message] }, env);
+  assert.deepEqual(completed, ["research", "extraction", "evidence", "rights", "review"]);
+  assert.equal(message.acked, true);
+  assert.equal(message.retried, false);
+  const response = await env.ROBO_SPIDER_LEDGER.get("job:" + request.jobId).fetch(
+    new Request("https://ledger.internal/job/parol6-get", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: request.jobId, userId: principal.userId, threadId: principal.threadId }),
+    }),
+  );
+  const status = await response.json();
+  assert.equal(status.state.status, "completed");
+  assert.deepEqual(status.state.completedSteps, completed);
+});
+
+test("queue consumer stops at unresolved rights and never executes review", async () => {
+  const { env, sent } = runtime();
+  await enqueueParol6Workflow(env, request);
+  const completed = [];
+  const handlers = {
+    research: async () => { completed.push("research"); return { status: "passed" }; },
+    extraction: async () => { completed.push("extraction"); return { status: "passed" }; },
+    evidence: async () => { completed.push("evidence"); return { status: "passed" }; },
+    rights: async () => { completed.push("rights"); return { status: "needs_verification", reasonCode: "RIGHTS_UNRESOLVED" }; },
+    review: async () => { completed.push("review"); return { status: "passed" }; },
+  };
+  const queue = createParol6QueueHandler({ handlers, now: () => 200 });
+  const message = { body: sent[0], acked: false, ack() { this.acked = true; }, retry() {} };
+  await queue({ messages: [message] }, env);
+  assert.deepEqual(completed, ["research", "extraction", "evidence", "rights"]);
+  assert.equal(message.acked, true);
+});
+
+test("queue message cannot choose arbitrary handler or workflow", async () => {
+  const { env } = runtime();
+  const queue = createParol6QueueHandler({
+    handlers: Object.fromEntries(["research", "extraction", "evidence", "rights", "review"].map(step => [step, async () => ({ status: "passed" })])),
+    now: () => 200,
+  });
+  const message = { body: { schemaVersion: 1, kind: "parol6_workflow", workflowId: "attacker-workflow",
+    jobId: request.jobId, sourceId: request.sourceId, idempotencyKey: request.idempotencyKey, queuedAt: 100 },
+    acked: false, ack() { this.acked = true; }, retry() { throw new Error("invalid message should be acked"); } };
+  await queue({ messages: [message] }, env);
+  assert.equal(message.acked, true);
+});
