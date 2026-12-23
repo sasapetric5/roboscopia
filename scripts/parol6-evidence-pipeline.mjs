@@ -21,36 +21,76 @@ function pagesFromLocator(locator) {
 }
 
 const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
-  .replace(/\btwo\b/g, "2").replace(/\bone\b/g, "1")
-  .match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [];
+  .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
+  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g) ?? [];
 
-export function compareCandidateToPackageClaim(candidate, packageClaim) {
-  const expectedText = [packageClaim?.value, packageClaim?.qualifier].filter(Boolean).join(" ");
-  const expected = semanticTokens(expectedText);
+function verifyPackageQualifierEvidence(packageClaim, document) {
+  const required = Array.isArray(packageClaim?.qualifierEvidence) ? packageClaim.qualifierEvidence : [];
+  if (packageClaim?.qualifier && required.length === 0) {
+    return { status: "insufficient_evidence", reasonCode: "PACKAGE_QUALIFIER_LOCATOR_MISSING" };
+  }
+  for (const item of required) {
+    const page = Array.isArray(document?.pages)
+      ? document.pages.find((entry) => entry?.page === item.page)?.text
+      : null;
+    if (typeof page !== "string") {
+      return { status: "insufficient_evidence", reasonCode: "PACKAGE_QUALIFIER_PAGE_UNAVAILABLE", page: item.page };
+    }
+    const expected = semanticTokens(item.requiredText);
+    const actual = new Set(semanticTokens(page));
+    const missing = expected.filter((token) => !actual.has(token));
+    if (missing.length) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_QUALIFIER_NOT_SUPPORTED", page: item.page, missingTokens: [...new Set(missing)] };
+    }
+  }
+  return { status: "supported", reasonCode: null };
+}
+
+export function compareCandidateToPackageClaim(candidate, packageClaim, document = null) {
+  const expected = semanticTokens(packageClaim?.value);
   const actual = semanticTokens(candidate?.extractedValue);
-  if (!actual.length || !expected.length) return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
-
-  const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
-  const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token)));
-  const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
-  if (missingNumbers.length) {
-    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
+  if (!actual.length || !expected.length) {
+    return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
   }
 
-  // A joint-range candidate is one row of the package's combined six-joint claim.
-  // Numeric containment is the deterministic criterion; speed rows are not inferred
-  // from a prose summary that does not contain their actual numerical limits.
-  if (candidate.field === "joint_ranges") {
-    return { status: actualNumbers.size ? "supported" : "insufficient_evidence", reasonCode: null, missingTokens: [] };
+  // Detailed speed rows are child facts explicitly registered under the package's
+  // Speed limits claim. The row must match its registered label, page and exact
+  // numeric/text payload; the independent PDF locator verifier is still mandatory.
+  if (["joint_speed_limits", "tool_speed_limits"].includes(candidate.field)) {
+    const row = packageClaim?.tableRows?.find((item) =>
+      item.field === candidate.field &&
+      String(item.label).toLowerCase() === String(candidate.fieldLabel ?? "").toLowerCase() &&
+      item.page === candidate.evidenceLocator?.page);
+    if (!row) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED" };
+    }
+    const rowTokens = semanticTokens(row.value);
+    if (actual.join("|") !== rowTokens.join("|")) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH" };
+    }
+  } else {
+    const expectedNumbers = new Set(expected.filter((token) => /^\\d/.test(token)));
+    const actualNumbers = new Set(actual.filter((token) => /^\\d/.test(token)));
+    const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
+    if (missingNumbers.length && candidate.field !== "joint_ranges") {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
+    }
+    // A joint-range candidate is one row of the package's combined six-joint claim.
+    if (candidate.field !== "joint_ranges") {
+      const stopWords = new Set(["the", "a", "an", "to", "of", "and", "but", "from", "at", "on", "across", "with", "for", "in", "by", "see", "section", "measured"]);
+      const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+      const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+      const missingWords = [...expectedWords].filter((token) => !actualWords.has(token));
+      if (missingWords.length) {
+        return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_TERMS_NOT_COVERED", missingTokens: missingWords };
+      }
+    } else if (!actualNumbers.size) {
+      return { status: "insufficient_evidence", reasonCode: "JOINT_RANGE_NUMERIC_VALUE_MISSING" };
+    }
   }
 
-  const stopWords = new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by", "see", "section", "measured"]);
-  const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
-  const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
-  const missingWords = [...expectedWords].filter((token) => !actualWords.has(token));
-  if (missingWords.length) {
-    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_TERMS_NOT_COVERED", missingTokens: missingWords };
-  }
+  const qualifier = verifyPackageQualifierEvidence(packageClaim, document);
+  if (qualifier.status !== "supported") return qualifier;
   return { status: "supported", reasonCode: null, missingTokens: [] };
 }
 
@@ -207,7 +247,7 @@ export function runParol6EvidencePipeline({
       },
     });
     const packageClaim = evidencePackage.extraction.claims[linkedClaim.packageClaimIndex];
-    const packageClaimComparison = compareCandidateToPackageClaim(candidate, packageClaim);
+    const packageClaimComparison = compareCandidateToPackageClaim(candidate, packageClaim, document);
     return {
       ...linkage,
       ...verification,
