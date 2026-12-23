@@ -108,6 +108,10 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("[PAGE 1]", result)
         self.assertIn("[PAGE 2]", result)
         self.assertEqual(self.sandbox.downloads, 1)
+        extraction_commands = [command for command, _ in self.sandbox.commands if not command.startswith("rm -f ")]
+        self.assertEqual(len(extraction_commands), 1)
+        self.assertEqual(extraction_commands[0].count("pdftotext"), 1)
+        self.assertEqual(extraction_commands[0].count("command -v timeout"), 1)
         self.assertTrue(any(command.startswith("rm -f ") for command, _ in self.sandbox.commands))
 
     async def test_process_denial_prevents_sandbox_creation(self):
