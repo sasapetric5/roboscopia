@@ -12,17 +12,17 @@ const handlers = createParol6LinuxStageHandlers({
   db,
   canonicalSource,
   artifactStore,
-  intakeStore,
+  intakeRoot: "/var/lib/roboscopia/parol6-intake",
 });
 ```
 
-The factory binds `createParol6LocalPdfExecutor` directly to the fixed PAROL6 stage handlers. The `intakeStore` is a trusted VM-local dependency and must implement only:
+The factory binds `createParol6LocalPdfExecutor` directly to the fixed PAROL6 stage handlers. It accepts either a trusted `intakeStore` or an `intakeRoot` from which it creates the built-in read-only private intake store. Do not supply both. The built-in layout is `<intakeRoot>/<jobId>/<registered localFileName>`; root and job directories must be private (`0700`) and the PDF must be a single-link regular file with mode `0600`.
 
 ```js
 readLocalPdf({ jobId, sourceId, signal }) -> Promise<{ bytes: Uint8Array, fileName: string }>
 ```
 
-It must resolve the already-held user-supplied file from a private, job-scoped intake directory. It must not fetch a URL, accept a path from a queue message, or expose arbitrary filesystem reads. The returned filename must exactly match the registered Evidence Package filename.
+A custom intake store must resolve the already-held user-supplied file from a private, job-scoped intake directory. It must not fetch a URL, accept a path from a queue message, or expose arbitrary filesystem reads. The returned filename must exactly match the registered Evidence Package filename.
 
 ## Execution gates
 
