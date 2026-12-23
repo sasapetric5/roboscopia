@@ -72,7 +72,7 @@ test("local PDF executor produces a scoped receipt after exact identity and page
   matchingPackage.document.sha256 = actualSha;
   matchingPackage.rights.licenseEvidence.documentSha256 = actualSha;
   const calls = dependencies(matchingPackage, {
-    extractPdfText: async () => "PAROL6 manual text" + "\\f".repeat(matchingPackage.document.pageCount - 1),
+    extractPdfText: async () => Array.from({ length: matchingPackage.document.pageCount }, (_, index) => "PAROL6 manual page " + (index + 1)).join("\\f"),
   });
   const result = await calls.executor({
     jobId: "job-valid-local-pdf",
