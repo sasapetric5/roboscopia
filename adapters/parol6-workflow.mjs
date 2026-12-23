@@ -8,18 +8,30 @@ const MAX_SUMMARY = 500;
 const MAX_EVIDENCE_REFS = 30;
 const STATUSES = new Set(["passed", "needs_verification", "quarantine", "failed"]);
 
-function normalizeResult(value) {
+function validArtifactRef(artifact, jobId, step) {
+  return artifact && typeof artifact === "object" && !Array.isArray(artifact) &&
+    Object.keys(artifact).length === 4 &&
+    Object.keys(artifact).every(key => ["key", "sha256", "contentType", "byteSize"].includes(key)) &&
+    /^[a-f0-9]{64}$/.test(artifact.sha256 || "") &&
+    artifact.key === "parol6/" + jobId + "/" + step + "/" + artifact.sha256 + ".json" &&
+    artifact.contentType === "application/json" &&
+    Number.isSafeInteger(artifact.byteSize) && artifact.byteSize >= 2 && artifact.byteSize <= 1_048_576;
+}
+
+function normalizeResult(value, jobId, step) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       !STATUSES.has(value.status) ||
       (value.summary !== undefined && (typeof value.summary !== "string" || value.summary.length > MAX_SUMMARY)) ||
       (value.evidenceRefs !== undefined && (!Array.isArray(value.evidenceRefs) || value.evidenceRefs.length > MAX_EVIDENCE_REFS ||
-        value.evidenceRefs.some(ref => typeof ref !== "string" || ref.length > 200)))) {
+        value.evidenceRefs.some(ref => typeof ref !== "string" || ref.length > 200))) ||
+      (value.artifactRef !== undefined && !validArtifactRef(value.artifactRef, jobId, step))) {
     throw new Error("INVALID_PAROL6_STEP_RESULT");
   }
   return {
     status: value.status,
     summary: value.summary || "",
     evidenceRefs: value.evidenceRefs || [],
+    ...(value.artifactRef ? { artifactRef: value.artifactRef } : {}),
     ...(value.reasonCode && /^[A-Z0-9_]{2,80}$/.test(value.reasonCode) ? { reasonCode: value.reasonCode } : {}),
   };
 }
@@ -64,7 +76,7 @@ export function createParol6WorkflowRunner({ handlers, registry, now = () => Dat
         result = normalizeResult(await withTimeout(
           Promise.resolve().then(() => handlers[step]({ jobId, sourceId, priorResults: results, signal })),
           timeoutMs,
-        ));
+        ), jobId, step);
       } catch (error) {
         const code = error?.message === "PAROL6_STEP_TIMEOUT" ? "STEP_TIMEOUT" : "STEP_EXECUTION_FAILED";
         await registry.transition({ jobId, status: "failed", now: now(), outcome: { code, summary: step } });
