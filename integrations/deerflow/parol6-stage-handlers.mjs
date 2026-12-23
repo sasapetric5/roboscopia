@@ -1,3 +1,4 @@
+import { evaluateEvidencePackageRights } from "../../scripts/evidence-package-rights-adapter.mjs";
 import {
   runParol6ResearchStage,
   runParol6ExtractionStage,
@@ -65,6 +66,12 @@ export function createParol6StageHandlers({
         throw new Error("PAROL6_PROCESS_AUTHORIZATION_REQUIRED_BEFORE_EXTRACTION");
       }
       if (signal?.aborted) throw new Error("PAROL6_EXTRACTION_CANCELLED");
+      const currentRights = evaluateEvidencePackageRights({
+        evidencePackage, canonicalSource, operation: "PROCESS",
+      });
+      if (currentRights.status !== "APPROVED") {
+        throw new Error("PAROL6_PROCESS_RIGHTS_REVOKED_BEFORE_EXTRACTION:" + currentRights.reasonCodes.join(","));
+      }
       const { extractionReport, acquisitionReport } = await extractAndAcquire({
         jobId, sourceId: evidencePackage.document.sourceId, evidencePackage,
         canonicalSource, researchArtifact: research.value, signal,
