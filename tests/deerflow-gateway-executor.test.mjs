@@ -55,6 +55,8 @@ function fixture({ sse = toolStream(), owner, expectedOverride } = {}) {
       return owner || {
         jobId,
         userId: "roboscopia-owner-7",
+        workflowId: "parol6-document-v1",
+        status: "running",
         sourceId: expected.sourceId,
         documentId: expected.documentId,
         sha256: expected.sha256,
@@ -108,12 +110,27 @@ test("Gateway executor rejects a resolver record that does not match the registe
   const f = fixture({ owner: {
     jobId: expected.jobId,
     userId: "roboscopia-owner-7",
+    workflowId: "parol6-document-v1",
+    status: "running",
     sourceId: "wrong-source",
     documentId: expected.documentId,
     sha256: expected.sha256,
   } });
   await assert.rejects(f.run(), /DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH/);
   assert.equal(f.calls.length, 0);
+});
+
+test("Gateway executor rejects a non-PAROL6 or non-running registry job", async () => {
+  for (const owner of [
+    { jobId: expected.jobId, userId: "owner-1", workflowId: "other-workflow",
+      status: "running", sourceId: expected.sourceId, documentId: expected.documentId, sha256: expected.sha256 },
+    { jobId: expected.jobId, userId: "owner-1", workflowId: "parol6-document-v1",
+      status: "completed", sourceId: expected.sourceId, documentId: expected.documentId, sha256: expected.sha256 },
+  ]) {
+    const f = fixture({ owner });
+    await assert.rejects(f.run(), /DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH/);
+    assert.equal(f.calls.length, 0);
+  }
 });
 
 test("Gateway executor rejects a different tool and never accepts an assistant-written substitute", async () => {
@@ -153,8 +170,9 @@ test("Gateway executor rejects extra pages, extra tool calls, and untrusted owne
   await assert.rejects(extraCall.run(), /DEERFLOW_PAROL6_TOOL_CALL_NOT_EXACT/);
 
   const badOwner = fixture({ owner: {
-    jobId: expected.jobId, userId: "../admin", sourceId: expected.sourceId,
-    documentId: expected.documentId, sha256: expected.sha256,
+    jobId: expected.jobId, userId: "../admin", workflowId: "parol6-document-v1",
+    status: "running", sourceId: expected.sourceId, documentId: expected.documentId,
+    sha256: expected.sha256,
   } });
   await assert.rejects(badOwner.run(), /DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH/);
 });
