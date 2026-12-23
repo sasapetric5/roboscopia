@@ -37,8 +37,8 @@ function toolStream(overrides = {}) {
   };
   const ai = { type: "ai", tool_calls: [overrides.call || call] };
   const frames = [
-    "event: messages\ndata: " + JSON.stringify([ai, {}]) + "\n\n",
-    "event: messages\ndata: " + JSON.stringify([message, {}]) + "\n\n",
+    "event: updates\ndata: " + JSON.stringify({ agent: { messages: [ai] } }) + "\n\n",
+    "event: updates\ndata: " + JSON.stringify({ tools: { messages: [message] } }) + "\n\n",
   ];
   if (overrides.end !== false) frames.push('event: end\ndata: {"status":"success"}\n\n');
   return frames.join("");
@@ -98,7 +98,7 @@ test("Gateway executor uses trusted owner, deterministic thread, idempotent run 
   assert.match(runRequest.url, new RegExp("/threads/" + threadBody.thread_id + "/runs/stream$"));
   assert.match(runRequest.init.headers["Idempotency-Key"], /^roboscopia-parol6-[a-f0-9]{64}$/);
   const runBody = JSON.parse(runRequest.init.body);
-  assert.deepEqual(runBody.stream_mode, ["messages-tuple"]);
+  assert.deepEqual(runBody.stream_mode, ["updates"]);
   assert.match(runBody.input.messages[0].content, new RegExp(expected.jobId));
   assert.equal(runBody.input.messages[0].content.includes("PDF page one"), false);
   assert.equal(runRequest.init.redirect, "error");
