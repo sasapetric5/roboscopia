@@ -97,7 +97,9 @@ test("resolves exact compound candidate facts against their package claim", asyn
 
   const rangeClaim = evidencePackage.extraction.claims.find((item) => item.field === "Joint ranges");
   const jointRange = { field: "joint_ranges", extractedValue: "194.8° (±97.4°)" };
-  assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim).status, "supported");
+  assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim, {
+    pages: [{ page: 54, text: "The exact limits are on Joint limits and directions." }],
+  }).status, "supported");
 });
 
 test("does not infer joint-speed values absent from the registered package claim", async () => {
@@ -109,7 +111,7 @@ test("does not infer joint-speed values absent from the registered package claim
   };
   const result = compareCandidateToPackageClaim(jointSpeed, speedClaim);
   assert.equal(result.status, "not_fully_supported");
-  assert.equal(result.reasonCode, "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED");
+  assert.equal(result.reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
 });
 
 test("accepts speed table detail only when the exact row, label and page are registered", async () => {
