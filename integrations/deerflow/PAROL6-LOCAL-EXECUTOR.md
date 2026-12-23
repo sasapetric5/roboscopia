@@ -91,3 +91,54 @@ A standard-library unittest suite and a dedicated Python 3.12 GitHub Actions wor
 The dedicated Python 3.12 workflow passed on staging commit `0b10e05e77108f58611489038ca71099658db2f6`: **9 tests passed**. In addition to the six intake/format tests, three factory tests use stubbed DeerFlow APIs to verify that a valid job enters the authorization scope, initializes the sandbox, transfers the registered PDF to the fixed path, preserves page labels, attempts cleanup, rejects PROCESS denial before sandbox creation, and rejects malformed job IDs before trusted resolution.
 
 These are deterministic unit/contract tests. The DeerFlow APIs are stubbed; they do not prove import/registration against an installed pinned DeerFlow runtime, nor actual sandbox execution, cancellation behavior in AIO, Poppler availability, or processing of the original PAROL6 PDF.
+
+
+## Authenticated DeerFlow Gateway transport (staging)
+
+```js
+import { createDeerFlowGatewayPdfExtractor } from "./parol6-gateway-executor.mjs";
+
+const deerFlowPdfExtractor = createDeerFlowGatewayPdfExtractor({
+  gatewayUrl: "http://127.0.0.1:2026",
+  internalToken: process.env.DEER_FLOW_INTERNAL_AUTH_TOKEN,
+  assistantId: "roboscopia-parol6-extractor",
+  resolveJob: async jobId => {
+    const job = await parol6Registry.get(jobId);
+    if (!job?.ok || !job.job) return null;
+    return {
+      jobId: job.job.jobId,
+      userId: job.job.userId,
+      sourceId: job.job.sourceId,
+      documentId: job.job.documentId,
+      sha256: job.job.documentSha256,
+    };
+  },
+});
+
+const handlers = createParol6LinuxStageHandlers({
+  evidencePackage,
+  db,
+  canonicalSource,
+  artifactStore,
+  intakeRoot: "/var/lib/roboscopia/parol6-intake",
+  extractPdfText: deerFlowPdfExtractor,
+});
+```
+
+The adapter is implemented in `parol6-gateway-executor.mjs`. It uses the pinned v2.2.0 Gateway's LangGraph-compatible API:
+
+1. Resolve the job owner and exact source/document/SHA from the trusted Roboscopia registry. The model cannot supply an owner ID.
+2. Create or reuse a deterministic, owner-scoped DeerFlow thread for this exact job/document.
+3. Start the configured `roboscopia-parol6-extractor` agent with a stable `Idempotency-Key`.
+4. Read only the SSE tool-call/result events. The agent must call `parol6_extract_pdf` exactly once with exactly one argument, `job_id`; assistant prose is never accepted as extraction output.
+5. Verify the returned job/source/document/SHA/page count and sequential `[PAGE n]` markers before returning text to the existing Node extraction engine.
+
+The transport uses DeerFlow Internal Auth headers (`X-DeerFlow-Internal-Token` and `X-DeerFlow-Owner-User-Id`). The owner value comes from the trusted job registry. The internal token must be configured by the operator in the Gateway and the Linux VM; no token is committed. The Gateway base URL is operator configuration and must remain on a private VM/container network, never a model-controlled URL.
+
+The Python tool's signed manifest now includes `ownerUserId`. Before any PDF read or sandbox initialization, the tool resolves DeerFlow's authenticated runtime user through the pinned `resolve_runtime_user_id(runtime)` helper and requires it to match the manifest owner after DeerFlow's safe-ID normalization. The injected `assert_process` callback must still re-query the live PAROL6 Rights Engine and return literal `True` only for a currently valid PROCESS grant. The HMAC manifest is an integrity snapshot, not a substitute for this live check.
+
+**Operator prerequisite:** the custom agent named `roboscopia-parol6-extractor` must be configured with this Python tool and no other tools. Its instructions must direct it to call that tool exactly once. The Node adapter rejects any other tool call, multiple calls, a missing result, a mismatched tool-call ID, a missing `end` frame, an oversized response, or any identity/page mismatch. A model response alone can never satisfy the extraction stage.
+
+The deterministic DeerFlow thread is retained for retry/idempotency and audit. It contains the tool result (including extracted text), so the isolated VM must apply a documented retention/deletion policy. Do not enable this transport until the private intake mount is available to the Gateway host and the signed manifest writer, live Rights Engine callback, custom agent, internal token, pinned Gateway and AIO sandbox image have all been installed and tested together.
+
+**Current status:** this is an implemented and unit-testable transport adapter, not a live Gateway connection. No Gateway token, provider credential, custom agent, Linux VM, sandbox image digest, or live PAROL6 resolver has been configured. The adapter is not routed from the Cloudflare queue consumer, and the original PAROL6 PDF has not been processed. The queue consumer and stage handlers remain unactivated.
