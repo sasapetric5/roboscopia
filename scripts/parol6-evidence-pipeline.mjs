@@ -56,7 +56,7 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
   // Detailed speed rows are child facts explicitly registered under the package's
   // Speed limits claim. The row must match its registered label, page and exact
   // numeric/text payload; the independent PDF locator verifier is still mandatory.
-  if (["joint_speed_limits", "tool_speed_limits"].includes(candidate.field)) {
+  if (["joint_ranges", "joint_speed_limits", "tool_speed_limits"].includes(candidate.field)) {
     const row = packageClaim?.tableRows?.find((item) =>
       item.field === candidate.field &&
       String(item.label).toLowerCase() === String(candidate.fieldLabel ?? "").toLowerCase() &&
@@ -84,8 +84,7 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
     if (uncoveredClaimNumbers.length && candidate.field !== "joint_ranges") {
       return { status: "not_fully_supported", reasonCode: "CANDIDATE_MISSING_PACKAGE_NUMERIC_FACTS", missingTokens: uncoveredClaimNumbers };
     }
-    // A joint-range candidate is one row of the package's combined six-joint claim.
-    if (candidate.field !== "joint_ranges") {
+    {
       const stopWords = new Set(["the", "a", "an", "to", "of", "and", "but", "from", "at", "on", "across", "with", "for", "in", "by", "see", "section", "measured"]);
       const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
       const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
@@ -93,8 +92,6 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
       if (missingWords.length) {
         return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_TERMS_NOT_COVERED", missingTokens: missingWords };
       }
-    } else if (!actualNumbers.size) {
-      return { status: "insufficient_evidence", reasonCode: "JOINT_RANGE_NUMERIC_VALUE_MISSING" };
     }
   }
 
