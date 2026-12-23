@@ -1,5 +1,7 @@
 """Unit tests for the pure PAROL6 intake and output-contract helpers."""
 import hashlib
+import hmac
+import json
 import os
 import tempfile
 import unittest
@@ -7,6 +9,7 @@ from pathlib import Path
 
 from roboscopia_parol6_tool import (
     IntakeRecord,
+    create_signed_job_resolver,
     Parol6ToolError,
     _number_pages,
     _parse_exit_marker,
@@ -39,6 +42,53 @@ class Parol6ToolContractTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def _write_manifest(self, *, status="APPROVED", signature_secret=b"m" * 32):
+        payload = {
+            "schemaVersion": "1.0.0",
+            "jobId": "job-123",
+            "sourceId": "parol6-source",
+            "documentId": "parol6-doc",
+            "fileName": "registered.pdf",
+            "sha256": hashlib.sha256(self.pdf).hexdigest(),
+            "processAuthorization": {
+                "operation": "PROCESS",
+                "status": status,
+                "grantId": "grant-123",
+                "evaluatedAt": 1798041600,
+            },
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        signature = hmac.new(signature_secret, canonical, hashlib.sha256).hexdigest()
+        manifest = self.job / "job-manifest.json"
+        manifest.write_text(json.dumps({"payload": payload, "signature": signature}), encoding="utf-8")
+        os.chmod(manifest, 0o600)
+        return signature_secret
+
+    def test_signed_manifest_resolves_approved_process_job(self):
+        secret = self._write_manifest()
+        record = create_signed_job_resolver(intake_root=str(self.root), manifest_secret=secret)("job-123")
+        self.assertEqual(record.job_id, "job-123")
+        self.assertEqual(record.source_id, "parol6-source")
+        self.assertTrue(record.process_permitted)
+
+    def test_signed_manifest_rejects_wrong_secret(self):
+        self._write_manifest()
+        resolver = create_signed_job_resolver(intake_root=str(self.root), manifest_secret=b"x" * 32)
+        with self.assertRaisesRegex(Parol6ToolError, "SIGNATURE_INVALID"):
+            resolver("job-123")
+
+    def test_signed_manifest_rejects_non_process_grant(self):
+        secret = self._write_manifest(status="DOWNLOAD")
+        resolver = create_signed_job_resolver(intake_root=str(self.root), manifest_secret=secret)
+        with self.assertRaisesRegex(Parol6ToolError, "PROCESS_AUTHORIZATION_MISSING"):
+            resolver("job-123")
+
+    def test_signed_manifest_rejects_invalid_job_id(self):
+        secret = self._write_manifest()
+        resolver = create_signed_job_resolver(intake_root=str(self.root), manifest_secret=secret)
+        with self.assertRaisesRegex(Parol6ToolError, "INVALID_PAROL6_JOB_ID"):
+            resolver("../job-123")
 
     def test_reads_only_registered_private_pdf(self):
         self.assertEqual(_read_private_pdf(self.root, self.record), self.pdf)
