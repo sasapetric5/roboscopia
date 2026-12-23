@@ -102,6 +102,9 @@ export function extractPdfTextFromBytes(bytes, {
  * Trusted, job-scoped executor for an already-held local PDF.
  * intakeStore.readLocalPdf must resolve only from the isolated VM's private
  * intake area; it must never fetch a URL or accept a path from a job payload.
+ * extractPdfText is mandatory and must be bound to DeerFlow's isolated AIO
+ * sandbox. The exported spawn-based helper below is local-only and must not be
+ * used as the production sandbox boundary.
  */
 export function createParol6LocalPdfExecutor({
   evidencePackage,
@@ -109,7 +112,7 @@ export function createParol6LocalPdfExecutor({
   canonicalSource,
   intakeStore,
   now = () => new Date().toISOString(),
-  extractPdfText = extractPdfTextFromBytes,
+  extractPdfText,
 } = {}) {
   if (!evidencePackage?.document || !Array.isArray(db?.records) || !Array.isArray(db?.sources) ||
       typeof intakeStore?.readLocalPdf !== "function" || typeof now !== "function" ||
