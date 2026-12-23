@@ -25,13 +25,23 @@ async function call(stub, path, input) {
   return data;
 }
 
-function validResult(value) {
+function validArtifactRef(artifact, jobId, step) {
+  return plain(artifact) && Object.keys(artifact).length === 4 &&
+    Object.keys(artifact).every(key => ["key", "sha256", "contentType", "byteSize"].includes(key)) &&
+    /^[a-f0-9]{64}$/.test(artifact.sha256 || "") &&
+    artifact.key === "parol6/" + jobId + "/" + step + "/" + artifact.sha256 + ".json" &&
+    artifact.contentType === "application/json" &&
+    Number.isSafeInteger(artifact.byteSize) && artifact.byteSize >= 2 && artifact.byteSize <= 1_048_576;
+}
+
+function validResult(value, jobId, step) {
   return plain(value) && ["passed", "needs_verification", "quarantine", "failed"].includes(value.status) &&
     (value.summary === undefined || (typeof value.summary === "string" && value.summary.length <= 500)) &&
     (value.evidenceRefs === undefined || (Array.isArray(value.evidenceRefs) &&
       value.evidenceRefs.length <= 30 && value.evidenceRefs.every(ref => typeof ref === "string" && ref.length <= 200))) &&
     (value.reasonCode === undefined || (typeof value.reasonCode === "string" && /^[A-Z0-9_]{2,80}$/.test(value.reasonCode))) &&
-    Object.keys(value).every(key => ["status", "summary", "evidenceRefs", "reasonCode"].includes(key));
+    (value.artifactRef === undefined || validArtifactRef(value.artifactRef, jobId, step)) &&
+    Object.keys(value).every(key => ["status", "summary", "evidenceRefs", "reasonCode", "artifactRef"].includes(key));
 }
 
 /**
@@ -218,7 +228,7 @@ export function createParol6QueueHandler({ handlers, sourceGate, now = () => Dat
             failed = true;
             break;
           }
-          if (!validResult(result)) { failed = true; break; }
+          if (!validResult(result, body.jobId, step)) { failed = true; break; }
           const saved = await call(stub, "/job/parol6-step-result", {
             jobId: body.jobId, claimVersion, step, result, now: now(),
           });
