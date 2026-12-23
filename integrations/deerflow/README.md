@@ -59,6 +59,12 @@ The example YAML selects DeerFlow's Docker AIO sandbox with network mode `isolat
 - Do not add provider credentials or paid services without separate approval.
 - Do not switch to unrestricted `open` egress as a workaround.
 
+## Isolated stage artifact store
+
+`scripts/parol6-artifact-store.mjs` adds a filesystem-backed, content-addressed JSON artifact store intended to run only inside the dedicated isolated DeerFlow Linux VM. It writes under per-job/per-stage directories, uses exclusive temporary files and no-overwrite hard-link publication, enforces a 1 MiB maximum, and returns the bounded `{key, sha256, contentType, byteSize}` reference persisted by the Durable Object. Reads re-check regular-file identity, byte size, JSON shape, and SHA-256. Invalid identities, path traversal, symlinked directories/files, tampered content, and conflicting writes fail closed. The store is not mounted into Cloudflare Workers and does not store PDFs in Durable Objects.
+
+`tests/parol6-artifact-store.test.mjs` covers content-addressed round trips, idempotent writes, invalid identities/references, size limits, symlinked job directories, tampering, and cross-job/stage reference rejection. These are local filesystem contract tests; they do not prove that a Linux VM or DeerFlow runtime has been provisioned or connected.
+
 ## Verification status
 
 The bridge, service adapter, Durable Object lease/checkpoint methods, and queue producer/consumer have source-level tests for allowlisting, principal handling, PROCESS authorization, ownership checks, idempotent enqueue retries, parallel claims, lease expiry, stale-worker fencing, five-stage checkpoints, and rights fail-closed behavior. These tests do not prove that the production source gate, ownership store, five trusted stage handlers, Worker queue routing, DeerFlow runtime, or isolated Linux VM are installed and connected. The complete pinned DeerFlow archive is still not downloaded or checksum-verified; no end-to-end runtime integration or production deployment is claimed.
