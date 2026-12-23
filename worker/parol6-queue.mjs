@@ -127,6 +127,7 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
         }
         const claimVersion = claimed.claimVersion;
         let failed = false;
+        let terminalAfterStep = false;
         for (const step of STEPS) {
           const current = await call(stub, "/job/parol6-worker-get", { jobId: body.jobId });
           const job = current.state;
@@ -146,11 +147,16 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
             break;
           }
           if (!validResult(result)) { failed = true; break; }
-          await call(stub, "/job/parol6-step-result", {
+          const saved = await call(stub, "/job/parol6-step-result", {
             jobId: body.jobId, claimVersion, step, result, now: now(),
           });
+          if (["completed", "failed", "needs_review"].includes(saved.state?.status)) {
+            terminalAfterStep = true;
+            break;
+          }
         }
         if (failed) retry(message, 30);
+        else if (terminalAfterStep) message.ack();
         else {
           const finalState = await call(stub, "/job/parol6-worker-get", { jobId: body.jobId });
           if (["completed", "failed", "needs_review"].includes(finalState.state?.status)) message.ack();
