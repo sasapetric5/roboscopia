@@ -1,0 +1,18 @@
+{
+  "project": "bytedance/deer-flow",
+  "version": "v2.2.0",
+  "commit": "58fc5bd5b8e6ea46538e9481ba06ca2a46e14e2a",
+  "license": "MIT",
+  "licenseScope": "upstream root project only; transitive dependencies and bundled skills require separate review",
+  "archiveDownloaded": false,
+  "archiveSha256": null,
+  "runtimeInstalled": false,
+  "integrationStatus": "capability-contract-only",
+  "sandbox": {
+    "provider": "deerflow.community.aio_sandbox:AioSandboxProvider",
+    "networkMode": "isolated",
+    "allowHostBash": false,
+    "dockerEngineMinimum": "28"
+  },
+  "productionEnabled": false
+}
