@@ -63,7 +63,7 @@ function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, n
     assertProcess: assertProcess || (async ({ sourceId, documentId }) => ({
       ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
       evidence: { sourceId, documentId },
-      grantId: "parol6-grant-1", evaluatedAt: nowSeconds(),
+      decisionId: "parol6-grant-1", evaluatedAt: nowSeconds(),
     })),
     resolveJob: async jobId => {
       assert.equal(jobId, expected.jobId);
@@ -227,7 +227,7 @@ test("Gateway executor refuses live Rights Engine denial and stale decisions", a
   const stale = fixture({ assertProcess: async ({ sourceId, documentId }) => ({
     ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
     evidence: { sourceId, documentId },
-    grantId: "parol6-grant-1", evaluatedAt: 1798050000 - 61,
+    decisionId: "parol6-grant-1", evaluatedAt: 1798050000 - 61,
   }) });
   await assert.rejects(stale.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
   assert.equal(stale.calls.length, 1);
@@ -239,14 +239,14 @@ test("Gateway executor rejects a PROCESS decision for another document or a non-
   const wrongDocument = fixture({ assertProcess: async ({ sourceId }) => ({
     ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
     evidence: { sourceId, documentId: "another-document" },
-    grantId: "parol6-grant-1", evaluatedAt: 1798050000,
+    decisionId: "parol6-grant-1", evaluatedAt: 1798050000,
   }) });
   await assert.rejects(wrongDocument.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
 
   const restricted = fixture({ assertProcess: async ({ sourceId, documentId }) => ({
     ok: true, status: "RESTRICTED", sourceId, operation: "PROCESS",
     evidence: { sourceId, documentId },
-    grantId: "parol6-grant-1", evaluatedAt: 1798050000,
+    decisionId: "parol6-grant-1", evaluatedAt: 1798050000,
   }) });
   await assert.rejects(restricted.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
 });
