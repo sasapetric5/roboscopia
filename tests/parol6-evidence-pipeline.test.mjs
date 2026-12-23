@@ -114,6 +114,17 @@ test("does not infer joint-speed values absent from the registered package claim
   assert.equal(result.reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
 });
 
+test("separates reach measurement from the joint-axis qualifier number", async () => {
+  const { evidencePackage } = await fixtures();
+  const reachClaim = evidencePackage.extraction.claims.find((item) => item.field === "Reach");
+  const candidate = {
+    field: "reach",
+    extractedValue: "408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1",
+  };
+  const document = { pages: [{ page: 53, text: "Reach 408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1." }] };
+  assert.equal(compareCandidateToPackageClaim(candidate, reachClaim, document).status, "supported");
+});
+
 test("accepts speed table detail only when the exact row, label and page are registered", async () => {
   const { evidencePackage } = await fixtures();
   const speedClaim = evidencePackage.extraction.claims.find((item) => item.field === "Speed limits");
