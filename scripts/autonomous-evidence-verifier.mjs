@@ -109,7 +109,7 @@ export function verifyEvidenceCandidate({ candidate, document, claim = null }) {
 
   if (reasons.length) {
     const hardConflict = reasons.some((item) => item.endsWith("_MISMATCH") ||
-      item === "FIELD_LABEL_AMBIGUOUS_AT_LOCATOR" || item === "EXTRACTED_VALUE_NOT_AT_LOCATOR");
+      item === "FIELD_LABEL_AMBIGUOUS" || item === "EXTRACTED_VALUE_NOT_IN_LABEL_ROW");
     return result(hardConflict ? "contradicted" : "insufficient_evidence", reasons, {
       page, line, contextStartLine: context?.startLine ?? null, contextEndLine: context?.endLine ?? null,
     });
