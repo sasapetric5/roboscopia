@@ -103,7 +103,7 @@ export function runParol6ExtractionStage({ evidencePackage, extractionReport, ac
 }
 
 /** Stage 3: compare extracted evidence to registered claims and enforce locator coverage. */
-export function runParol6EvidenceStage({ evidencePackage, db, extractionArtifact } = {}) {
+export function runParol6EvidenceStage({ evidencePackage, db, extractionArtifact, now = new Date().toISOString() } = {}) {
   requirePackage(evidencePackage);
   if (!extractionArtifact || extractionArtifact.stage !== "extraction" ||
       extractionArtifact.packageId !== evidencePackage.id ||
@@ -112,7 +112,7 @@ export function runParol6EvidenceStage({ evidencePackage, db, extractionArtifact
   }
   const extractionReport = extractionArtifact.extractionReport;
   const claims = toMatchingClaims(evidencePackage);
-  const matchingReport = buildEvidenceMatchingReport(db, { claims }, [extractionReport], [], Date.now());
+  const matchingReport = buildEvidenceMatchingReport(db, { claims }, [extractionReport], [], Date.parse(now));
   const claimCoverage = evidencePackage.extraction.claims.map((claim,index) => {
     const claimMatches = matchingReport.matches.filter(match => match.catalog?.modelId === "parol6" &&
       match.claimId && claims.some(item => item.claimId === match.claimId && item.packageClaimIndex === index));
@@ -170,7 +170,7 @@ export function runParol6ReviewStage({ evidencePackage, evidenceArtifact, rights
 export function runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport, acquisitionReport, now = new Date().toISOString() } = {}) {
   const research = runParol6ResearchStage({ evidencePackage, db, canonicalSource });
   const extraction = runParol6ExtractionStage({ evidencePackage, extractionReport, acquisitionReport });
-  const evidence = runParol6EvidenceStage({ evidencePackage, db, extractionArtifact:extraction.artifact });
+  const evidence = runParol6EvidenceStage({ evidencePackage, db, extractionArtifact:extraction.artifact, now });
   const rights = runParol6RightsStage({ evidencePackage, db, canonicalSource, evidenceArtifact:evidence.artifact, now });
   if (rights.status !== "passed") throw new Error("PAROL6 processing blocked by Rights Decision Engine: " + rights.artifact.rightsDecision.reasonCodes.join(", "));
   const review = runParol6ReviewStage({ evidencePackage, evidenceArtifact:evidence.artifact, rightsArtifact:rights.artifact });
