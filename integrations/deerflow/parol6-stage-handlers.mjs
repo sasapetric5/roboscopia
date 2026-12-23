@@ -1,0 +1,117 @@
+import {
+  runParol6ResearchStage,
+  runParol6ExtractionStage,
+  runParol6EvidenceStage,
+  runParol6RightsStage,
+  runParol6ReviewStage,
+} from "../../scripts/parol6-stage-engine.mjs";
+
+const STEPS = ["research", "extraction", "evidence", "rights", "review"];
+
+function priorRef(priorResults, step) {
+  const result = priorResults.find(item => item?.step === step);
+  if (!result?.artifactRef) throw new Error("PAROL6_PRIOR_ARTIFACT_REF_REQUIRED:" + step);
+  return result.artifactRef;
+}
+
+function saveStage(artifactStore, jobId, step, result) {
+  if (result.status !== "passed") {
+    return { status: result.status, reasonCode: result.reasonCode || "STAGE_QUARANTINED" };
+  }
+  const saved = artifactStore.put({ jobId, step, value: result.artifact });
+  return Promise.resolve(saved).then(({ artifactRef }) => ({
+    status: "passed",
+    summary: step + " stage completed; artifact checkpointed",
+    artifactRef,
+  }));
+}
+
+/**
+ * Creates trusted, fixed DeerFlow handlers for the five PAROL6 stages.
+ * extractAndAcquire is the only runtime-specific boundary: it must process an
+ * already-held local document and return the report/receipt. It is called only
+ * after the verified Research artifact carries an approved PROCESS decision.
+ */
+export function createParol6StageHandlers({
+  evidencePackage,
+  db,
+  canonicalSource,
+  artifactStore,
+  extractAndAcquire,
+} = {}) {
+  if (!evidencePackage?.id || !Array.isArray(db?.sources) || !artifactStore ||
+      typeof artifactStore.put !== "function" || typeof artifactStore.get !== "function" ||
+      typeof extractAndAcquire !== "function") {
+    throw new TypeError("PAROL6_STAGE_HANDLER_DEPENDENCIES_REQUIRED");
+  }
+  if (evidencePackage.document?.sourceId === undefined ||
+      evidencePackage.document.sourceId !== canonicalSource?.id) {
+    throw new Error("PAROL6_STAGE_HANDLER_SOURCE_MISMATCH");
+  }
+
+  return Object.freeze({
+    research: async ({ jobId }) => {
+      const result = runParol6ResearchStage({ evidencePackage, db, canonicalSource });
+      return saveStage(artifactStore, jobId, "research", result);
+    },
+
+    extraction: async ({ jobId, priorResults, signal }) => {
+      const research = await artifactStore.get({
+        jobId, step: "research", artifactRef: priorRef(priorResults, "research"),
+      });
+      if (research.value?.processAuthorization?.operation !== "PROCESS" ||
+          research.value?.processAuthorization?.status !== "APPROVED" ||
+          research.value?.packageId !== evidencePackage.id) {
+        throw new Error("PAROL6_PROCESS_AUTHORIZATION_REQUIRED_BEFORE_EXTRACTION");
+      }
+      if (signal?.aborted) throw new Error("PAROL6_EXTRACTION_CANCELLED");
+      const { extractionReport, acquisitionReport } = await extractAndAcquire({
+        jobId, sourceId: evidencePackage.document.sourceId, evidencePackage,
+        canonicalSource, researchArtifact: research.value, signal,
+      });
+      const result = runParol6ExtractionStage({
+        evidencePackage, researchArtifact: research.value, extractionReport, acquisitionReport,
+      });
+      // The receipt embeds the extraction report for standalone auditability.
+      // The stage checkpoint stores it once, alongside a compact receipt.
+      const { extraction: _embeddedExtraction, ...receiptMetadata } = acquisitionReport;
+      result.artifact.acquisitionReport = receiptMetadata;
+      return saveStage(artifactStore, jobId, "extraction", result);
+    },
+
+    evidence: async ({ jobId, priorResults }) => {
+      const extraction = await artifactStore.get({
+        jobId, step: "extraction", artifactRef: priorRef(priorResults, "extraction"),
+      });
+      const result = runParol6EvidenceStage({
+        evidencePackage, db, extractionArtifact: extraction.value,
+      });
+      return saveStage(artifactStore, jobId, "evidence", result);
+    },
+
+    rights: async ({ jobId, priorResults }) => {
+      const evidence = await artifactStore.get({
+        jobId, step: "evidence", artifactRef: priorRef(priorResults, "evidence"),
+      });
+      const result = runParol6RightsStage({
+        evidencePackage, db, canonicalSource, evidenceArtifact: evidence.value,
+      });
+      return saveStage(artifactStore, jobId, "rights", result);
+    },
+
+    review: async ({ jobId, priorResults }) => {
+      const evidence = await artifactStore.get({
+        jobId, step: "evidence", artifactRef: priorRef(priorResults, "evidence"),
+      });
+      const rights = await artifactStore.get({
+        jobId, step: "rights", artifactRef: priorRef(priorResults, "rights"),
+      });
+      const result = runParol6ReviewStage({
+        evidencePackage, evidenceArtifact: evidence.value, rightsArtifact: rights.value,
+      });
+      return saveStage(artifactStore, jobId, "review", result);
+    },
+  });
+}
+
+export { STEPS as PAROL6_STAGE_HANDLER_STEPS };
