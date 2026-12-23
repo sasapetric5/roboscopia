@@ -97,10 +97,21 @@ These are deterministic unit/contract tests. The DeerFlow APIs are stubbed; they
 
 ```js
 import { createDeerFlowGatewayPdfExtractor } from "./parol6-gateway-executor.mjs";
+import { createParol6ProcessSourceGate } from "./parol6-source-gate.mjs";
 
+const processGate = createParol6ProcessSourceGate({
+  evidencePackage,
+  sourceRecords: db.sources,
+});
 const deerFlowPdfExtractor = createDeerFlowGatewayPdfExtractor({
   gatewayUrl: "http://127.0.0.1:2026",
   internalToken: process.env.DEER_FLOW_INTERNAL_AUTH_TOKEN,
+  processCapabilitySecret: process.env.ROBO_PAROL6_PROCESS_CAPABILITY_SECRET,
+  assertProcess: ({ sourceId, ownerUserId, threadId }) =>
+    processGate.assertProcessAllowed({
+      sourceId,
+      principal: { authenticated: true, userId: ownerUserId, threadId },
+    }),
   assistantId: "roboscopia-parol6-extractor",
   resolveJob: async jobId => {
     const job = await parol6Registry.get(jobId);
@@ -135,9 +146,9 @@ The adapter is implemented in `parol6-gateway-executor.mjs`. It uses the pinned 
 4. Read only the SSE tool-call/result events. The agent must call `parol6_extract_pdf` exactly once with exactly one argument, `job_id`; assistant prose is never accepted as extraction output.
 5. Verify the returned job/source/document/SHA/page count and sequential `[PAGE n]` markers before returning text to the existing Node extraction engine.
 
-The transport uses DeerFlow Internal Auth headers (`X-DeerFlow-Internal-Token` and `X-DeerFlow-Owner-User-Id`). The owner value comes from the trusted job registry. The internal token must be configured by the operator in the Gateway and the Linux VM; no token is committed. The Gateway base URL is operator configuration and must remain on a private VM/container network, never a model-controlled URL.
+The transport uses DeerFlow Internal Auth headers (`X-DeerFlow-Internal-Token` and `X-DeerFlow-Owner-User-Id`). The owner value comes from the trusted job registry. Immediately before the run, the Node adapter re-evaluates the canonical PROCESS gate and signs a 120-second capability bound to job/source/document/SHA/owner/DeerFlow thread. It passes that capability only through LangGraph run `config.context`; DeerFlow places it in `ToolRuntime.context`, not the checkpoint-persisted `configurable` section. The Python tool verifies the HMAC, expiry, owner and exact runtime thread before transfer. The shared `ROBO_PAROL6_PROCESS_CAPABILITY_SECRET` must be configured by the operator in the Node intake/runner and Gateway tool environment; the Gateway internal token is a separate secret. No secret is committed. The Gateway base URL is operator configuration and must remain on a private VM/container network, never a model-controlled URL.
 
-The Python tool's signed manifest now includes `ownerUserId`. Before any PDF read or sandbox initialization, the tool resolves DeerFlow's authenticated runtime user through the pinned `resolve_runtime_user_id(runtime)` helper and requires it to match the manifest owner after DeerFlow's safe-ID normalization. The injected `assert_process` callback must still re-query the live PAROL6 Rights Engine and return literal `True` only for a currently valid PROCESS grant. The HMAC manifest is an integrity snapshot, not a substitute for this live check.
+The Python tool's signed manifest now includes `ownerUserId`. Before any PDF read or sandbox initialization, the tool resolves DeerFlow's authenticated runtime user through the pinned `resolve_runtime_user_id(runtime)` helper and requires it to match the manifest owner after DeerFlow's safe-ID normalization. The injected `assert_process` callback should be `create_signed_process_assertion(capability_secret=...)`; it verifies the short-lived capability issued by the live Node Rights Engine check. The HMAC manifest is an integrity snapshot, not a substitute for this per-run authorization. The deterministic `grantId` is an internal reference derived from the exact scoped rights record and policy version; it is not a new legal grant.
 
 **Operator prerequisite:** the custom agent named `roboscopia-parol6-extractor` must be configured with this Python tool and no other tools. Its instructions must direct it to call that tool exactly once. The Node adapter rejects any other tool call, multiple calls, a missing result, a mismatched tool-call ID, a missing `end` frame, an oversized response, or any identity/page mismatch. A model response alone can never satisfy the extraction stage.
 
@@ -169,3 +180,11 @@ receipt = await stage_pdf(job_id, already_held_pdf_bytes, trusted_context)
 ```
 
 **Current status:** the private intake writer, signed resolver, authenticated Gateway transport, and isolated-tool contract are implemented and unit-tested. They are not yet composed with the live Roboscopia Registry/Rights Engine, no VM-local intake service or shared private mount is running, and the Gateway/AIO runtime is not installed. No original PAROL6 PDF has been processed.
+
+
+## Signed runtime PROCESS capability
+
+The Gateway transport requires a live `assertProcess` dependency. The recommended binding is the existing `createParol6ProcessSourceGate`, which evaluates the canonical Evidence Package and unique Source Registry record immediately before each DeerFlow run. A successful decision carries a deterministic internal authorization reference and evaluation timestamp. The Node adapter signs those values together with the exact job/document identity and a 120-second expiry, then passes the signed envelope through run `config.context`.
+
+The Python tool must be configured with `create_signed_process_assertion(capability_secret=...)`. DeerFlow's pinned Gateway maps run `config.context` into `ToolRuntime.context` and injects the current `thread_id`; the tool verifies the signed envelope against that thread and the authenticated runtime owner. No token is placed in the model prompt or checkpoint-persisted `configurable` values. Any mismatch, expired capability, revoked/denied live gate, or invalid signature stops before sandbox initialization.
+
