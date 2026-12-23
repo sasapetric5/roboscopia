@@ -204,6 +204,10 @@ export function createDeerFlowCapabilityBridge({ catalog, sources, evidence, par
             data = await parol6.submit({
               jobId: input.jobId,
               sourceId: input.sourceId,
+              // The job service must persist this key with a unique constraint
+              // scoped to the authenticated user/thread and return the same job
+              // for retries; the bridge itself does not provide durable storage.
+              idempotencyKey: requestCopy.requestId,
               principal: scopedPrincipal,
             });
             if (unsafeWorkflowResult(data)) {
