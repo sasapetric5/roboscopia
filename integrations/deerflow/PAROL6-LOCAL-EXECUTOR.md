@@ -13,10 +13,11 @@ const handlers = createParol6LinuxStageHandlers({
   canonicalSource,
   artifactStore,
   intakeRoot: "/var/lib/roboscopia/parol6-intake",
+  extractPdfText: deerFlowAioSandboxPdfExtractor,
 });
 ```
 
-The factory binds `createParol6LocalPdfExecutor` directly to the fixed PAROL6 stage handlers. It accepts either a trusted `intakeStore` or an `intakeRoot` from which it creates the built-in read-only private intake store. Do not supply both. The built-in layout is `<intakeRoot>/<jobId>/<registered localFileName>`; root and job directories must be private (`0700`) and the PDF must be a single-link regular file with mode `0600`.
+The factory binds `createParol6LocalPdfExecutor` directly to the fixed PAROL6 stage handlers. `extractPdfText` is mandatory: it must be a runtime adapter that transfers the bytes into the DeerFlow AIO sandbox, runs the pinned Poppler extractor there, and returns the bounded text. The factory fails closed if that adapter is absent. Do not pass the exported `extractPdfTextFromBytes` helper in production; it spawns Poppler in the Gateway process and is not a sandbox boundary. It accepts either a trusted `intakeStore` or an `intakeRoot` from which it creates the built-in read-only private intake store. Do not supply both. The built-in layout is `<intakeRoot>/<jobId>/<registered localFileName>`; root and job directories must be private (`0700`) and the PDF must be a single-link regular file with mode `0600`.
 
 ```js
 readLocalPdf({ jobId, sourceId, signal }) -> Promise<{ bytes: Uint8Array, fileName: string }>
@@ -39,4 +40,4 @@ The executor does not download the source PDF, grant DOWNLOAD or PUBLIC_DISPLAY,
 
 ## Current limitation
 
-This is source-level Node/Linux integration code with injectable intake and extraction boundaries. It has not been installed in a dedicated Linux VM, connected to a live DeerFlow Gateway, or run against the original PAROL6 PDF in this session. CI tests can verify the contracts and fail-closed behavior, but cannot substitute for that real-document pilot.
+This is source-level integration code with injectable intake and extraction boundaries. The Node-side factory now requires a DeerFlow AIO sandbox-backed text extractor and will not silently fall back to executing Poppler in the Gateway process. That AIO adapter has not yet been implemented or bound to a live Gateway, and the system has not been installed in a dedicated Linux VM or run against the original PAROL6 PDF in this session. CI tests can verify the contracts and fail-closed behavior, but cannot substitute for that real-document pilot.
