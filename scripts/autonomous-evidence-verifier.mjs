@@ -5,6 +5,7 @@ const normalize = (value) => String(value ?? "").normalize("NFKC")
   .replace(/[\u00a0\u2007\u202f]/g, " ")
   .replace(/[–—−]/g, "-")
   .replace(/[×]/g, "x")
+  .replace(/[|]/g, " ")
   .replace(/\s+/g, " ").trim().toLowerCase();
 
 function pageTextFor(document, page) {
@@ -22,11 +23,14 @@ function findLabelRow(text, label) {
   const wanted = normalize(label);
   const hits = [];
   for (let i = 0; i < lines.length; i++) {
-    const line = normalize(lines[i]);
-    if (!line) continue;
-    const cells = line.split(/\s{2,}|\s+\|\s+/).map(normalize).filter(Boolean);
-    if (cells[0] === wanted || line.startsWith(wanted + " ")) {
-      hits.push({ line: i + 1, raw: lines[i], cells });
+    const raw = lines[i];
+    if (!normalize(raw)) continue;
+    // Split before whitespace normalization so PDF table columns remain distinguishable.
+    const cells = raw.split(/\s{2,}|\s*\|\s*/).map(normalize).filter(Boolean);
+    const first = cells[0] ?? "";
+    if (first === wanted || first.startsWith(wanted + ":") ||
+        normalize(raw).startsWith(wanted + " ")) {
+      hits.push({ line: i + 1, raw, cells });
     }
   }
   return hits;
@@ -54,6 +58,7 @@ export function verifyEvidenceCandidate({ candidate, document, claim = null }) {
   if (candidate.sourceId && document.sourceId && candidate.sourceId !== document.sourceId) {
     reasons.push("SOURCE_ID_MISMATCH");
   }
+
   const page = candidate.evidenceLocator?.page;
   const text = pageTextFor(document, page);
   if (text === null) reasons.push("SOURCE_PAGE_UNAVAILABLE");
@@ -69,36 +74,35 @@ export function verifyEvidenceCandidate({ candidate, document, claim = null }) {
   const candidateValue = normalize(candidate.extractedValue);
   const rowText = normalize(row?.raw);
   if (candidateValue && rowText && !rowText.includes(candidateValue)) {
-    // Wrapped PDF table cells may be split across the next indented line.
-    const lineIndex = row.line - 1;
+    // Permit a value wrapped onto the immediately following non-empty line only.
     const lines = String(text).split(/\r?\n/);
-    const continuation = normalize(lines[lineIndex + 1] ?? "");
-    if (!continuation || !(rowText + " " + continuation).includes(candidateValue)) {
+    const continuation = normalize(lines[row.line] ?? "");
+    if (!continuation || !normalize(rowText + " " + continuation).includes(candidateValue)) {
       reasons.push("EXTRACTED_VALUE_NOT_IN_LABEL_ROW");
     }
+  } else if (!candidateValue) {
+    reasons.push("EXTRACTED_VALUE_MISSING");
   }
 
   if (claim) {
     if (claim.modelId && candidate.modelId !== claim.modelId) reasons.push("MODEL_ID_MISMATCH");
     if (claim.configurationId && candidate.configurationId !== claim.configurationId) reasons.push("CONFIGURATION_ID_MISMATCH");
-    if (claim.value !== undefined && normalize(claim.value) !== candidateValue) {
-      reasons.push("CLAIM_VALUE_MISMATCH");
-    }
+    if (claim.value !== undefined && normalize(claim.value) !== candidateValue) reasons.push("CLAIM_VALUE_MISMATCH");
     if (claim.unit && normalize(claim.unit) !== normalize(candidate.unit)) reasons.push("UNIT_MISMATCH");
   }
   if (reasons.length) {
     const hardConflict = reasons.some((item) => item.endsWith("_MISMATCH") ||
-      item.includes("AMBIGUOUS") || item.includes("NOT_ON_PAGE") || item.includes("NOT_IN_LABEL_ROW"));
-    return result(hardConflict ? "contradicted" : "insufficient_evidence", reasons, { page, rowLine: row?.line ?? null });
+      item.includes("AMBIGUOUS") || item.includes("NOT_ON_PAGE") ||
+      item.includes("NOT_IN_LABEL_ROW"));
+    return result(hardConflict ? "contradicted" : "insufficient_evidence", reasons,
+      { page, rowLine: row?.line ?? null });
   }
   return result("verified", [], { page, rowLine: row?.line ?? null });
 }
 
 function result(status, reasonCodes, details = {}) {
   return {
-    status,
-    reasonCodes,
-    details,
+    status, reasonCodes, details,
     factualVerificationPerformed: true,
     automaticApproval: false,
     publicationEligible: false,
