@@ -944,12 +944,12 @@ export class RoboscopiaSpiderLedgerDO {
       let outcome = null;
       if (normalized.status === "failed") {
         status = "failed"; currentStep = null;
-        outcome = { code: normalized.reasonCode || "STEP_FAILED", summary: input.step };
+        outcome = { code: normalized.reasonCode || "STEP_FAILED", reasonCode: normalized.reasonCode || "STEP_FAILED", summary: input.step };
       } else if (normalized.status !== "passed") {
         // Every stage is fail-closed: unresolved research, extraction, evidence,
         // rights, or review must not flow into a later stage as a success.
         status = "needs_review"; currentStep = null;
-        outcome = { code: normalized.reasonCode || "REVIEW_REQUIRED", summary: input.step };
+        outcome = { code: normalized.reasonCode || "REVIEW_REQUIRED", reasonCode: normalized.reasonCode || "REVIEW_REQUIRED", summary: input.step };
       } else if (completedSteps.length === PAROL6_STEPS.length) {
         status = "completed"; currentStep = null;
         outcome = { code: "WORKFLOW_COMPLETED", summary: "All five stages completed; publication is not performed." };
