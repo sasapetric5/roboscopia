@@ -84,3 +84,10 @@ The intake reader is limited to `<configured-root>/<jobId>/<registered filename>
 A standard-library unittest suite and a dedicated Python 3.12 GitHub Actions workflow were added. These test the local intake and output contracts without requiring DeerFlow dependencies.
 
 **Not yet complete / not yet verified:** the operator resolver and rights callback have not been implemented or bound to the live PAROL6 ledger; no pinned DeerFlow environment has imported/registered this package; the sandbox image digest and Poppler binary have not been verified; no actual AIO command, timeout, cancellation or cleanup has been exercised against a running sandbox. The Python CI tests validate the pure local contracts only. This is not yet an end-to-end Gateway adapter or a processed original PAROL6 PDF.
+
+
+## Python tool contract CI result
+
+The dedicated Python 3.12 workflow passed on staging commit `0b10e05e77108f58611489038ca71099658db2f6`: **9 tests passed**. In addition to the six intake/format tests, three factory tests use stubbed DeerFlow APIs to verify that a valid job enters the authorization scope, initializes the sandbox, transfers the registered PDF to the fixed path, preserves page labels, attempts cleanup, rejects PROCESS denial before sandbox creation, and rejects malformed job IDs before trusted resolution.
+
+These are deterministic unit/contract tests. The DeerFlow APIs are stubbed; they do not prove import/registration against an installed pinned DeerFlow runtime, nor actual sandbox execution, cancellation behavior in AIO, Poppler availability, or processing of the original PAROL6 PDF.
