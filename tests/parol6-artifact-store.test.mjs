@@ -65,7 +65,7 @@ test("store rejects tampered bytes and cross-job or cross-stage references", asy
   const store = createParol6ArtifactStore({ rootDir });
   const saved = await store.put({ jobId: "job-005", step: "evidence", value: { verified: false } });
   const target = path.join(rootDir, saved.artifactRef.key);
-  await writeFile(target, Buffer.from('{"verified":true}'));
+  await writeFile(target, Buffer.from('{"verified":true }'));
   await assert.rejects(store.get({ jobId: "job-005", step: "evidence", artifactRef: saved.artifactRef }),
     /PAROL6_ARTIFACT_(SIZE|DIGEST)_MISMATCH/);
   await assert.rejects(store.get({ jobId: "job-006", step: "evidence", artifactRef: saved.artifactRef }),
