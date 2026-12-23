@@ -12,69 +12,51 @@ Roboscopia retains the complete upstream DeerFlow project as the intended runtim
 
 ## Responsibility split
 
-DeerFlow is the agent runtime and workflow orchestrator. Roboscopia remains authoritative for:
+DeerFlow is the agent runtime and workflow orchestrator. Roboscopia remains authoritative for canonical catalog records, registered sources, evidence extraction/matching, PROCESS/DOWNLOAD/PUBLIC_DISPLAY rights decisions, quarantine, and publication readiness.
 
-- canonical robot and CNC catalog records;
-- registered sources and document identity;
-- evidence extraction, matching, and factual verification;
-- PROCESS, DOWNLOAD, PUBLIC_DISPLAY, and other rights decisions;
-- quarantine and publication readiness.
-
-The bridge in `capability-bridge.mjs` is transport-agnostic and intentionally does not start a server. A trusted server-side transport must authenticate the DeerFlow Gateway caller, bind the authenticated user/thread principal, and then invoke `handle(request, { principal })`.
+The bridge in `capability-bridge.mjs` is transport-agnostic. A trusted server-side transport must authenticate the Gateway caller and supply the authenticated user/thread principal.
 
 ## Allowed capabilities in v1
 
 | Operation | Effect |
 | --- | --- |
-| `catalog.read` | Read one robot or CNC record through an injected read-only service |
+| `catalog.read` | Read one robot or CNC record |
 | `source.read` | Read one registered source |
-| `evidence.read` | Read evidence associated with one catalog entity |
-| `parol6.submit` | Request the existing PAROL6 workflow for a registered source |
-| `parol6.status` | Read an existing PAROL6 job status |
+| `evidence.read` | Read evidence for one catalog entity |
+| `parol6.submit` | Submit to the existing guarded PAROL6 workflow |
+| `parol6.status` | Read an owned PAROL6 job status |
 
-There is deliberately no generic RPC, arbitrary URL fetch, shell, filesystem, SQL, MCP registration, candidate approval, rights grant, catalog write, publication, Git push/merge, or deployment operation.
+There is no generic RPC, arbitrary URL fetch, shell, filesystem, SQL, MCP registration, candidate approval, rights grant, catalog write, publication, Git push/merge, or deployment capability.
 
-A PAROL6 submission must enter the existing workflow. That workflow and its existing source/rights/evidence gates remain responsible for authorization and quarantine. The bridge itself never grants PROCESS or DOWNLOAD permission and never treats a successful extraction as factual verification. Each submission derives a deterministic SHA-256 idempotency key from the trusted authenticated user ID, thread ID, and request ID. This namespaces keys for the existing global `Parol6JobRegistry` without exposing identity values. The registry persists the key and job atomically in its durable storage transaction, returns the original job for same-scope retries, and rejects a key reused with a different source. The bridge does not replace or emulate that durable ledger.
+## PAROL6 service adapter
+
+`parol6-service-adapter.mjs` now composes the existing `Parol6JobRegistry` and fixed `createParol6WorkflowRunner` through explicit injected dependencies. It does not create a second registry or replace the workflow.
+
+Submission order:
+1. Re-check the registered source and PROCESS authorization on every attempt.
+2. Create/retrieve the job through the existing durable registry using the bridge-derived, user/thread-scoped idempotency key.
+3. Bind job ownership to the trusted user and thread using a durable ownership store.
+4. Enqueue through a durable, idempotent dispatcher. Retrying the same request after a create/dispatch interruption re-attempts enqueue without creating a second job; the dispatcher must deduplicate by the same idempotency key.
+5. A queue worker validates the queued message against the durable registry before invoking the existing fixed workflow runner.
+
+Status reads first verify the authenticated user/thread owner, then return a bounded job-status view. The raw registry `/job/get` endpoint must never be exposed directly to DeerFlow.
+
+**Important integration boundary:** the adapter is concrete orchestration code, but the production implementations of `sourceGate`, `ownership`, and `dispatcher` must be bound to Roboscopia's existing durable authorization/storage/queue services. The repository review has not yet established a currently deployed durable dispatcher that meets this interface. Do not activate this adapter with in-memory fakes or treat the interface tests as proof of end-to-end execution.
+
+The bridge derives the idempotency key as SHA-256 over the trusted user ID, thread ID, and request ID. The registry persists it transactionally and rejects reuse with a different source. PROCESS authorization remains distinct from DOWNLOAD and PUBLIC_DISPLAY; no bridge call grants rights or approves evidence.
 
 ## Sandbox pilot profile
 
-The example YAML selects DeerFlow's existing Docker AIO sandbox and sets network mode to `isolated`. This is the preferred first PAROL6 processing profile because processing an already-authorized local document does not require outbound sandbox access.
+The example YAML selects DeerFlow's Docker AIO sandbox with network mode `isolated`. This is suitable for the first processing pilot because an already-authorized local document does not require outbound sandbox access. DeerFlow's restricted Docker networking requires the local Docker backend and Docker Engine 28+.
 
-DeerFlow v2.2.0 documents restricted Docker sandbox networking as requiring the local Docker backend and Docker Engine 28 or newer. `isolated` denies all sandbox egress; do not switch to `open` as a workaround. If later research tasks need network access, design a separate narrowly scoped `allowlist` profile and test it independently.
+**Critical Docker trust boundary:** pure Docker AIO requires the Gateway to control the Docker daemon through the Docker socket. That socket is effectively root-equivalent on the Docker host. The complete DeerFlow stack and a dedicated Docker daemon must therefore run inside a disposable, single-tenant Linux VM. Never use a shared workstation or Roboscopia production Docker daemon. Treat the Gateway as privileged within that VM.
 
-**Critical Docker trust boundary:** pure Docker AIO mode requires the Gateway to control the Docker daemon (the Compose DooD overlay mounts the Docker socket). Access to that socket is effectively root-equivalent on that Docker host. The first pilot must therefore run the complete DeerFlow stack and its dedicated Docker daemon inside a disposable, single-tenant Linux VM. Never point it at a shared workstation or Roboscopia production Docker daemon. Treat the Gateway as privileged within that VM, even though the agent's commands run in isolated sandbox containers.
-
-Additional runtime requirements:
-
-- Keep the Gateway bound to loopback and behind authentication; do not expose the Gateway or sandbox control API publicly.
+- Keep Gateway bound to loopback and behind authentication.
 - Do not enable host bash, broad host mounts, or arbitrary MCP servers.
-- Do not mount Roboscopia's canonical data, credentials, or production files into the VM or agent sandbox. Use the narrow bridge API only.
-- Keep provider credentials out of prompts, source files, and sandbox environment unless separately approved and narrowly scoped.
-- Use a fresh disposable DeerFlow thread for untrusted document processing.
-- No provider key, external paid service, production endpoint, or production deployment is configured by this change.
-
-## PAROL6 service adapter requirements
-
-The existing `Parol6JobRegistry` provides durable idempotent creation and job-state reads, while `createParol6WorkflowRunner` executes the five trusted stages. They are separate modules; this PR does not claim that a complete queue dispatcher or DeerFlow service adapter already exists.
-
-Before enabling `parol6.submit`, the injected service must:
-1. validate the registered source and its PROCESS authorization through the existing Roboscopia gates;
-2. create the job through `Parol6JobRegistry.create`, passing the bridge-derived scoped idempotency key;
-3. durably dispatch the created job to the existing trusted PAROL6 runner without accepting agent-supplied handlers or code;
-4. return the same durable job for a retry and never create a second workflow run for the same scoped key.
-
-Before enabling `parol6.status`, the injected service must enforce ownership using the trusted principal. The current registry record does not itself persist a user/thread owner, so its raw `/job/get` interface must not be exposed directly to DeerFlow. The service must maintain an authenticated ownership mapping or use an equivalent per-tenant storage boundary. The bridge forwards the principal but cannot enforce ownership inside an injected service.
-
-These are explicit runtime integration gates, not capabilities proven by the current source-level bridge tests.
-
-## Bridge trust contract
-
-The caller must supply an authenticated principal from the trusted transport. User identity and thread identity are not accepted from the request body. Every service receives that principal for tenant/thread scoping.
-
-The bridge enforces exact request shapes, operation allowlisting, bounded JSON payloads, bounded results, and fail-closed errors. Service implementations must be read-only except for `parol6.submit`, which may only enqueue the existing guarded workflow. The bridge rejects workflow results that claim catalog mutation, automatic approval, rights decisions, or publication.
-
-This module is not a network authentication system. Do not expose it directly as an HTTP endpoint without a separately reviewed authentication, authorization, rate-limit, and request-signature layer.
+- Do not mount canonical Roboscopia data, credentials, or production files into the VM or sandbox.
+- Do not add provider credentials or paid services without separate approval.
+- Do not switch to unrestricted `open` egress as a workaround.
 
 ## Verification status
 
-The contract and tests are source-level work. They do not prove that DeerFlow has been downloaded, installed, configured, or connected to an isolated Linux/Docker host; nor do they prove PAROL6 end-to-end runtime behavior. Those require the complete pinned upstream checkout and an isolated runtime environment.
+The bridge and adapter have source-level tests for allowlisting, principal handling, source authorization, ownership checks, idempotent dispatch retries, and queue-worker validation. These tests do not prove that the production source gate, ownership store, durable dispatcher, DeerFlow runtime, or isolated Linux VM are installed and connected. The complete pinned DeerFlow archive is still not downloaded or checksum-verified; no end-to-end runtime integration or production deployment is claimed.
