@@ -97,7 +97,7 @@ class SignedProcessCapabilityTests(unittest.TestCase):
             ("sha256", "d" * 64),
             ("ownerUserId", "owner-other"),
             ("operation", "DOWNLOAD"),
-            ("status", "APPROVED"),
+            ("status", "QUARANTINED"),
             ("deerflowThreadId", "parol6-" + "e" * 64),
         ]:
             with self.subTest(field=field):
