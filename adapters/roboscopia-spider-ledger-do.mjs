@@ -46,6 +46,7 @@ export class RoboscopiaSpiderLedgerDO {
     try {
       if (path === "/job/parol6-create") return await this.createParol6Job(input);
       if (path === "/job/parol6-get") return await this.getParol6Job(input);
+      if (path === "/job/parol6-worker-get") return await this.getParol6WorkerJob(input);
       if (path === "/job/parol6-claim") return await this.claimParol6Job(input);
       if (path === "/job/parol6-heartbeat") return await this.heartbeatParol6Job(input);
       if (path === "/job/parol6-step-result") return await this.recordParol6StepResult(input);
@@ -797,6 +798,17 @@ export class RoboscopiaSpiderLedgerDO {
         state.userId !== input.userId || state.threadId !== input.threadId) {
       return json({ ok: false, code: "PAROL6_JOB_NOT_FOUND" }, 404);
     }
+    return json({ ok: true, state });
+  }
+
+
+  // Internal queue-consumer read. This endpoint is only reachable through the
+  // Worker-owned Durable Object binding; public status reads remain owner-scoped.
+  async getParol6WorkerJob(input) {
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PAROL6_WORKER_QUERY");
+    const state = await this.ctx.storage.get("parol6Job");
+    if (!state || state.jobId !== input.jobId) return fail("PAROL6_JOB_NOT_FOUND", 404);
     return json({ ok: true, state });
   }
 
