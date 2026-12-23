@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
+import json
 import os
 import re
 import stat
@@ -47,6 +49,91 @@ class IntakeDocument:
 
 def _valid_filename(name: str) -> bool:
     return bool(name) and name not in {".", ".."} and Path(name).name == name and "/" not in name and "\\" not in name
+
+
+def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str):
+    """Resolve jobId only through an HMAC-authenticated private manifest.
+
+    The trusted intake/queue adapter must write the manifest after validating
+    the authoritative PAROL6 job and PROCESS grant. The live rights callback
+    passed to create_parol6_pdf_tool must still re-check PROCESS at execution.
+    """
+    root = Path(intake_root)
+    secret = manifest_secret.encode("utf-8") if isinstance(manifest_secret, str) else manifest_secret
+    if not isinstance(secret, bytes) or len(secret) < 32:
+        raise ValueError("PAROL6_MANIFEST_SECRET_MUST_BE_AT_LEAST_32_BYTES")
+
+    def resolve_job(job_id: str) -> IntakeRecord:
+        if not isinstance(job_id, str) or not JOB_ID_RE.fullmatch(job_id):
+            raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
+        root_info = root.lstat()
+        if (stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode)
+                or stat.S_IMODE(root_info.st_mode) != 0o700 or root_info.st_uid != os.geteuid()):
+            raise Parol6ToolError("INTAKE_ROOT_NOT_PRIVATE")
+        dir_fd = os.open(root / job_id, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+        try:
+            directory = os.fstat(dir_fd)
+            if (not stat.S_ISDIR(directory.st_mode) or stat.S_IMODE(directory.st_mode) != 0o700
+                    or directory.st_uid != os.geteuid()):
+                raise Parol6ToolError("INTAKE_DIRECTORY_NOT_PRIVATE")
+            fd = os.open("job-manifest.json", os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=dir_fd)
+            try:
+                info = os.fstat(fd)
+                if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                        or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600
+                        or info.st_size < 2 or info.st_size > 16_384):
+                    raise Parol6ToolError("PAROL6_JOB_MANIFEST_FILE_REJECTED")
+                raw = b""
+                while len(raw) <= 16_384:
+                    chunk = os.read(fd, min(4096, 16_385 - len(raw)))
+                    if not chunk:
+                        break
+                    raw += chunk
+                if len(raw) > 16_384:
+                    raise Parol6ToolError("PAROL6_JOB_MANIFEST_TOO_LARGE")
+            finally:
+                os.close(fd)
+        finally:
+            os.close(dir_fd)
+
+        try:
+            envelope = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_INVALID_JSON") from exc
+        if not isinstance(envelope, dict) or set(envelope) != {"payload", "signature"}:
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_ENVELOPE_INVALID")
+        payload, signature = envelope["payload"], envelope["signature"]
+        if not isinstance(payload, dict) or not isinstance(signature, str) or not SHA256_RE.fullmatch(signature):
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_SIGNATURE_INVALID")
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        expected = hmac.new(secret, canonical, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(signature, expected):
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_SIGNATURE_INVALID")
+        required = {"schemaVersion", "jobId", "sourceId", "documentId", "fileName", "sha256", "processAuthorization"}
+        if set(payload) != required or payload.get("schemaVersion") != "1.0.0" or payload.get("jobId") != job_id:
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_IDENTITY_INVALID")
+        auth = payload.get("processAuthorization")
+        if (not isinstance(auth, dict) or set(auth) != {"operation", "status", "grantId", "evaluatedAt"}
+                or auth.get("operation") != "PROCESS" or auth.get("status") != "APPROVED"
+                or not isinstance(auth.get("grantId"), str) or not JOB_ID_RE.fullmatch(auth["grantId"])
+                or not isinstance(auth.get("evaluatedAt"), int) or isinstance(auth.get("evaluatedAt"), bool)
+                or auth["evaluatedAt"] < 0):
+            raise Parol6ToolError("PAROL6_PROCESS_AUTHORIZATION_MISSING")
+        if (not JOB_ID_RE.fullmatch(payload.get("sourceId", ""))
+                or not JOB_ID_RE.fullmatch(payload.get("documentId", ""))
+                or not _valid_filename(payload.get("fileName", ""))
+                or not SHA256_RE.fullmatch(payload.get("sha256", ""))):
+            raise Parol6ToolError("PAROL6_JOB_MANIFEST_DOCUMENT_INVALID")
+        return IntakeRecord(
+            job_id=job_id,
+            source_id=payload["sourceId"],
+            file_name=payload["fileName"],
+            document_id=payload["documentId"],
+            sha256=payload["sha256"],
+            process_permitted=True,
+        )
+
+    return resolve_job
 
 
 def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
