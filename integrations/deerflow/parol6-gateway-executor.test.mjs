@@ -60,9 +60,10 @@ function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, n
     processCapabilitySecret: "p".repeat(48),
     assistantId: "roboscopia-parol6-extractor",
     nowSeconds,
-    assertProcess: assertProcess || (async ({ sourceId }) => ({
-      ok: true, sourceId, operation: "PROCESS", grantId: "parol6-grant-1",
-      evaluatedAt: nowSeconds(),
+    assertProcess: assertProcess || (async ({ sourceId, documentId }) => ({
+      ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
+      evidence: { sourceId, documentId },
+      grantId: "parol6-grant-1", evaluatedAt: nowSeconds(),
     })),
     resolveJob: async jobId => {
       assert.equal(jobId, expected.jobId);
@@ -223,14 +224,32 @@ test("Gateway executor refuses live Rights Engine denial and stale decisions", a
   await assert.rejects(denied.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
   assert.equal(denied.calls.length, 1);
 
-  const stale = fixture({ assertProcess: async ({ sourceId }) => ({
-    ok: true, sourceId, operation: "PROCESS", grantId: "parol6-grant-1",
-    evaluatedAt: 1798050000 - 61,
+  const stale = fixture({ assertProcess: async ({ sourceId, documentId }) => ({
+    ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
+    evidence: { sourceId, documentId },
+    grantId: "parol6-grant-1", evaluatedAt: 1798050000 - 61,
   }) });
   await assert.rejects(stale.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
   assert.equal(stale.calls.length, 1);
 });
 
+
+
+test("Gateway executor rejects a PROCESS decision for another document or a non-approved status", async () => {
+  const wrongDocument = fixture({ assertProcess: async ({ sourceId }) => ({
+    ok: true, status: "APPROVED", sourceId, operation: "PROCESS",
+    evidence: { sourceId, documentId: "another-document" },
+    grantId: "parol6-grant-1", evaluatedAt: 1798050000,
+  }) });
+  await assert.rejects(wrongDocument.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
+
+  const restricted = fixture({ assertProcess: async ({ sourceId, documentId }) => ({
+    ok: true, status: "RESTRICTED", sourceId, operation: "PROCESS",
+    evidence: { sourceId, documentId },
+    grantId: "parol6-grant-1", evaluatedAt: 1798050000,
+  }) });
+  await assert.rejects(restricted.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
+});
 
 test("Gateway executor recovers a replay gap from owner-scoped durable thread state", async () => {
   const gap = 'event: gap\ndata: {"code":"stream_replay_gap","recovery":"reload_durable_state"}\n\n';
