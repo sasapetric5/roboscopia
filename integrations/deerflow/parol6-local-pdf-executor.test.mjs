@@ -11,6 +11,7 @@ const bytes = Buffer.from("%PDF-1.7\nsynthetic-local-pdf\n", "utf8");
 function dependencies(pkg = evidencePackage, overrides = {}) {
   let reads = 0;
   let extracts = 0;
+  let lastExtractOptions = null;
   const { extractPdfText: customExtractPdfText, ...otherOverrides } = overrides;
   const executor = createParol6LocalPdfExecutor({
     evidencePackage: pkg,
@@ -25,10 +26,12 @@ function dependencies(pkg = evidencePackage, overrides = {}) {
     ...otherOverrides,
     extractPdfText: async (...args) => {
       extracts++;
+      lastExtractOptions = args[1];
       return customExtractPdfText ? customExtractPdfText(...args) : "synthetic text";
     },
   });
-  return { executor, get reads() { return reads; }, get extracts() { return extracts; } };
+  return { executor, get reads() { return reads; }, get extracts() { return extracts; },
+    get lastExtractOptions() { return lastExtractOptions; } };
 }
 
 test("local PDF executor rejects a hash mismatch before invoking the text extractor", async () => {
@@ -86,4 +89,9 @@ test("local PDF executor produces a scoped receipt after exact identity and page
   assert.equal(result.extractionReport.policy.pdfDownloaded, false);
   assert.equal(calls.reads, 1);
   assert.equal(calls.extracts, 1);
+  assert.equal(calls.lastExtractOptions.jobId, "job-valid-local-pdf");
+  assert.equal(calls.lastExtractOptions.sourceId, matchingPackage.document.sourceId);
+  assert.equal(calls.lastExtractOptions.documentId, matchingPackage.id);
+  assert.equal(calls.lastExtractOptions.sha256, actualSha);
+  assert.equal(calls.lastExtractOptions.pageCount, matchingPackage.document.pageCount);
 });
