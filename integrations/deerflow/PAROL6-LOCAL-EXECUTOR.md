@@ -38,6 +38,19 @@ A custom intake store must resolve the already-held user-supplied file from a pr
 
 The executor does not download the source PDF, grant DOWNLOAD or PUBLIC_DISPLAY, perform OCR, approve claims, mutate the catalog, or publish content.
 
+## Pinned DeerFlow AIO API findings (v2.2.0)
+
+The pinned upstream source has now been inspected directly:
+
+- `ensure_sandbox_initialized_async(runtime)` is the supported async tool entry point. It checks the sandbox execution authorization, resolves the authenticated user and thread from the DeerFlow runtime, and uses the provider's identity-scoped lookup/acquisition path.
+- `AioSandboxProvider.acquire_async(thread_id, user_id=...)` and `get_scoped(sandbox_id, thread_id=..., user_id=...)` enforce the provider's user/thread identity mapping. Do not create a second provider instance in the Node worker or reuse a sandbox ID without this identity scope.
+- The sandbox interface provides `update_file(path, content: bytes)` for binary PDF transfer, `execute_command(command, timeout=...)` for in-container extraction, and `download_file(path, max_bytes=...)` for bounded text retrieval. The AIO implementation uses the binary file API for `update_file` and enforces a maximum download size for `download_file`.
+- The sandbox's `execute_command` returns output text rather than a structured process result. A production adapter must use an explicit, unambiguous exit-status protocol and must treat missing/ambiguous status as failure. It must also verify the pinned sandbox image contains the required Poppler executable; do not assume that from the Python interface.
+
+**Important boundary discovered:** these sandbox helpers are Python APIs tied to DeerFlow's `ToolRuntime`, not a callable Node API. The existing Node `extractPdfText` callback cannot directly invoke them. Therefore the next implementation must provide a trusted, authenticated Gateway-side adapter (or a DeerFlow-native tool invoked through an authenticated internal transport) that receives only the job-scoped request and obtains user/thread identity from trusted server context. It must not accept caller-supplied user IDs, start a second provider in the Node worker, expose the Docker socket, or fall back to host `spawn`.
+
+The adapter must preserve the current boundaries: upload only the already-staged PDF, re-check PROCESS immediately before execution, use the per-user/thread AIO sandbox, keep the sandbox egress isolated, enforce PDF/text/time limits, return only bounded extraction output plus a receipt, and clean temporary files on success, failure, timeout, and cancellation. Until that Gateway-side transport exists and is tested against the pinned runtime, the injected callback remains intentionally unbound.
+
 ## Current limitation
 
 This is source-level integration code with injectable intake and extraction boundaries. The Node-side factory now requires a DeerFlow AIO sandbox-backed text extractor and will not silently fall back to executing Poppler in the Gateway process. That AIO adapter has not yet been implemented or bound to a live Gateway, and the system has not been installed in a dedicated Linux VM or run against the original PAROL6 PDF in this session. CI tests can verify the contracts and fail-closed behavior, but cannot substitute for that real-document pilot.
