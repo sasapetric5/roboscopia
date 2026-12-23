@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-engine.mjs";
-import { runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
+import { compareCandidateToPackageClaim, runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
 import { buildParol6PdfReproducibilityReport } from "../scripts/parol6-pdf-reproducibility.mjs";
 
 const NOW = "2026-12-04T10:00:00.000Z";
@@ -85,6 +85,32 @@ function acquisitionReceipt(evidencePackage, extractionReport) {
     extraction: extractionReport,
   };
 }
+
+test("resolves exact compound candidate facts against their package claim", async () => {
+  const { evidencePackage } = await fixtures();
+  const materialClaim = evidencePackage.extraction.claims.find((item) => item.field === "Material");
+  const material = {
+    field: "material",
+    extractedValue: "3D-printed PETG, steel shafts and bearings",
+  };
+  assert.equal(compareCandidateToPackageClaim(material, materialClaim).status, "supported");
+
+  const rangeClaim = evidencePackage.extraction.claims.find((item) => item.field === "Joint ranges");
+  const jointRange = { field: "joint_ranges", extractedValue: "194.8° (±97.4°)" };
+  assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim).status, "supported");
+});
+
+test("does not infer joint-speed values absent from the registered package claim", async () => {
+  const { evidencePackage } = await fixtures();
+  const speedClaim = evidencePackage.extraction.claims.find((item) => item.field === "Speed limits");
+  const jointSpeed = {
+    field: "joint_speed_limits",
+    extractedValue: "132 °/s (15000 steps/s) | 395 °/s² | 57 °/s (6500 steps/s)",
+  };
+  const result = compareCandidateToPackageClaim(jointSpeed, speedClaim);
+  assert.equal(result.status, "not_fully_supported");
+  assert.equal(result.reasonCode, "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED");
+});
 
 test("runs PAROL6 package through extraction, scoped rights, matching and read-only review queue", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
