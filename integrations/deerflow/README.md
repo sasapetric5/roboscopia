@@ -40,13 +40,15 @@ A PAROL6 submission must enter the existing workflow. That workflow and its exis
 
 The example YAML selects DeerFlow's existing Docker AIO sandbox and sets network mode to `isolated`. This is the preferred first PAROL6 processing profile because processing an already-authorized local document does not require outbound sandbox access.
 
-DeerFlow v2.2.0 documents restricted Docker sandbox networking as requiring the local Docker backend and Docker Engine 28 or newer. Verify the installed daemon before enabling this profile. Do not switch to `open` as a workaround. If later research tasks need network access, design a separate narrowly scoped allowlist profile and test it independently.
+DeerFlow v2.2.0 documents restricted Docker sandbox networking as requiring the local Docker backend and Docker Engine 28 or newer. `isolated` denies all sandbox egress; do not switch to `open` as a workaround. If later research tasks need network access, design a separate narrowly scoped `allowlist` profile and test it independently.
+
+**Critical Docker trust boundary:** pure Docker AIO mode requires the Gateway to control the Docker daemon (the Compose DooD overlay mounts the Docker socket). Access to that socket is effectively root-equivalent on that Docker host. The first pilot must therefore run the complete DeerFlow stack and its dedicated Docker daemon inside a disposable, single-tenant Linux VM. Never point it at a shared workstation or Roboscopia production Docker daemon. Treat the Gateway as privileged within that VM, even though the agent's commands run in isolated sandbox containers.
 
 Additional runtime requirements:
 
-- Keep the Gateway bound to loopback and behind authentication; do not expose the unauthenticated sandbox API publicly.
-- Do not enable host bash, Docker socket mounts, broad host mounts, or arbitrary MCP servers.
-- Do not mount Roboscopia's canonical data writable into an agent sandbox.
+- Keep the Gateway bound to loopback and behind authentication; do not expose the Gateway or sandbox control API publicly.
+- Do not enable host bash, broad host mounts, or arbitrary MCP servers.
+- Do not mount Roboscopia's canonical data, credentials, or production files into the VM or agent sandbox. Use the narrow bridge API only.
 - Keep provider credentials out of prompts, source files, and sandbox environment unless separately approved and narrowly scoped.
 - Use a fresh disposable DeerFlow thread for untrusted document processing.
 - No provider key, external paid service, production endpoint, or production deployment is configured by this change.
