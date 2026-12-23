@@ -114,7 +114,7 @@ test("resolves exact compound candidate facts against their package claim", asyn
   };
   assert.equal(compareCandidateToPackageClaim(alteredRange, rangeClaim, {
     pages: [{ page: 54, text: "Joint 1 194.9° (±97.4°). The exact limits are on Joint limits and directions." }],
-  }).reasonCode, "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH");
+  }).reasonCode, "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH");
 });
 
 test("does not infer joint-speed values absent from the registered package claim", async () => {
@@ -154,7 +154,7 @@ test("accepts speed table detail only when the exact row, label and page are reg
   assert.equal(compareCandidateToPackageClaim(candidate, speedClaim, document).status, "supported");
 
   const altered = { ...candidate, extractedValue: row.value.replace("395", "396") };
-  assert.equal(compareCandidateToPackageClaim(altered, speedClaim, document).reasonCode, "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH");
+  assert.equal(compareCandidateToPackageClaim(altered, speedClaim, document).reasonCode, "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH");
 
   const wrongPage = { ...candidate, evidenceLocator: { page: 55, line: 8 } };
   assert.equal(compareCandidateToPackageClaim(wrongPage, speedClaim, document).reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
