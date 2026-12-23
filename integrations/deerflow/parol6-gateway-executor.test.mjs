@@ -102,6 +102,12 @@ test("Gateway executor uses trusted owner, deterministic thread, idempotent run 
   assert.match(runBody.input.messages[0].content, new RegExp(expected.jobId));
   assert.equal(runBody.input.messages[0].content.includes("PDF page one"), false);
   assert.equal(runRequest.init.redirect, "error");
+
+  await f.run();
+  const retryThreadBody = JSON.parse(f.calls[2].init.body);
+  const retryRun = f.calls[3];
+  assert.equal(retryThreadBody.thread_id, threadBody.thread_id);
+  assert.equal(retryRun.init.headers["Idempotency-Key"], runRequest.init.headers["Idempotency-Key"]);
 });
 
 test("Gateway executor rejects a resolver record that does not match the registered document", async () => {
