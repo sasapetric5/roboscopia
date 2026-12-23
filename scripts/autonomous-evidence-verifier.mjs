@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const normalize = (value) => String(value ?? "").normalize("NFKC")
-  .replace(/[\\u00a0\\u2007\\u202f]/g, " ")
+  .replace(/[\u00a0\u2007\u202f]/g, " ")
   .replace(/[–—−]/g, "-")
   .replace(/[×]/g, "x")
   .replace(/[|]/g, " ")
-  .replace(/\\s+/g, " ").trim().toLowerCase();
+  .replace(/\s+/g, " ").trim().toLowerCase();
 const tokens = (value) => normalize(value).match(/[a-z0-9]+(?:[./][a-z0-9]+)*/g) ?? [];
 
 function pageTextFor(document, page) {
@@ -21,7 +21,7 @@ function pageTextFor(document, page) {
 
 function anchoredContext(text, line) {
   if (!Number.isInteger(line) || line < 1) return null;
-  const lines = String(text ?? "").split(/\\r?\\n/);
+  const lines = String(text ?? "").split(/\r?\n/);
   if (line > lines.length) return null;
   // pdftotext -layout may wrap a table label or value onto the next physical line.
   // The registered line is the anchor; only that line and its immediate continuation
