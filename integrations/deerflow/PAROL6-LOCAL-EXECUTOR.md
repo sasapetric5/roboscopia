@@ -108,6 +108,8 @@ const deerFlowPdfExtractor = createDeerFlowGatewayPdfExtractor({
     return {
       jobId: job.job.jobId,
       userId: job.job.userId,
+      workflowId: job.job.workflowId,
+      status: job.job.status,
       sourceId: job.job.sourceId,
       documentId: evidencePackage.id,
       sha256: evidencePackage.document.sha256,
