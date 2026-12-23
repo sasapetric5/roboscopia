@@ -907,18 +907,28 @@ export class RoboscopiaSpiderLedgerDO {
         !Number.isSafeInteger(input.now) || input.now < 0 ||
         Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PAROL6_STEP_RESULT");
     const value = input.result;
-    const resultKeys = ["status", "summary", "evidenceRefs", "reasonCode"];
+    const resultKeys = ["status", "summary", "evidenceRefs", "reasonCode", "artifactRef"];
+    const artifact = value.artifactRef;
+    const artifactValid = artifact === undefined || (plain(artifact) &&
+      Object.keys(artifact).length === 4 && Object.keys(artifact).every(key =>
+        ["key", "sha256", "contentType", "byteSize"].includes(key)) &&
+      /^[a-f0-9]{64}$/.test(artifact.sha256 || "") &&
+      artifact.key === "parol6/" + input.jobId + "/" + input.step + "/" + artifact.sha256 + ".json" &&
+      artifact.contentType === "application/json" && Number.isSafeInteger(artifact.byteSize) &&
+      artifact.byteSize >= 2 && artifact.byteSize <= 1_048_576);
     if (Object.keys(value).some(key => !resultKeys.includes(key)) ||
         !["passed", "needs_verification", "quarantine", "failed"].includes(value.status) ||
         (value.summary !== undefined && (typeof value.summary !== "string" || value.summary.length > 500)) ||
         (value.evidenceRefs !== undefined && (!Array.isArray(value.evidenceRefs) ||
           value.evidenceRefs.length > 30 || value.evidenceRefs.some(ref => typeof ref !== "string" || ref.length > 200))) ||
-        (value.reasonCode !== undefined && (typeof value.reasonCode !== "string" || !/^[A-Z0-9_]{2,80}$/.test(value.reasonCode)))) {
+        (value.reasonCode !== undefined && (typeof value.reasonCode !== "string" || !/^[A-Z0-9_]{2,80}$/.test(value.reasonCode))) ||
+        !artifactValid) {
       return fail("INVALID_PAROL6_STEP_RESULT_VALUE");
     }
     const normalized = {
       status: value.status, summary: value.summary || "",
       evidenceRefs: value.evidenceRefs || [],
+      ...(value.artifactRef ? { artifactRef: value.artifactRef } : {}),
       ...(value.reasonCode ? { reasonCode: value.reasonCode } : {}),
     };
     const result = await this.ctx.storage.transaction(async txn => {
