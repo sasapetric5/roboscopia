@@ -158,3 +158,32 @@ test("step ordering and uncertain rights stop fail-closed without running review
   assert.equal(retry.body.claimed, false);
   assert.equal(retry.body.terminal, true);
 });
+
+test("unresolved result at research or evidence stage stops all later stages", async t => {
+  for (const step of ["research", "evidence"]) {
+    await t.test(step, async () => {
+      const { post } = fixture();
+      await create(post);
+      const claim = await post("/job/parol6-claim", { jobId: identity.jobId, now: 200 });
+      if (step === "evidence") {
+        for (const prior of ["research", "extraction"]) {
+          const saved = await post("/job/parol6-step-result", {
+            jobId: identity.jobId, claimVersion: claim.body.claimVersion,
+            step: prior, result: { status: "passed" }, now: 201,
+          });
+          assert.equal(saved.body.ok, true);
+        }
+      }
+      const held = await post("/job/parol6-step-result", {
+        jobId: identity.jobId, claimVersion: claim.body.claimVersion, step,
+        result: { status: "needs_verification", reasonCode: "EVIDENCE_UNRESOLVED" }, now: 202,
+      });
+      assert.equal(held.body.state.status, "needs_review");
+      assert.equal(held.body.state.currentStep, null);
+      assert.equal(held.body.state.completedSteps.includes("rights"), false);
+      const retry = await post("/job/parol6-claim", { jobId: identity.jobId, now: 203 });
+      assert.equal(retry.body.claimed, false);
+      assert.equal(retry.body.terminal, true);
+    });
+  }
+});
