@@ -20,6 +20,23 @@ function pagesFromLocator(locator) {
   return pages;
 }
 
+const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
+  .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
+  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g)
+  ?.filter((token) => !new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by"]).has(token)) ?? [];
+
+function compareCandidateToPackageClaim(candidate, packageClaim) {
+  const expectedText = [packageClaim?.value, packageClaim?.qualifier].filter(Boolean).join(" ");
+  const expected = new Set(semanticTokens(expectedText));
+  const actual = semanticTokens(candidate?.extractedValue);
+  if (!actual.length || !expected.size) return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
+  const missingTokens = [...new Set(actual.filter((token) => !expected.has(token)))];
+  if (missingTokens.length) {
+    return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_CONTENT_NOT_COVERED", missingTokens };
+  }
+  return { status: "supported", reasonCode: null, missingTokens: [] };
+}
+
 function toMatchingClaims(evidencePackage) {
   const claims = [];
   for (const [index, item] of evidencePackage.extraction.claims.entries()) {
@@ -173,7 +190,21 @@ export function runParol6EvidencePipeline({
         configurationId: linkedClaim.configurationId,
       },
     });
-    return { ...linkage, ...verification };
+    const packageClaim = evidencePackage.extraction.claims[linkedClaim.packageClaimIndex];
+    const packageClaimComparison = compareCandidateToPackageClaim(candidate, packageClaim);
+    return {
+      ...linkage,
+      ...verification,
+      packageClaimComparison,
+      packageClaimSupported: packageClaimComparison.status === "supported",
+      // Source-page verification and package-claim semantic coverage are separate gates.
+      status: verification.status === "verified" && packageClaimComparison.status !== "supported"
+        ? "insufficient_evidence"
+        : verification.status,
+      reasonCodes: verification.status === "verified" && packageClaimComparison.status !== "supported"
+        ? [...verification.reasonCodes, packageClaimComparison.reasonCode]
+        : verification.reasonCodes,
+    };
   });
   const sourcePageVerificationSummary = {
     total: sourcePageVerification.length,
