@@ -32,14 +32,14 @@ function createProcessCapability(decision, expected, ownerUserId, threadId, secr
       decision.operation !== "PROCESS" || decision.sourceId !== expected.sourceId ||
       decision.evidence?.sourceId !== expected.sourceId ||
       decision.evidence?.documentId !== expected.documentId ||
-      !ID.test(decision.grantId || "") ||
+      !ID.test(decision.decisionId || "") ||
       !Number.isSafeInteger(decision.evaluatedAt) || decision.evaluatedAt < 0 ||
       !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
       decision.evaluatedAt > nowSeconds + 5 || nowSeconds - decision.evaluatedAt > 60) {
     fail("PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED");
   }
   const payload = {
-    schemaVersion: "1.0.0",
+    schemaVersion: "1.1.0",
     operation: "PROCESS",
     status: "APPROVED",
     jobId: expected.jobId,
@@ -48,7 +48,7 @@ function createProcessCapability(decision, expected, ownerUserId, threadId, secr
     sha256: expected.sha256.toLowerCase(),
     ownerUserId,
     deerflowThreadId: threadId,
-    grantId: decision.grantId,
+    decisionId: decision.decisionId,
     evaluatedAt: decision.evaluatedAt,
     issuedAt: nowSeconds,
     expiresAt: nowSeconds + ttlSeconds,
