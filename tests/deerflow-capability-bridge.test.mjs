@@ -116,6 +116,21 @@ test("invalid entity types, IDs, and extra input keys are rejected", async () =>
   assert.equal(deps.calls.length, 0);
 });
 
+test("PAROL6 submission forwards a stable idempotency key scoped by request and principal", async () => {
+  const deps = services();
+  const bridge = createDeerFlowCapabilityBridge(deps.value);
+  const item = request("parol6.submit", { jobId: "job-1", sourceId: "source-1" }, "retry-key-77");
+  const first = await bridge.handle(item, { principal });
+  const retry = await bridge.handle(item, { principal });
+  assert.equal(first.ok, true);
+  assert.equal(retry.ok, true);
+  const submits = deps.calls.filter(([name]) => name === "submit");
+  assert.equal(submits.length, 2);
+  assert.equal(submits[0][1].idempotencyKey, "retry-key-77");
+  assert.equal(submits[1][1].idempotencyKey, "retry-key-77");
+  assert.deepEqual(submits[0][1].principal, submits[1][1].principal);
+});
+
 test("PAROL6 submission rejects unsafe claims of mutation, approval, rights, or publication", async () => {
   for (const unsafe of [
     { ok: true, catalogMutated: true },
