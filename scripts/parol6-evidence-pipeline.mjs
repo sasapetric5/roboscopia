@@ -70,7 +70,12 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
     }
   } else {
     const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
-    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token)));
+    // Numeric tokens explicitly present in a registered qualifier (for example,
+    // "axis of joint 1") are contextual, not additional measured values. Their
+    // presence is independently verified at the qualifier's registered PDF page.
+    const qualifierNumbers = new Set((packageClaim?.qualifierEvidence ?? [])
+      .flatMap((item) => semanticTokens(item.requiredText).filter((token) => /^\d/.test(token))));
+    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token) && !qualifierNumbers.has(token)));
     const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
     if (missingNumbers.length && candidate.field !== "joint_ranges") {
       return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
