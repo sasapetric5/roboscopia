@@ -75,12 +75,14 @@ export function createParol6WorkflowRunner({ handlers, registry, now = () => Dat
         await registry.transition({ jobId, status: "failed", now: now(), outcome: { code: result.reasonCode || "STEP_FAILED", summary: step }, completedStep: step });
         return { ok: false, code: "STEP_FAILED", failedStep: step, results };
       }
-      if (result.status === "quarantine") {
-        await registry.transition({ jobId, status: "needs_review", now: now(), outcome: { code: result.reasonCode || "QUARANTINED", summary: step }, completedStep: step });
-        return { ok: true, status: "needs_review", results };
-      }
-      if (step === "rights" && result.status !== "passed") {
-        await registry.transition({ jobId, status: "needs_review", now: now(), outcome: { code: result.reasonCode || "RIGHTS_NOT_CLEARED", summary: "rights" }, completedStep: step });
+      if (result.status !== "passed") {
+        // Every stage is fail-closed. Unresolved research, extraction, evidence,
+        // rights, or review must never be treated as success or advance the workflow.
+        const code = result.reasonCode || (result.status === "quarantine" ? "QUARANTINED" : "VERIFICATION_REQUIRED");
+        await registry.transition({
+          jobId, status: "needs_review", now: now(),
+          outcome: { code, summary: step }, completedStep: step,
+        });
         return { ok: true, status: "needs_review", results };
       }
       const progress = await registry.transition({
