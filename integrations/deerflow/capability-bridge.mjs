@@ -91,7 +91,7 @@ function success(requestId, data) {
 }
 
 function scopedIdempotencyKey(principal, requestId) {
-  // The underlying PAROL6 registry has a global idempotency namespace.
+  // The durable PAROL6 idempotency index has a global namespace.
   // Hash the trusted tenant/thread identity with the caller request ID so
   // identical request IDs from different users or threads cannot collide.
   const scope = JSON.stringify([principal.userId, principal.threadId, requestId]);
@@ -214,8 +214,8 @@ export function createDeerFlowCapabilityBridge({ catalog, sources, evidence, par
             data = await parol6.submit({
               jobId: input.jobId,
               sourceId: input.sourceId,
-              // Parol6JobRegistry persists this deterministic, tenant-scoped
-              // key transactionally and returns the original job on retries.
+              // The durable global idempotency index reserves this deterministic,
+              // tenant-scoped key before any per-job record or queue delivery.
               idempotencyKey: scopedIdempotencyKey(principal, requestCopy.requestId),
               principal: scopedPrincipal,
             });
