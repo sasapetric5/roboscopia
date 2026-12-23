@@ -96,10 +96,25 @@ test("resolves exact compound candidate facts against their package claim", asyn
   assert.equal(compareCandidateToPackageClaim(material, materialClaim).status, "supported");
 
   const rangeClaim = evidencePackage.extraction.claims.find((item) => item.field === "Joint ranges");
-  const jointRange = { field: "joint_ranges", extractedValue: "194.8° (±97.4°)" };
-  assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim, {
-    pages: [{ page: 54, text: "The exact limits are on Joint limits and directions." }],
-  }).status, "supported");
+  for (const row of rangeClaim.tableRows) {
+    const jointRange = {
+      field: "joint_ranges",
+      fieldLabel: row.label,
+      extractedValue: row.value,
+      evidenceLocator: { page: row.page, line: 1 },
+    };
+    const document = { pages: [{ page: 54, text: `${row.label} ${row.value}. The exact limits are on Joint limits and directions.` }] };
+    assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim, document).status, "supported");
+  }
+  const alteredRange = {
+    field: "joint_ranges",
+    fieldLabel: "Joint 1",
+    extractedValue: "194.9° (±97.4°)",
+    evidenceLocator: { page: 54, line: 1 },
+  };
+  assert.equal(compareCandidateToPackageClaim(alteredRange, rangeClaim, {
+    pages: [{ page: 54, text: "Joint 1 194.9° (±97.4°). The exact limits are on Joint limits and directions." }],
+  }).reasonCode, "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH");
 });
 
 test("does not infer joint-speed values absent from the registered package claim", async () => {
