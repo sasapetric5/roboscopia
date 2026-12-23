@@ -4,26 +4,19 @@ The staging adapter in `parol6-local-pdf-executor.mjs` is the Node/Linux boundar
 
 ## Binding
 
-Create the executor inside the dedicated, single-tenant Linux VM and pass it as `extractAndAcquire` to `createParol6StageHandlers`:
+Inside the dedicated, single-tenant Linux VM, use the composed factory:
 
 ```js
-const extractAndAcquire = createParol6LocalPdfExecutor({
-  evidencePackage,
-  db,
-  canonicalSource,
-  intakeStore,
-});
-
-const handlers = createParol6StageHandlers({
+const handlers = createParol6LinuxStageHandlers({
   evidencePackage,
   db,
   canonicalSource,
   artifactStore,
-  extractAndAcquire,
+  intakeStore,
 });
 ```
 
-The `intakeStore` is a trusted VM-local dependency and must implement only:
+The factory binds `createParol6LocalPdfExecutor` directly to the fixed PAROL6 stage handlers. The `intakeStore` is a trusted VM-local dependency and must implement only:
 
 ```js
 readLocalPdf({ jobId, sourceId, signal }) -> Promise<{ bytes: Uint8Array, fileName: string }>
