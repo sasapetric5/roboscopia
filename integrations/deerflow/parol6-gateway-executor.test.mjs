@@ -52,17 +52,17 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = 1798050000 } = {}) {
+function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = () => 1798050000 } = {}) {
   const calls = [];
   const extractor = createDeerFlowGatewayPdfExtractor({
     gatewayUrl: "http://gateway.internal:2026",
     internalToken: "x".repeat(48),
     processCapabilitySecret: "p".repeat(48),
     assistantId: "roboscopia-parol6-extractor",
-    nowSeconds: () => nowSeconds,
+    nowSeconds,
     assertProcess: assertProcess || (async ({ sourceId }) => ({
       ok: true, sourceId, operation: "PROCESS", grantId: "parol6-grant-1",
-      evaluatedAt: nowSeconds,
+      evaluatedAt: nowSeconds(),
     })),
     resolveJob: async jobId => {
       assert.equal(jobId, expected.jobId);
@@ -99,7 +99,8 @@ function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, n
 }
 
 test("Gateway executor uses trusted owner, deterministic thread, idempotent run and exact tool result", async () => {
-  const f = fixture();
+  let clock = 1798050000;
+  const f = fixture({ nowSeconds: () => clock++ });
   const result = await f.run();
   assert.match(result, /^\[PAGE 1\]\nPAROL6 page one\n\[PAGE 2\]\nPAROL6 page two$/);
   assert.equal(f.calls.length, 2);
@@ -136,6 +137,8 @@ test("Gateway executor uses trusted owner, deterministic thread, idempotent run 
   const retryRun = f.calls[3];
   assert.equal(retryThreadBody.thread_id, threadBody.thread_id);
   assert.equal(retryRun.init.headers["Idempotency-Key"], runRequest.init.headers["Idempotency-Key"]);
+  const retryCapability = JSON.parse(retryRun.init.body).config.context.roboscopia_process_capability;
+  assert.notEqual(retryCapability.payload.issuedAt, capability.payload.issuedAt);
 });
 
 test("Gateway executor rejects a resolver record that does not match the registered document", async () => {
