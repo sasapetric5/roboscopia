@@ -49,6 +49,39 @@ test("quarantine result stops later stages", async () => {
   assert.equal(reviewCalled,false);
 });
 
+test("needs_verification at every stage stops later stages and never completes", async () => {
+  for (let index = 0; index < PAROL6_STEPS.length; index++) {
+    const blockedStep = PAROL6_STEPS[index];
+    const called = [];
+    const handlers = Object.fromEntries(PAROL6_STEPS.map(step => [step, async () => {
+      called.push(step);
+      return step === blockedStep
+        ? { status: "needs_verification", reasonCode: "UNRESOLVED_" + step.toUpperCase() }
+        : { status: "passed" };
+    }]));
+    const { registry, runner } = await setup(handlers);
+    const result = await runner({ jobId: "job-1", sourceId: "source-1" });
+    assert.equal(result.status, "needs_review", blockedStep);
+    assert.deepEqual(called, PAROL6_STEPS.slice(0, index + 1), blockedStep);
+    assert.equal((await registry.get("job-1")).job.status, "needs_review", blockedStep);
+  }
+});
+
+test("unresolved extraction and evidence cannot advance into rights or review", async () => {
+  for (const blockedStep of ["extraction", "evidence"]) {
+    const called = [];
+    const handlers = Object.fromEntries(PAROL6_STEPS.map(step => [step, async () => {
+      called.push(step);
+      return step === blockedStep ? { status: "needs_verification" } : { status: "passed" };
+    }]));
+    const { runner } = await setup(handlers);
+    const result = await runner({ jobId: "job-1", sourceId: "source-1" });
+    assert.equal(result.status, "needs_review");
+    assert.equal(called.includes("rights"), false);
+    assert.equal(called.includes("review"), false);
+  }
+});
+
 test("invalid handler output and timeout fail closed", async () => {
   const invalid={...passing,evidence:async()=>({status:"passed",summary:"x".repeat(501)})};
   const a=await setup(invalid);
