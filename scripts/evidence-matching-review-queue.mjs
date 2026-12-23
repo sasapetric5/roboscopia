@@ -14,6 +14,7 @@ const PRIORITY_BY_STATUS = {
   possible_stale_evidence: "medium",
   value_match_unverified: "medium",
   candidate_review: "medium",
+  autonomously_verified: "low",
 };
 
 const REASON_BY_STATUS = {
@@ -32,6 +33,7 @@ const REASON_BY_STATUS = {
   value_match_unverified: "Values match, but evidence has not been independently approved.",
   non_scalar_review: "Evidence contains a range, condition or compound value requiring interpretation.",
   candidate_review: "Candidate requires manual review.",
+  autonomously_verified: "Exact source-page and package-claim checks passed automatically.",
 };
  
 function reviewReason(match) {
@@ -65,8 +67,14 @@ function validateReport(report) {
         typeof match.status !== "string" || !match.status.trim()) {
       throw new Error(`Matching report item ${index} has an incomplete identity or status.`);
     }
-    if (match.reviewRequired !== true || match.catalogMutationAllowed !== false) {
-      throw new Error(`Matching report item ${match.matchId} violates the human-review or catalog-safety policy.`);
+    const autonomousResolution = match.status === "autonomously_verified" &&
+      match.reviewRequired === false &&
+      match.autonomousVerification?.status === "verified" &&
+      match.autonomousVerification?.packageClaimSupported === true &&
+      match.autonomousVerification?.automaticApproval === false &&
+      match.autonomousVerification?.catalogMutationAllowed === false;
+    if ((!autonomousResolution && match.reviewRequired !== true) || match.catalogMutationAllowed !== false) {
+      throw new Error(`Matching report item ${match.matchId} violates the automated-resolution or catalog-safety policy.`);
     }
     if (match.humanReview !== null && match.humanReview !== undefined) {
       const review = match.humanReview;
@@ -107,11 +115,12 @@ export function buildEvidenceMatchingReviewQueue(matchingReport) {
         evidenceLocator: match.evidence.evidenceLocator ?? null,
       } : null,
       priority: PRIORITY_BY_STATUS[match.status] ?? "high",
-      status: reviewed ? "resolved" : "open",
+      status: reviewed || match.status === "autonomously_verified" ? "resolved" : "open",
+      resolution: match.status === "autonomously_verified" ? "automated_evidence_verification" : reviewed ? "human_exception_review" : "pending_exception",
       claim: match.catalog ?? null,
       evidence: match.evidence ?? null,
       humanReview: match.humanReview ?? null,
-      reviewRequired: true,
+      reviewRequired: match.reviewRequired,
       catalogMutationAllowed: false,
     };
   });
@@ -119,6 +128,7 @@ export function buildEvidenceMatchingReviewQueue(matchingReport) {
     total: items.length,
     open: items.filter((item) => item.status === "open").length,
     resolved: items.filter((item) => item.status === "resolved").length,
+    automaticallyResolved: items.filter((item) => item.resolution === "automated_evidence_verification").length,
     highPriority: items.filter((item) => item.priority === "high").length,
     mediumPriority: items.filter((item) => item.priority === "medium").length,
   };
@@ -130,7 +140,8 @@ export function buildEvidenceMatchingReviewQueue(matchingReport) {
     items,
     policy: {
       sourceMatchingReportReadOnly: true,
-      humanReviewRequired: true,
+      humanReviewRequired: counts.open > 0,
+      humanReviewOnlyForUnresolvedExceptions: true,
       automaticApproval: false,
       catalogMutated: false,
       catalogMutationAllowed: false,
