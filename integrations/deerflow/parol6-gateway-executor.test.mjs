@@ -127,7 +127,20 @@ test("Gateway executor rejects missing run end and mismatched extraction identit
   const noEnd = fixture({ sse: toolStream({ end: false }) });
   await assert.rejects(noEnd.run(), /DEERFLOW_AGENT_RUN_END_MISSING/);
 
-  const badContent = toolStream({ content: toolStream().replace(expected.sha256, "b".repeat(64)) });
+  const badToolContent = [
+    "status=extracted",
+    "job_id=" + expected.jobId,
+    "source_id=" + expected.sourceId,
+    "document_id=" + expected.documentId,
+    "sha256=" + "b".repeat(64),
+    "pages=2",
+    "---BEGIN_PAGE_NUMBERED_TEXT---",
+    "[PAGE 1]",
+    "PAROL6 page one",
+    "[PAGE 2]",
+    "PAROL6 page two",
+  ].join("\n");
+  const badContent = toolStream({ content: badToolContent });
   const badIdentity = fixture({ sse: badContent });
   await assert.rejects(badIdentity.run(), /DEERFLOW_PAROL6_TOOL_RESULT_IDENTITY_MISMATCH/);
 });
