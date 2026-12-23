@@ -168,7 +168,6 @@ export function runParol6EvidencePipeline({
   const claims = toMatchingClaims(evidencePackage);
   const sourceReport = { claims };
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
-  const reviewQueue = buildEvidenceMatchingReviewQueue(matchingReport);
 
   // Resolve each matching result back to its exact extraction candidate and
   // normalized Evidence Package claim before verifying the candidate's PDF page.
@@ -230,6 +229,31 @@ export function runParol6EvidencePipeline({
     insufficientEvidence: sourcePageVerification.filter((item) => item.status === "insufficient_evidence").length,
     unlinked: sourcePageVerification.filter((item) => !item.claimLinked).length,
   };
+
+  // Close routine claim-by-claim review only when BOTH independent automated
+  // gates pass: exact source-page verification and package-claim coverage.
+  // This is a factual evidence resolution, never catalog approval/publication.
+  const verificationByMatchId = new Map(sourcePageVerification.map((item) => [item.matchId, item]));
+  matchingReport.matches = matchingReport.matches.map((match) => {
+    const verification = verificationByMatchId.get(match.matchId);
+    const independentlyVerified = verification?.status === "verified" &&
+      verification.packageClaimSupported === true;
+    return {
+      ...match,
+      preVerificationStatus: match.status,
+      autonomousVerification: verification ?? null,
+      status: independentlyVerified ? "autonomously_verified" : match.status,
+      reviewRequired: !independentlyVerified,
+      catalogMutationAllowed: false,
+    };
+  });
+  matchingReport.counts.autonomouslyVerified = matchingReport.matches.filter(
+    (match) => match.status === "autonomously_verified",
+  ).length;
+  matchingReport.counts.exceptionReviewRequired = matchingReport.matches.filter(
+    (match) => match.reviewRequired === true,
+  ).length;
+  const reviewQueue = buildEvidenceMatchingReviewQueue(matchingReport);
 
   const claimCoverage = evidencePackage.extraction.claims.map((claim, index) => {
     const claimMatches = matchingReport.matches.filter((match) => match.catalog?.modelId === "parol6" &&
@@ -295,7 +319,9 @@ export function runParol6EvidencePipeline({
     policy: {
       pilotOnly: true,
       processingOnly: true,
-      humanReviewRequired: true,
+      humanReviewRequired: false,
+      humanReviewRequiredForUnresolvedExceptions: true,
+      routineClaimByClaimHumanReview: false,
       sourcePageVerificationPerformed: Boolean(document),
       sourcePageVerificationExceptions: sourcePageVerificationSummary.contradicted + sourcePageVerificationSummary.insufficientEvidence,
       automaticApproval: false,
