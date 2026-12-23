@@ -53,6 +53,20 @@ Additional runtime requirements:
 - Use a fresh disposable DeerFlow thread for untrusted document processing.
 - No provider key, external paid service, production endpoint, or production deployment is configured by this change.
 
+## PAROL6 service adapter requirements
+
+The existing `Parol6JobRegistry` provides durable idempotent creation and job-state reads, while `createParol6WorkflowRunner` executes the five trusted stages. They are separate modules; this PR does not claim that a complete queue dispatcher or DeerFlow service adapter already exists.
+
+Before enabling `parol6.submit`, the injected service must:
+1. validate the registered source and its PROCESS authorization through the existing Roboscopia gates;
+2. create the job through `Parol6JobRegistry.create`, passing the bridge-derived scoped idempotency key;
+3. durably dispatch the created job to the existing trusted PAROL6 runner without accepting agent-supplied handlers or code;
+4. return the same durable job for a retry and never create a second workflow run for the same scoped key.
+
+Before enabling `parol6.status`, the injected service must enforce ownership using the trusted principal. The current registry record does not itself persist a user/thread owner, so its raw `/job/get` interface must not be exposed directly to DeerFlow. The service must maintain an authenticated ownership mapping or use an equivalent per-tenant storage boundary. The bridge forwards the principal but cannot enforce ownership inside an injected service.
+
+These are explicit runtime integration gates, not capabilities proven by the current source-level bridge tests.
+
 ## Bridge trust contract
 
 The caller must supply an authenticated principal from the trusted transport. User identity and thread identity are not accepted from the request body. Every service receives that principal for tenant/thread scoping.
