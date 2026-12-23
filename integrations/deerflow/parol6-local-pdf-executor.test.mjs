@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import evidencePackage from "../../data/evidence-packages/source-robotics-parol6-release1-2026-a.json" with { type: "json" };
 import robots from "../../data/robots.json" with { type: "json" };
 import { createParol6LocalPdfExecutor } from "./parol6-local-pdf-executor.mjs";
