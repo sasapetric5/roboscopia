@@ -68,6 +68,7 @@ export function createParol6DeerFlowServices({
     }
     const created = await registry.create({
       jobId, idempotencyKey, workflowId: "parol6-document-v1", sourceId, createdAt,
+      principal: { authenticated: true, userId: principal.userId, threadId: principal.threadId },
     });
     if (!created?.ok || !created.job) return created || { ok: false, code: "JOB_CREATE_FAILED" };
 
