@@ -83,3 +83,8 @@ The bridge, service adapter, Durable Object lease/checkpoint methods, and queue 
 The Python intake manifest now carries a signed `ownerUserId`. The tool checks that identity against DeerFlow's server-authenticated `resolve_runtime_user_id(runtime)` before reading the file or acquiring a sandbox. The injected live Rights Engine callback remains mandatory and must re-evaluate PROCESS immediately before transfer.
 
 This adapter is a tested source-level transport boundary only. It is not yet configured against an installed Gateway, custom agent, private intake mount, live Registry/Rights Engine, or pinned AIO image. It is not routed from the Cloudflare queue consumer. No provider credentials, internal auth secret, paid service, production route, or deployment has been added.
+
+
+## Signed private intake writer (staging)
+
+`integrations/deerflow/python/roboscopia_parol6_intake.py` stages an already-held PDF into the Gateway host's private intake directory. It resolves job identity from trusted dependencies, rechecks PROCESS before writing, signs an owner-bound schema `2.0.0` manifest, and is idempotent only for an exact same-content retry. It never fetches URLs or grants DOWNLOAD. The live Registry/Rights Engine callbacks and VM-local intake service are still operator integration tasks; no original PDF has been processed.
