@@ -21,7 +21,7 @@ async function call(stub, path, input) {
   });
   let data;
   try { data = await response.json(); } catch { throw new Error("PAROL6_LEDGER_INVALID_RESPONSE"); }
-  if (!response.ok || data?.ok !== true) throw new Error(data?.code || "PAROL6_LEDGER_REQUEST_FAILED");
+  if (!response.ok || data?.ok !== true) throw Object.assign(new Error(data?.code || "PAROL6_LEDGER_REQUEST_FAILED"), { status: response.status });
   return data;
 }
 
@@ -140,7 +140,9 @@ export function createParol6CloudflareDispatcher({ env, sourceGate, now = () => 
           outcome: state.outcome, publicationPerformed: false,
           catalogMutated: false, automaticApproval: false,
         };
-      } catch { return { ok: false, code: "JOB_NOT_FOUND" }; }
+      } catch (error) {
+        return { ok: false, code: error?.status === 404 ? "JOB_NOT_FOUND" : "PAROL6_STATUS_UNAVAILABLE" };
+      }
     },
   });
 }
