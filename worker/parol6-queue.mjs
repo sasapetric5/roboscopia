@@ -83,6 +83,16 @@ function validMessage(body) {
     Object.keys(body).every(key => ["schemaVersion", "kind", "jobId", "sourceId", "workflowId", "idempotencyKey", "queuedAt"].includes(key));
 }
 
+async function withTimeout(promise, ms) {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("PAROL6_STEP_TIMEOUT")), ms); }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+
 function retry(message, delaySeconds = 30) {
   message.retry({ delaySeconds: Math.max(1, Math.min(900, delaySeconds)) });
 }
@@ -105,23 +115,7 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
       let stub;
       try {
         stub = ledger(env, body.jobId);
-        const initial = await call(stub, "/job/parol6-get", {
-          jobId: body.jobId,
-          userId: body.userId || "__queue_internal_owner_not_used__",
-          threadId: body.threadId || "__queue_internal_thread_not_used__",
-        }).catch(async error => {
-          // Queue envelopes intentionally contain no owner claims. Internal
-          // worker reads use the stored job identity via a dedicated endpoint.
-          if (error?.message === "PAROL6_JOB_NOT_FOUND") {
-            const response = await stub.fetch("https://roboscopia-ledger.internal/job/parol6-worker-get", {
-              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: body.jobId }),
-            });
-            const result = await response.json();
-            if (!response.ok || result?.ok !== true) throw new Error(result?.code || "PAROL6_JOB_NOT_FOUND");
-            return result;
-          }
-          throw error;
-        });
+        const initial = await call(stub, "/job/parol6-worker-get", { jobId: body.jobId });
         const state = initial.state;
         if (!state || state.sourceId !== body.sourceId || state.workflowId !== WORKFLOW_ID ||
             state.idempotencyKey !== body.idempotencyKey) { message.ack(); continue; }
@@ -143,13 +137,10 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
           await call(stub, "/job/parol6-heartbeat", { jobId: body.jobId, claimVersion, now: heartbeatAt });
           let result;
           try {
-            result = await Promise.race([
-              Promise.resolve().then(() => handlers[step]({
-                jobId: body.jobId, sourceId: body.sourceId, step,
-                priorResults: job.stepResults, signal: undefined,
-              })),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("PAROL6_STEP_TIMEOUT")), timeoutMs)),
-            ]);
+            result = await withTimeout(Promise.resolve().then(() => handlers[step]({
+              jobId: body.jobId, sourceId: body.sourceId, step,
+              priorResults: job.stepResults, signal: undefined,
+            })), timeoutMs);
           } catch {
             failed = true;
             break;
