@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import evidencePackage from "../../data/evidence-packages/source-robotics-parol6-release1-2026-a.json" with { type: "json" };
 import robots from "../../data/robots.json" with { type: "json" };
-import { createParol6StageHandlers } from "./parol6-stage-handlers.mjs";
+import { createParol6StageHandlers, createParol6LinuxStageHandlers } from "./parol6-stage-handlers.mjs";
 
 function memoryStore() {
   const values = new Map();
@@ -62,6 +62,33 @@ test("extraction handler verifies a persisted approved Research artifact and rec
   assert.equal(extractionCalls, 1);
 });
 
+test("Linux handler composition binds the local executor and rejects a PDF hash mismatch", async () => {
+  const store = memoryStore();
+  const bytes = Buffer.from("%PDF-1.7\nsynthetic-local-pdf\n", "utf8");
+  let intakeReads = 0;
+  let textExtractions = 0;
+  const handlers = createParol6LinuxStageHandlers({
+    evidencePackage, db: robots, canonicalSource, artifactStore: store,
+    intakeStore: {
+      async readLocalPdf() {
+        intakeReads++;
+        return { bytes, fileName: evidencePackage.document.localFileName };
+      },
+    },
+    extractPdfText: async () => {
+      textExtractions++;
+      return "must not be reached";
+    },
+  });
+  const research = await handlers.research({ jobId: "job-linux-adapter" });
+  assert.equal(research.status, "passed");
+  await assert.rejects(handlers.extraction({
+    jobId: "job-linux-adapter",
+    priorResults: [{ step: "research", artifactRef: research.artifactRef }],
+  }), /PAROL6_LOCAL_PDF_SHA256_MISMATCH/);
+  assert.equal(intakeReads, 1);
+  assert.equal(textExtractions, 0);
+});
 
 test("extraction handler discards a late result after its AbortSignal is cancelled", async () => {
   const store = memoryStore();
