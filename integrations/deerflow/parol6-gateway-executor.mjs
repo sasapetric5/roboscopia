@@ -241,7 +241,11 @@ export function createDeerFlowGatewayPdfExtractor({
     const controller = new AbortController();
     const abort = () => controller.abort();
     expected.signal?.addEventListener("abort", abort, { once: true });
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     const headers = {
       "Content-Type": "application/json",
       "Accept": "application/json, text/event-stream",
@@ -256,7 +260,8 @@ export function createDeerFlowGatewayPdfExtractor({
           signal: controller.signal, redirect: "error",
         });
       } catch {
-        fail(controller.signal.aborted ? "DEERFLOW_AGENT_RUN_ABORTED" : "DEERFLOW_GATEWAY_UNAVAILABLE");
+        fail(timedOut ? "DEERFLOW_GATEWAY_TIMEOUT" :
+          controller.signal.aborted ? "DEERFLOW_AGENT_RUN_ABORTED" : "DEERFLOW_GATEWAY_UNAVAILABLE");
       }
       return response;
     };
@@ -291,7 +296,15 @@ export function createDeerFlowGatewayPdfExtractor({
       if (!stream.ok) fail("DEERFLOW_AGENT_RUN_REJECTED");
       const contentType = stream.headers?.get?.("content-type") || "";
       if (!contentType.toLowerCase().includes("text/event-stream")) fail("DEERFLOW_AGENT_RUN_STREAM_TYPE_INVALID");
-      const toolContent = await consumeSse(stream, controller.signal);
+      let toolContent;
+      try {
+        toolContent = await consumeSse(stream, controller.signal);
+      } catch (error) {
+        if (controller.signal.aborted) {
+          fail(timedOut ? "DEERFLOW_GATEWAY_TIMEOUT" : "DEERFLOW_AGENT_RUN_ABORTED");
+        }
+        throw error;
+      }
       return parseToolResult(toolContent, expected);
     } finally {
       clearTimeout(timer);
