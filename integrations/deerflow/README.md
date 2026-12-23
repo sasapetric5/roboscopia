@@ -61,4 +61,4 @@ This module is not a network authentication system. Do not expose it directly as
 
 ## Verification status
 
-The contract and tests are source-level work. They do not prove that DeerFlow has been downloaded, installed, configured, or connected to a Linux/KVM host; nor do they prove PAROL6 end-to-end runtime behavior. Those require the complete pinned upstream checkout and an isolated Linux/Docker environment.
+The contract and tests are source-level work. They do not prove that DeerFlow has been downloaded, installed, configured, or connected to an isolated Linux/Docker host; nor do they prove PAROL6 end-to-end runtime behavior. Those require the complete pinned upstream checkout and an isolated runtime environment.
