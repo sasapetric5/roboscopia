@@ -188,3 +188,8 @@ The Gateway transport requires a live `assertProcess` dependency. The recommende
 
 The Python tool must be configured with `create_signed_process_assertion(capability_secret=...)`. DeerFlow's pinned Gateway maps run `config.context` into `ToolRuntime.context` and injects the current `thread_id`; the tool verifies the signed envelope against that thread and the authenticated runtime owner. No token is placed in the model prompt or checkpoint-persisted `configurable` values. Any mismatch, expired capability, revoked/denied live gate, or invalid signature stops before sandbox initialization.
 
+
+
+## Signed PROCESS capability verification
+
+The Gateway adapter now performs a fresh live PROCESS authorization check immediately before starting the DeerFlow run. It signs a short-lived (maximum 120 seconds) capability bound to the exact job, source, document ID, PDF SHA-256, owner, DeerFlow thread, grant ID, and evaluation timestamp. The Python tool independently verifies the HMAC, exact schema, all identity fields, operation=`PROCESS`, status=`APPROVED`, issue/expiry window, and freshness before it reads the intake PDF or initializes the sandbox. `DOWNLOAD` and `PUBLIC_DISPLAY` are not accepted by this capability. The manifest HMAC key and PROCESS capability HMAC key must be separate operator-managed secrets; neither belongs in Git. Unit tests cover tampering, cross-owner/thread/document substitution, operation/status substitution, missing context, stale/expired/future/overlong capability windows. This remains a cryptographic contract test; the secrets and live Rights Engine have not been installed in a DeerFlow VM.
