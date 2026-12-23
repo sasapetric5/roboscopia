@@ -46,7 +46,7 @@ class Parol6ToolContractTests(unittest.TestCase):
 
     def _write_manifest(self, *, status="APPROVED", signature_secret=b"m" * 32):
         payload = {
-            "schemaVersion": "1.0.0",
+            "schemaVersion": "2.0.0",
             "jobId": "job-123",
             "sourceId": "parol6-source",
             "documentId": "parol6-doc",
