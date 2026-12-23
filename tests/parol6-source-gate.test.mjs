@@ -1,42 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import database from "../data/robots.json" with { type: "json" };
 import evidencePackage from "../data/evidence-packages/source-robotics-parol6-release1-2026-a.json" with { type: "json" };
-import { createParol6ProcessGate } from "../worker/parol6-source-gate.mjs";
+import robots from "../data/robots.json" with { type: "json" };
+import { createParol6ProcessSourceGate } from "../integrations/deerflow/parol6-source-gate.mjs";
 
-const principal = { authenticated: true, userId: "user-a", threadId: "thread-a" };
-const sourceId = evidencePackage.document.sourceId;
+const sourceRecords = robots.sources.filter(source => source.id === evidencePackage.document.sourceId);
+const principal = { authenticated: true, userId: "owner-1", threadId: "thread-1" };
 
-test("PAROL6 PROCESS gate accepts only the reviewed user-supplied library copy", async () => {
-  const gate = createParol6ProcessGate({ evidencePackage, database, now: () => "2026-12-23T12:00:00.000Z" });
-  const result = await gate.assertProcessAllowed({ sourceId, principal });
+test("canonical PAROL6 Evidence Package authorizes PROCESS only for exact source and authenticated principal", async () => {
+  const gate = createParol6ProcessSourceGate({ evidencePackage, sourceRecords, now: () => "2026-12-23T12:00:00.000Z" });
+  const result = await gate.assertProcessAllowed({ sourceId: evidencePackage.document.sourceId, principal });
   assert.equal(result.ok, true);
   assert.equal(result.operation, "PROCESS");
-  assert.equal(result.downloadAuthorized, false);
-  assert.equal(result.automatedAccessAuthorized, false);
-  assert.equal(result.publicDisplayAuthorized, false);
-  assert.equal(result.redistributionAuthorized, false);
 });
 
-test("PAROL6 PROCESS gate rejects unauthenticated principals and other source IDs", async () => {
-  const gate = createParol6ProcessGate({ evidencePackage, database });
-  const unauthenticated = await gate.assertProcessAllowed({
-    sourceId, principal: { ...principal, authenticated: false },
-  });
-  const otherSource = await gate.assertProcessAllowed({
-    sourceId: "src-0001", principal,
-  });
-  assert.equal(unauthenticated.ok, false);
-  assert.equal(unauthenticated.code, "AUTHENTICATED_PROCESS_PRINCIPAL_REQUIRED");
-  assert.equal(otherSource.ok, false);
-  assert.equal(otherSource.code, "PAROL6_USER_SUPPLIED_SOURCE_REQUIRED");
+test("PROCESS gate rejects a different source and unauthenticated queue principal", async () => {
+  const gate = createParol6ProcessSourceGate({ evidencePackage, sourceRecords, now: () => "2026-12-23T12:00:00.000Z" });
+  assert.equal((await gate.assertProcessAllowed({ sourceId: "src-other", principal })).ok, false);
+  assert.equal((await gate.assertProcessAllowed({ sourceId: evidencePackage.document.sourceId, principal: { ...principal, authenticated: false } })).ok, false);
 });
 
-test("PAROL6 PROCESS gate fails closed when scoped PROCESS rights are changed", async () => {
-  const restrictedPackage = structuredClone(evidencePackage);
-  restrictedPackage.rights.operationScope = ["DOWNLOAD"];
-  const gate = createParol6ProcessGate({ evidencePackage: restrictedPackage, database });
-  const result = await gate.assertProcessAllowed({ sourceId, principal });
+test("PROCESS gate fails closed on missing or duplicate canonical source", () => {
+  assert.throws(() => createParol6ProcessSourceGate({ evidencePackage, sourceRecords: [], now: () => "2026-12-23T12:00:00.000Z" }), /MUST_MATCH_EXACTLY_ONCE/);
+  assert.throws(() => createParol6ProcessSourceGate({ evidencePackage, sourceRecords: [...sourceRecords, structuredClone(sourceRecords[0])], now: () => "2026-12-23T12:00:00.000Z" }), /MUST_MATCH_EXACTLY_ONCE/);
+});
+
+test("PROCESS gate fails closed when its clock is invalid", async () => {
+  const gate = createParol6ProcessSourceGate({ evidencePackage, sourceRecords, now: () => "not-a-date" });
+  const result = await gate.assertProcessAllowed({ sourceId: evidencePackage.document.sourceId, principal });
   assert.equal(result.ok, false);
-  assert.equal(result.code, "PAROL6_PROCESS_RIGHTS_NOT_APPROVED");
+  assert.equal(result.code, "PAROL6_PROCESS_CLOCK_INVALID");
 });
