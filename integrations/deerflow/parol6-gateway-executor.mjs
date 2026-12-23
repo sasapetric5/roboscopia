@@ -154,33 +154,47 @@ function normalizeToolCall(call) {
   };
 }
 
-function consumeMessageEvent(payload, calls, results) {
-  if (!Array.isArray(payload) || payload.length !== 2 ||
-      !payload[0] || typeof payload[0] !== "object" || Array.isArray(payload[0])) {
-    fail("DEERFLOW_SSE_MESSAGE_SHAPE_INVALID");
-  }
-  const message = payload[0];
-  if (message.type === "ai" && Array.isArray(message.tool_calls)) {
-    for (const raw of message.tool_calls) {
-      const call = normalizeToolCall(raw);
-      if (!call?.id || !call.name || !call.args || typeof call.args !== "object" || Array.isArray(call.args)) {
-        fail("DEERFLOW_PAROL6_TOOL_CALL_INVALID");
+function consumeUpdateEvent(payload, state) {
+  // "updates" carries complete node-state messages; "messages-tuple" carries
+  // incremental AIMessageChunk tool-call pieces and is unsafe to parse as a
+  // single complete call.
+  const stack = [payload];
+  let visited = 0;
+  while (stack.length) {
+    const value = stack.pop();
+    if (!value || typeof value !== "object") continue;
+    if (++visited > 200_000) fail("DEERFLOW_SSE_UPDATE_COMPLEXITY_LIMIT");
+    if (Array.isArray(value)) {
+      for (const item of value) stack.push(item);
+      continue;
+    }
+    if (value.type === "ai" && Array.isArray(value.tool_calls)) {
+      for (const raw of value.tool_calls) {
+        const call = normalizeToolCall(raw);
+        if (!call?.id || !call.name || !call.args ||
+            typeof call.args !== "object" || Array.isArray(call.args)) {
+          fail("DEERFLOW_PAROL6_TOOL_CALL_INVALID");
+        }
+        const signature = JSON.stringify(call);
+        const previous = state.calls.get(call.id);
+        if (previous && previous !== signature) fail("DEERFLOW_PAROL6_TOOL_CALL_CHANGED");
+        state.calls.set(call.id, signature);
       }
-      const signature = JSON.stringify(call);
-      const previous = calls.get(call.id);
-      if (previous && previous !== signature) fail("DEERFLOW_PAROL6_TOOL_CALL_CHANGED");
-      calls.set(call.id, signature);
+    } else if (value.type === "tool") {
+      if (value.name !== TOOL_NAME || typeof value.tool_call_id !== "string" ||
+          typeof value.content !== "string") {
+        fail("DEERFLOW_UNEXPECTED_TOOL_RESULT");
+      }
+      const previous = state.results.get(value.tool_call_id);
+      if (previous !== undefined && previous !== value.content) {
+        fail("DEERFLOW_PAROL6_TOOL_RESULT_CHANGED");
+      }
+      state.results.set(value.tool_call_id, value.content);
     }
-  } else if (message.type === "tool") {
-    if (message.name !== TOOL_NAME || typeof message.tool_call_id !== "string" ||
-        typeof message.content !== "string") {
-      fail("DEERFLOW_UNEXPECTED_TOOL_RESULT");
+    for (const [key, child] of Object.entries(value)) {
+      if (key !== "response_metadata" && key !== "usage_metadata" &&
+          key !== "additional_kwargs" && key !== "metadata") stack.push(child);
     }
-    const previous = results.get(message.tool_call_id);
-    if (previous !== undefined && previous !== message.content) {
-      fail("DEERFLOW_PAROL6_TOOL_RESULT_CHANGED");
-    }
-    results.set(message.tool_call_id, message.content);
   }
 }
 
@@ -195,7 +209,7 @@ function processSseFrame(frame, state) {
   if (!data.length) return;
   let payload;
   try { payload = JSON.parse(data.join("\n")); } catch { fail("DEERFLOW_SSE_JSON_INVALID"); }
-  if (eventName === "messages") consumeMessageEvent(payload, state.calls, state.results);
+  if (eventName === "updates") consumeUpdateEvent(payload, state);
   else if (eventName === "error" || eventName === "gap") fail("DEERFLOW_AGENT_RUN_STREAM_FAILED");
   else if (eventName === "end") state.ended = true;
 }
@@ -353,7 +367,7 @@ export function createDeerFlowGatewayPdfExtractor({
         body: JSON.stringify({
           input: { messages: [{ role: "user", content: prompt }] },
           config: { context: { roboscopia_process_capability: capability } },
-          stream_mode: ["messages-tuple"],
+          stream_mode: ["updates"],
           multitask_strategy: "reject",
           on_disconnect: "continue",
         }),
@@ -383,5 +397,6 @@ export const DEERFLOW_GATEWAY_EXECUTOR_LIMITS = Object.freeze({
   maxSseBytes: MAX_SSE_BYTES,
   maxJsonBytes: MAX_JSON_BYTES,
   toolName: TOOL_NAME,
+  streamMode: "updates (complete node messages)",
   threadScope: "one deterministic owner/job/document thread",
 });
