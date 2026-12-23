@@ -77,20 +77,36 @@ function toMatchingClaims(pkg) {
 }
 
 /** Stage 1: validate document/source identity against the canonical registry. */
-export function runParol6ResearchStage({ evidencePackage, db, canonicalSource } = {}) {
+export function runParol6ResearchStage({ evidencePackage, db, canonicalSource, now = new Date().toISOString() } = {}) {
   requirePackage(evidencePackage);
   const source = requireCanonicalSource(evidencePackage, db, canonicalSource);
+  // PROCESS must be authorized before any extraction work begins. The later
+  // Rights stage repeats this check to detect revocation or expiry mid-run.
+  const processDecision = evaluateEvidencePackageRights({
+    evidencePackage, canonicalSource:source, operation:"PROCESS", now,
+  });
+  if (processDecision.status !== "APPROVED") {
+    return { status:"quarantine", reasonCode:"PROCESS_RIGHTS_NOT_APPROVED",
+      artifact:{stage:"research",packageId:evidencePackage.id,sourceId:source.id,processDecision} };
+  }
   return { status:"passed", artifact:{
     stage:"research", packageId:evidencePackage.id, sourceId:evidencePackage.document.sourceId,
     sourceUrl:evidencePackage.document.sourceUrl, documentSha256:evidencePackage.document.sha256.toLowerCase(),
     revision:evidencePackage.document.revision, applicability:evidencePackage.document.applicability,
     sourceRecordId:source.id, researchStatus:"identity_and_registry_match",
+    processAuthorization:{operation:"PROCESS",status:processDecision.status,reasonCodes:processDecision.reasonCodes},
   }};
 }
 
 /** Stage 2: bind the already-produced local extraction to the registered document and receipt. */
-export function runParol6ExtractionStage({ evidencePackage, extractionReport, acquisitionReport } = {}) {
+export function runParol6ExtractionStage({ evidencePackage, researchArtifact, extractionReport, acquisitionReport } = {}) {
   requirePackage(evidencePackage);
+  if (researchArtifact?.stage !== "research" || researchArtifact.packageId !== evidencePackage.id ||
+      researchArtifact.documentSha256 !== evidencePackage.document.sha256?.toLowerCase() ||
+      researchArtifact.processAuthorization?.operation !== "PROCESS" ||
+      researchArtifact.processAuthorization?.status !== "APPROVED") {
+    throw new Error("PAROL6_PROCESS_AUTHORIZATION_REQUIRED_BEFORE_EXTRACTION");
+  }
   const binding = validateExtraction({ evidencePackage, extractionReport, acquisitionReport });
   return { status:"passed", artifact:{
     stage:"extraction", packageId:evidencePackage.id, sourceId:evidencePackage.document.sourceId,
@@ -168,8 +184,14 @@ export function runParol6ReviewStage({ evidencePackage, evidenceArtifact, rights
 
 /** Compatibility orchestrator preserving the existing read-only report API. */
 export function runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport, acquisitionReport, now = new Date().toISOString() } = {}) {
-  const research = runParol6ResearchStage({ evidencePackage, db, canonicalSource });
-  const extraction = runParol6ExtractionStage({ evidencePackage, extractionReport, acquisitionReport });
+  const research = runParol6ResearchStage({ evidencePackage, db, canonicalSource, now });
+  if (research.status !== "passed") {
+    throw new Error("PAROL6 processing blocked before extraction by Rights Decision Engine: " +
+      research.artifact.processDecision.reasonCodes.join(", "));
+  }
+  const extraction = runParol6ExtractionStage({
+    evidencePackage, researchArtifact:research.artifact, extractionReport, acquisitionReport,
+  });
   const evidence = runParol6EvidenceStage({ evidencePackage, db, extractionArtifact:extraction.artifact, now });
   const rights = runParol6RightsStage({ evidencePackage, db, canonicalSource, evidenceArtifact:evidence.artifact, now });
   if (rights.status !== "passed") throw new Error("PAROL6 processing blocked by Rights Decision Engine: " + rights.artifact.rightsDecision.reasonCodes.join(", "));
