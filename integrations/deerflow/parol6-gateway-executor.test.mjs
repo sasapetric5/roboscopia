@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { createDeerFlowGatewayPdfExtractor } from "./parol6-gateway-executor.mjs";
 
 const expected = {
@@ -44,17 +45,32 @@ function toolStream(overrides = {}) {
   return frames.join("");
 }
 
-function fixture({ sse = toolStream(), owner, expectedOverride } = {}) {
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") return "{" + Object.keys(value).sort().map(key =>
+    JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+}
+
+function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = 1798050000 } = {}) {
   const calls = [];
   const extractor = createDeerFlowGatewayPdfExtractor({
     gatewayUrl: "http://gateway.internal:2026",
     internalToken: "x".repeat(48),
+    processCapabilitySecret: "p".repeat(48),
     assistantId: "roboscopia-parol6-extractor",
+    nowSeconds: () => nowSeconds,
+    assertProcess: assertProcess || (async ({ sourceId }) => ({
+      ok: true, sourceId, operation: "PROCESS", grantId: "parol6-grant-1",
+      evaluatedAt: nowSeconds,
+    })),
     resolveJob: async jobId => {
       assert.equal(jobId, expected.jobId);
       return owner || {
         jobId,
         userId: "roboscopia-owner-7",
+        workflowId: "parol6-document-v1",
+        status: "running",
         sourceId: expected.sourceId,
         documentId: expected.documentId,
         sha256: expected.sha256,
@@ -102,6 +118,18 @@ test("Gateway executor uses trusted owner, deterministic thread, idempotent run 
   assert.match(runBody.input.messages[0].content, new RegExp(expected.jobId));
   assert.equal(runBody.input.messages[0].content.includes("PDF page one"), false);
   assert.equal(runRequest.init.redirect, "error");
+  const capability = runBody.config.context.roboscopia_process_capability;
+  assert.equal(capability.payload.jobId, expected.jobId);
+  assert.equal(capability.payload.sourceId, expected.sourceId);
+  assert.equal(capability.payload.documentId, expected.documentId);
+  assert.equal(capability.payload.sha256, expected.sha256);
+  assert.equal(capability.payload.ownerUserId, "roboscopia-owner-7");
+  assert.equal(capability.payload.deerflowThreadId, threadBody.thread_id);
+  assert.equal(capability.payload.operation, "PROCESS");
+  assert.equal(capability.payload.status, "APPROVED");
+  assert.equal(capability.payload.expiresAt - capability.payload.issuedAt, 120);
+  assert.equal(capability.signature, createHmac("sha256", "p".repeat(48))
+    .update(canonicalJson(capability.payload), "utf8").digest("hex"));
 
   await f.run();
   const retryThreadBody = JSON.parse(f.calls[2].init.body);
@@ -114,6 +142,8 @@ test("Gateway executor rejects a resolver record that does not match the registe
   const f = fixture({ owner: {
     jobId: expected.jobId,
     userId: "roboscopia-owner-7",
+    workflowId: "parol6-document-v1",
+    status: "running",
     sourceId: "wrong-source",
     documentId: expected.documentId,
     sha256: expected.sha256,
@@ -159,8 +189,36 @@ test("Gateway executor rejects extra pages, extra tool calls, and untrusted owne
   await assert.rejects(extraCall.run(), /DEERFLOW_PAROL6_TOOL_CALL_NOT_EXACT/);
 
   const badOwner = fixture({ owner: {
-    jobId: expected.jobId, userId: "../admin", sourceId: expected.sourceId,
+    jobId: expected.jobId, userId: "../admin", workflowId: "parol6-document-v1",
+    status: "running", sourceId: expected.sourceId,
     documentId: expected.documentId, sha256: expected.sha256,
   } });
   await assert.rejects(badOwner.run(), /DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH/);
+});
+
+
+test("Gateway executor rejects a non-PAROL6 or non-running registry job", async () => {
+  for (const owner of [
+    { jobId: expected.jobId, userId: "owner-1", workflowId: "other-workflow",
+      status: "running", sourceId: expected.sourceId, documentId: expected.documentId, sha256: expected.sha256 },
+    { jobId: expected.jobId, userId: "owner-1", workflowId: "parol6-document-v1",
+      status: "completed", sourceId: expected.sourceId, documentId: expected.documentId, sha256: expected.sha256 },
+  ]) {
+    const f = fixture({ owner });
+    await assert.rejects(f.run(), /DEERFLOW_PAROL6_OWNER_OR_REGISTRY_MISMATCH/);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+test("Gateway executor refuses live Rights Engine denial and stale decisions", async () => {
+  const denied = fixture({ assertProcess: async () => ({ ok: false, code: "PROCESS_REVOKED" }) });
+  await assert.rejects(denied.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
+  assert.equal(denied.calls.length, 1);
+
+  const stale = fixture({ assertProcess: async ({ sourceId }) => ({
+    ok: true, sourceId, operation: "PROCESS", grantId: "parol6-grant-1",
+    evaluatedAt: 1798050000 - 61,
+  }) });
+  await assert.rejects(stale.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
+  assert.equal(stale.calls.length, 1);
 });
