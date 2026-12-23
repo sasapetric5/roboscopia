@@ -11,6 +11,8 @@
  * publish, deploy, or access Git operations through this bridge.
  */
 
+import { createHash } from "node:crypto";
+
 export const DEERFLOW_BRIDGE_PROTOCOL = "roboscopia.deerflow/v1";
 
 const MAX_REQUEST_BYTES = 32 * 1024;
@@ -86,6 +88,14 @@ function success(requestId, data) {
     data,
     policy: POLICY,
   };
+}
+
+function scopedIdempotencyKey(principal, requestId) {
+  // The underlying PAROL6 registry has a global idempotency namespace.
+  // Hash the trusted tenant/thread identity with the caller request ID so
+  // identical request IDs from different users or threads cannot collide.
+  const scope = JSON.stringify([principal.userId, principal.threadId, requestId]);
+  return "df-" + createHash("sha256").update(scope, "utf8").digest("hex");
 }
 
 function validatePrincipal(principal) {
@@ -204,10 +214,9 @@ export function createDeerFlowCapabilityBridge({ catalog, sources, evidence, par
             data = await parol6.submit({
               jobId: input.jobId,
               sourceId: input.sourceId,
-              // The job service must persist this key with a unique constraint
-              // scoped to the authenticated user/thread and return the same job
-              // for retries; the bridge itself does not provide durable storage.
-              idempotencyKey: requestCopy.requestId,
+              // Parol6JobRegistry persists this deterministic, tenant-scoped
+              // key transactionally and returns the original job on retries.
+              idempotencyKey: scopedIdempotencyKey(principal, requestCopy.requestId),
               principal: scopedPrincipal,
             });
             if (unsafeWorkflowResult(data)) {
