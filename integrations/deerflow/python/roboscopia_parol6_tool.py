@@ -266,9 +266,10 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
                 await sandbox.update_file(SANDBOX_INPUT, pdf)
                 command = (
                     "set +e; mkdir -p /tmp/roboscopia-parol6; "
-                    "if command -v timeout >/dev/null 2>&1; then timeout --signal=TERM --kill-after=3 45s pdftotext -layout -enc UTF-8 /tmp/roboscopia-parol6/input.pdf /tmp/roboscopia-parol6/output.txt 2>/dev/null; rc=$?; else rc=99; fi; "
-                    "timeout --signal=TERM --kill-after=3 45s pdftotext -layout -enc UTF-8 /tmp/roboscopia-parol6/input.pdf "
-                    "/tmp/roboscopia-parol6/output.txt 2>/dev/null; rc=$?; "
+                    "if command -v timeout >/dev/null 2>&1; then "
+                    "timeout --signal=TERM --kill-after=3 45s pdftotext -layout -enc UTF-8 "
+                    "/tmp/roboscopia-parol6/input.pdf /tmp/roboscopia-parol6/output.txt 2>/dev/null; "
+                    "rc=$?; else rc=99; fi; "
                     "printf '\\n" + STATUS_MARKER + "%s\\n' \"$rc\""
                 )
                 command_task = asyncio.create_task(
