@@ -74,7 +74,7 @@ function validateReport(report) {
       match.autonomousVerification?.automaticApproval === false &&
       match.autonomousVerification?.catalogMutationAllowed === false;
     if ((!autonomousResolution && match.reviewRequired !== true) || match.catalogMutationAllowed !== false) {
-      throw new Error(`Matching report item ${match.matchId} violates the automated-resolution or catalog-safety policy.`);
+      throw new Error(`Matching report item ${match.matchId} violates the human-review or catalog-safety policy.`);
     }
     if (match.humanReview !== null && match.humanReview !== undefined) {
       const review = match.humanReview;
