@@ -121,6 +121,11 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.coverage.uncoveredPackageClaims, 0);
   assert.equal(result.coverage.normalizedMatchingClaims, 22);
   assert.equal(result.matchingReport.counts.noMatchingEvidence, 0);
+  assert.equal(result.sourcePageVerification.length, result.matchingReport.matches.length);
+  assert.equal(result.sourcePageVerificationSummary.unlinked, 0);
+  assert.ok(result.sourcePageVerification.every((item) => item.candidateId && item.claimId && Number.isInteger(item.packageClaimIndex)));
+  assert.equal(result.sourcePageVerificationSummary.insufficientEvidence, result.sourcePageVerification.length);
+  assert.equal(result.policy.sourcePageVerificationPerformed, false);
   assert.ok(result.reviewQueue.counts.open > 0);
   assert.equal(result.reviewQueue.policy.automaticApproval, false);
   assert.equal(result.reviewQueue.policy.catalogMutated, false);
