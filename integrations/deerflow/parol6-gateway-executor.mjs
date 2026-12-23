@@ -285,7 +285,6 @@ export function createDeerFlowGatewayPdfExtractor({
 
     const threadDigest = hash([owner.userId, expected.jobId, expected.sourceId, expected.documentId, expected.sha256].join("\0"));
     const threadId = THREAD_PREFIX + threadDigest;
-    const idempotencyKey = "roboscopia-parol6-" + threadDigest;
     const controller = new AbortController();
     const abort = () => controller.abort();
     expected.signal?.addEventListener("abort", abort, { once: true });
