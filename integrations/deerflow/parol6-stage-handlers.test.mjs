@@ -61,3 +61,28 @@ test("extraction handler verifies a persisted approved Research artifact and rec
   }), /PAROL6_EXTRACTION_AND_ACQUISITION_REQUIRED/);
   assert.equal(extractionCalls, 1);
 });
+
+
+test("extraction handler discards a late result after its AbortSignal is cancelled", async () => {
+  const store = memoryStore();
+  let releaseExtraction;
+  const handlers = createParol6StageHandlers({
+    evidencePackage, db: robots, canonicalSource, artifactStore: store,
+    extractAndAcquire: async () => new Promise(resolve => { releaseExtraction = resolve; }),
+  });
+  const research = await handlers.research({ jobId: "job-cancelled" });
+  const controller = new AbortController();
+  const pending = handlers.extraction({
+    jobId: "job-cancelled",
+    priorResults: [{ step: "research", artifactRef: research.artifactRef }],
+    signal: controller.signal,
+  });
+  // Let the async handler reach the injected extraction boundary.
+  await Promise.resolve();
+  controller.abort("test cancellation");
+  releaseExtraction({ extractionReport: {}, acquisitionReport: {} });
+  await assert.rejects(pending, /PAROL6_EXTRACTION_CANCELLED/);
+  await assert.rejects(store.get({ jobId: "job-cancelled", step: "extraction",
+    artifactRef: { key: "parol6/job-cancelled/extraction/" + "a".repeat(64) + ".json",
+      sha256: "a".repeat(64), contentType: "application/json", byteSize: 32 } }), /TEST_ARTIFACT_NOT_FOUND/);
+});
