@@ -60,6 +60,43 @@ test("does not silently choose between repeated field labels", () => {
   assert.ok(result.reasonCodes.includes("FIELD_LABEL_AMBIGUOUS"));
 });
 
+test("uses the registered line locator to disambiguate repeated labels elsewhere on a page", () => {
+  const repeated = {
+    ...document,
+    pages: [{ page: 53, text: "Joint 1       194.8° (±97.4°)\\n\\nJoint 1       132 °/s (15000 steps/s)" }],
+  };
+  const jointCandidate = {
+    ...candidate,
+    field: "joint_ranges",
+    fieldLabel: "Joint 1",
+    extractedValue: "194.8° (±97.4°)",
+    evidenceQuote: "Joint 1 | 194.8° (±97.4°)",
+    exactMatch: "Joint 1 | 194.8° (±97.4°)",
+    evidenceLocator: { page: 53, line: 1 },
+  };
+  assert.equal(verifyEvidenceCandidate({ candidate: jointCandidate, document: repeated }).status, "verified");
+});
+
+test("verifies a table label and value wrapped across adjacent PDF text lines", () => {
+  const wrapped = {
+    ...document,
+    pages: [{
+      page: 54,
+      text: "Operating                  Room temperature; printed parts limit motor\\n  temperature                temperatures",
+    }],
+  };
+  const operatingTemperature = {
+    ...candidate,
+    field: "operating_temperature",
+    fieldLabel: "Operating temperature",
+    extractedValue: "Room temperature; printed parts limit motor temperatures",
+    evidenceQuote: "Operating temperature | Room temperature; printed parts limit motor temperatures",
+    exactMatch: "Operating temperature | Room temperature; printed parts limit motor temperatures",
+    evidenceLocator: { page: 54, line: 1 },
+  };
+  assert.equal(verifyEvidenceCandidate({ candidate: operatingTemperature, document: wrapped }).status, "verified");
+});
+
 test("never grants publication or catalog mutation", () => {
   const result = verifyEvidenceCandidate({ candidate, document });
   assert.equal(result.publicationEligible, false);
