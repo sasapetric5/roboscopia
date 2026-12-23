@@ -6,6 +6,7 @@ import {
   runParol6RightsStage,
   runParol6ReviewStage,
 } from "../../scripts/parol6-stage-engine.mjs";
+import { createParol6LocalPdfExecutor } from "./parol6-local-pdf-executor.mjs";
 
 const STEPS = ["research", "extraction", "evidence", "rights", "review"];
 
@@ -121,6 +122,30 @@ export function createParol6StageHandlers({
       });
       return saveStage(artifactStore, jobId, "review", result);
     },
+  });
+}
+
+/**
+ * Production-shaped Node/Linux composition for the isolated DeerFlow VM.
+ * The intake store must be a private VM-local implementation; no queue payload
+ * or caller supplies a filesystem path or URL.
+ */
+export function createParol6LinuxStageHandlers({
+  evidencePackage,
+  db,
+  canonicalSource,
+  artifactStore,
+  intakeStore,
+  now,
+  extractPdfText,
+} = {}) {
+  const extractAndAcquire = createParol6LocalPdfExecutor({
+    evidencePackage, db, canonicalSource, intakeStore,
+    ...(now ? { now } : {}),
+    ...(extractPdfText ? { extractPdfText } : {}),
+  });
+  return createParol6StageHandlers({
+    evidencePackage, db, canonicalSource, artifactStore, extractAndAcquire,
   });
 }
 
