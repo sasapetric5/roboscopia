@@ -66,7 +66,7 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
     }
     const rowTokens = semanticTokens(row.value);
     if (actual.join("|") !== rowTokens.join("|")) {
-      return { status: "not_fully_supported", reasonCode: "PACKAGE_SPEED_TABLE_ROW_VALUE_MISMATCH" };
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH" };
     }
   } else {
     const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
