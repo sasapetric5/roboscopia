@@ -14,7 +14,7 @@ function sha256(bytes) {
 
 function registeredLocatorPages(evidencePackage) {
   const pages = new Set();
-  const pattern = /pp?\\.\\s*(\\d+)(?:\\s*[–—-]\\s*(\\d+))?/gi;
+  const pattern = /pp?\.\s*(\d+)(?:\s*[–—-]\s*(\d+))?/gi;
   for (const claim of evidencePackage.extraction.claims) {
     for (const match of String(claim.locator ?? "").matchAll(pattern)) {
       const start = Number(match[1]);
