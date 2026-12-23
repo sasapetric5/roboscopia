@@ -355,7 +355,12 @@ export function createDeerFlowGatewayPdfExtractor({
         liveDecision, expected, owner.userId, threadId, processCapabilitySecret,
         issuedAt, capabilityTtlSeconds,
       );
-      const idempotencyKey = "roboscopia-parol6-" + hash(threadId + "\\0" + canonicalJson(capability));
+      // Keep retries for this exact job/document on the same Gateway run even
+      // when a fresh PROCESS capability has a later issuedAt timestamp.
+      const idempotencyKey = "roboscopia-parol6-" + hash([
+        threadId, expected.jobId, expected.sourceId, expected.documentId,
+        expected.sha256.toLowerCase(), "extract-v1",
+      ].join("\\0"));
       const prompt = "Run the PAROL6 PDF extraction now. Call parol6_extract_pdf exactly once with the single argument job_id=" +
         expected.jobId + ". Do not call any other tool. Do not quote or summarize the PDF. Return no substitute result; the workflow accepts only the tool result.";
       const stream = await request("/api/langgraph/threads/" + encodeURIComponent(threadId) + "/runs/stream", {
