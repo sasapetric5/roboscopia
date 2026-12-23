@@ -1,0 +1,171 @@
+// PAROL6 producer/consumer adapter for the existing ROBO_SPIDER_QUEUE.
+// The caller must supply a trusted source gate; no agent payload can grant PROCESS.
+const WORKFLOW_ID = "parol6-document-v1";
+const STEPS = Object.freeze(["research", "extraction", "evidence", "rights", "review"]);
+const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const STEP_TIMEOUT_MS = 30_000;
+const plain = value => value !== null && typeof value === "object" && !Array.isArray(value) &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+function ledger(env, jobId) {
+  const ns = env?.ROBO_SPIDER_LEDGER;
+  if (!ns || typeof ns.idFromName !== "function" || typeof ns.get !== "function") {
+    throw new Error("ROBO_SPIDER_LEDGER_UNAVAILABLE");
+  }
+  return ns.get(ns.idFromName("job:" + jobId));
+}
+
+async function call(stub, path, input) {
+  const response = await stub.fetch("https://roboscopia-ledger.internal" + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input),
+  });
+  let data;
+  try { data = await response.json(); } catch { throw new Error("PAROL6_LEDGER_INVALID_RESPONSE"); }
+  if (!response.ok || data?.ok !== true) throw new Error(data?.code || "PAROL6_LEDGER_REQUEST_FAILED");
+  return data;
+}
+
+function validResult(value) {
+  return plain(value) && ["passed", "needs_verification", "quarantine", "failed"].includes(value.status) &&
+    (value.summary === undefined || (typeof value.summary === "string" && value.summary.length <= 500)) &&
+    (value.evidenceRefs === undefined || (Array.isArray(value.evidenceRefs) &&
+      value.evidenceRefs.length <= 30 && value.evidenceRefs.every(ref => typeof ref === "string" && ref.length <= 200))) &&
+    (value.reasonCode === undefined || (typeof value.reasonCode === "string" && /^[A-Z0-9_]{2,80}$/.test(value.reasonCode))) &&
+    Object.keys(value).every(key => ["status", "summary", "evidenceRefs", "reasonCode"].includes(key));
+}
+
+/**
+ * Idempotent queue producer. Repeated submissions must use the same jobId and
+ * idempotencyKey. Queue redelivery is expected; the Durable Object lease fences it.
+ */
+export async function enqueueParol6Workflow(env, {
+  jobId, sourceId, idempotencyKey, principal, sourceGate, now = () => Date.now(),
+} = {}) {
+  if (!ID.test(jobId || "") || !ID.test(sourceId || "") || !ID.test(idempotencyKey || "") ||
+      !principal || principal.authenticated !== true || !ID.test(principal.userId || "") ||
+      !ID.test(principal.threadId || "") || typeof sourceGate?.assertProcessAllowed !== "function" ||
+      typeof now !== "function" || typeof env?.ROBO_SPIDER_QUEUE?.send !== "function") {
+    return { ok: false, code: "INVALID_PAROL6_QUEUE_SUBMISSION" };
+  }
+  let authorization;
+  try {
+    authorization = await sourceGate.assertProcessAllowed({
+      sourceId, principal: { userId: principal.userId, threadId: principal.threadId },
+    });
+  } catch { return { ok: false, code: "SOURCE_PROCESS_GATE_UNAVAILABLE" }; }
+  if (authorization?.ok !== true || authorization.sourceId !== sourceId) {
+    return { ok: false, code: "SOURCE_PROCESS_NOT_AUTHORIZED" };
+  }
+  const timestamp = now();
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0) return { ok: false, code: "INVALID_CLOCK" };
+  let stub;
+  try {
+    stub = ledger(env, jobId);
+    const created = await call(stub, "/job/parol6-create", {
+      jobId, sourceId, workflowId: WORKFLOW_ID, idempotencyKey,
+      userId: principal.userId, threadId: principal.threadId, now: timestamp,
+    });
+    await env.ROBO_SPIDER_QUEUE.send({
+      schemaVersion: 1, kind: "parol6_workflow", jobId, sourceId,
+      workflowId: WORKFLOW_ID, idempotencyKey, queuedAt: timestamp,
+    });
+    return { ok: true, jobId, status: created.state.status, duplicate: created.duplicate === true,
+      publicationPerformed: false, catalogMutated: false, automaticApproval: false };
+  } catch (error) {
+    return { ok: false, code: error?.message || "PAROL6_DISPATCH_PENDING", retryable: true };
+  }
+}
+
+function validMessage(body) {
+  return plain(body) && body.schemaVersion === 1 && body.kind === "parol6_workflow" &&
+    body.workflowId === WORKFLOW_ID && ID.test(body.jobId || "") && ID.test(body.sourceId || "") &&
+    ID.test(body.idempotencyKey || "") && Number.isSafeInteger(body.queuedAt) && body.queuedAt >= 0 &&
+    Object.keys(body).every(key => ["schemaVersion", "kind", "jobId", "sourceId", "workflowId", "idempotencyKey", "queuedAt"].includes(key));
+}
+
+function retry(message, delaySeconds = 30) {
+  message.retry({ delaySeconds: Math.max(1, Math.min(900, delaySeconds)) });
+}
+
+/**
+ * Queue worker. Handlers are a fixed trusted map supplied by the Worker module;
+ * no message field selects code or a module. A stage result is checkpointed
+ * before the next stage begins. Missing handlers fail closed and retry.
+ */
+export function createParol6QueueHandler({ handlers, now = () => Date.now(), timeoutMs = STEP_TIMEOUT_MS } = {}) {
+  if (!plain(handlers) || STEPS.some(step => typeof handlers[step] !== "function") ||
+      typeof now !== "function" || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+    throw new TypeError("PAROL6_TRUSTED_HANDLERS_REQUIRED");
+  }
+
+  return async function handleParol6Queue(batch, env) {
+    for (const message of batch?.messages || []) {
+      const body = message?.body;
+      if (!validMessage(body)) { message.ack(); continue; }
+      let stub;
+      try {
+        stub = ledger(env, body.jobId);
+        const initial = await call(stub, "/job/parol6-get", {
+          jobId: body.jobId,
+          userId: body.userId || "__queue_internal_owner_not_used__",
+          threadId: body.threadId || "__queue_internal_thread_not_used__",
+        }).catch(async error => {
+          // Queue envelopes intentionally contain no owner claims. Internal
+          // worker reads use the stored job identity via a dedicated endpoint.
+          if (error?.message === "PAROL6_JOB_NOT_FOUND") {
+            const response = await stub.fetch("https://roboscopia-ledger.internal/job/parol6-worker-get", {
+              method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: body.jobId }),
+            });
+            const result = await response.json();
+            if (!response.ok || result?.ok !== true) throw new Error(result?.code || "PAROL6_JOB_NOT_FOUND");
+            return result;
+          }
+          throw error;
+        });
+        const state = initial.state;
+        if (!state || state.sourceId !== body.sourceId || state.workflowId !== WORKFLOW_ID ||
+            state.idempotencyKey !== body.idempotencyKey) { message.ack(); continue; }
+        const claimed = await call(stub, "/job/parol6-claim", { jobId: body.jobId, now: now() });
+        if (claimed.claimed !== true) {
+          if (claimed.terminal === true) message.ack();
+          else retry(message, claimed.retryAfterSeconds || 30);
+          continue;
+        }
+        const claimVersion = claimed.claimVersion;
+        let failed = false;
+        for (const step of STEPS) {
+          const current = await call(stub, "/job/parol6-worker-get", { jobId: body.jobId });
+          const job = current.state;
+          if (job.status !== "running" || job.claimVersion !== claimVersion) { failed = true; break; }
+          if (job.completedSteps.includes(step)) continue;
+          if (job.currentStep !== step) { failed = true; break; }
+          const heartbeatAt = now();
+          await call(stub, "/job/parol6-heartbeat", { jobId: body.jobId, claimVersion, now: heartbeatAt });
+          let result;
+          try {
+            result = await Promise.race([
+              Promise.resolve().then(() => handlers[step]({
+                jobId: body.jobId, sourceId: body.sourceId, step,
+                priorResults: job.stepResults, signal: undefined,
+              })),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("PAROL6_STEP_TIMEOUT")), timeoutMs)),
+            ]);
+          } catch {
+            failed = true;
+            break;
+          }
+          if (!validResult(result)) { failed = true; break; }
+          await call(stub, "/job/parol6-step-result", {
+            jobId: body.jobId, claimVersion, step, result, now: now(),
+          });
+        }
+        if (failed) retry(message, 30);
+        else {
+          const finalState = await call(stub, "/job/parol6-worker-get", { jobId: body.jobId });
+          if (["completed", "failed", "needs_review"].includes(finalState.state?.status)) message.ack();
+          else retry(message, 30);
+        }
+      } catch { retry(message, 30); }
+    }
+  };
+}
