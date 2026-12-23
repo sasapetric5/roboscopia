@@ -141,6 +141,9 @@ export function createParol6LinuxStageHandlers({
   now,
   extractPdfText,
 } = {}) {
+  if (typeof extractPdfText !== "function") {
+    throw new TypeError("PAROL6_DEERFLOW_SANDBOX_PDF_EXECUTOR_REQUIRED");
+  }
   if (intakeStore && intakeRoot) throw new TypeError("PAROL6_INTAKE_STORE_OR_ROOT_REQUIRED_NOT_BOTH");
   const resolvedIntakeStore = intakeStore || (intakeRoot
     ? createParol6PrivateIntakeStore({ rootDir: intakeRoot, evidencePackage })
