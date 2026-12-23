@@ -13,7 +13,7 @@ import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Awaitable, Callable, Mapping
+from typing import Awaitable, Callable
 
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
@@ -55,18 +55,23 @@ def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
         raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
     if not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or ""):
         raise Parol6ToolError("INVALID_REGISTERED_DOCUMENT")
+    root_info = root.lstat()
+    if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
+        raise Parol6ToolError("INTAKE_ROOT_NOT_PRIVATE")
+    if stat.S_IMODE(root_info.st_mode) != 0o700 or root_info.st_uid != os.geteuid():
+        raise Parol6ToolError("INTAKE_ROOT_NOT_PRIVATE")
     root = root.resolve(strict=True)
     job_dir = root / record.job_id
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     dir_fd = os.open(job_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
     try:
         dir_stat = os.fstat(dir_fd)
-        if not stat.S_ISDIR(dir_stat.st_mode) or stat.S_IMODE(dir_stat.st_mode) != 0o700:
+        if (not stat.S_ISDIR(dir_stat.st_mode) or stat.S_IMODE(dir_stat.st_mode) != 0o700\n                or dir_stat.st_uid != os.geteuid()):
             raise Parol6ToolError("INTAKE_DIRECTORY_NOT_PRIVATE")
         fd = os.open(record.file_name, flags, dir_fd=dir_fd)
         try:
             info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1\n                    or info.st_uid != os.geteuid()):
                 raise Parol6ToolError("INTAKE_FILE_TYPE_REJECTED")
             if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size < 8 or info.st_size > MAX_PDF_BYTES:
                 raise Parol6ToolError("INTAKE_FILE_MODE_OR_SIZE_REJECTED")
@@ -207,7 +212,13 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
                 ))
                 try:
                     await asyncio.wait_for(asyncio.shield(cleanup), timeout=6)
-                except (Exception, asyncio.CancelledError):
+                except asyncio.CancelledError:
+                    try:
+                        await asyncio.wait_for(cleanup, timeout=6)
+                    except Exception:
+                        cleanup.cancel()
+                    raise
+                except Exception:
                     cleanup.cancel()
 
     return parol6_extract_pdf
