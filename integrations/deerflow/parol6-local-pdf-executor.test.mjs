@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import evidencePackage from "../../data/evidence-packages/source-robotics-parol6-release1-2026-a.json" with { type: "json" };
 import robots from "../../data/robots.json" with { type: "json" };
 import { createParol6LocalPdfExecutor } from "./parol6-local-pdf-executor.mjs";
@@ -63,4 +64,25 @@ test("local PDF executor refuses a caller-selected source or malformed job ident
   );
   assert.equal(calls.reads, 0);
   assert.equal(calls.extracts, 0);
+});
+
+test("local PDF executor produces a scoped receipt after exact identity and page-count checks", async () => {
+  const actualSha = createHash("sha256").update(bytes).digest("hex");
+  const matchingPackage = structuredClone(evidencePackage);
+  matchingPackage.document.sha256 = actualSha;
+  matchingPackage.rights.licenseEvidence.documentSha256 = actualSha;
+  const calls = dependencies(matchingPackage, {
+    extractPdfText: async () => "PAROL6 manual text" + "\\f".repeat(matchingPackage.document.pageCount - 1),
+  });
+  const result = await calls.executor({
+    jobId: "job-valid-local-pdf",
+    sourceId: matchingPackage.document.sourceId,
+  });
+  assert.equal(result.acquisitionReport.acquisitionStatus, "locally_processed_after_reviewer_permission");
+  assert.equal(result.acquisitionReport.localDocument.sha256, actualSha);
+  assert.equal(result.acquisitionReport.localDocument.pageCount, matchingPackage.document.pageCount);
+  assert.equal(result.acquisitionReport.verification.catalogMutation, false);
+  assert.equal(result.extractionReport.policy.pdfDownloaded, false);
+  assert.equal(calls.reads, 1);
+  assert.equal(calls.extracts, 1);
 });
