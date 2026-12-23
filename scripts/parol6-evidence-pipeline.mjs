@@ -24,7 +24,7 @@ const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerC
   .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
   .match(/[a-z]+|\\d+(?:\\.\\d+)?/g) ?? [];
 
-function compareCandidateToPackageClaim(candidate, packageClaim) {
+export function compareCandidateToPackageClaim(candidate, packageClaim) {
   const expectedText = [packageClaim?.value, packageClaim?.qualifier].filter(Boolean).join(" ");
   const expected = semanticTokens(expectedText);
   const actual = semanticTokens(candidate?.extractedValue);
