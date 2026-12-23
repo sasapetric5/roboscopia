@@ -12,6 +12,8 @@ on:
       - "staging/deerflow-super-agent-bridge-2026-12-23"
     paths:
       - "integrations/deerflow/python/**"
+      - "integrations/deerflow/*.mjs"
+      - "tests/deerflow-gateway-executor.test.mjs"
       - ".github/workflows/parol6-python-tool.yml"
 
 permissions:
