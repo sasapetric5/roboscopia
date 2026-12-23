@@ -151,6 +151,11 @@ test("verifies contextual qualifiers on their separately registered PDF pages", 
   const payload = { field: "payload", extractedValue: "1 kg near the base, 0.5 kg across the full workspace" };
   const payloadDoc = { pages: [{ page: 215, text: "Payload 1 kg near the base, 0.5 kg at full reach, the tool included." }] };
   assert.equal(compareCandidateToPackageClaim(payload, payloadClaim, payloadDoc).status, "supported");
+  const incompletePayload = { ...payload, extractedValue: "1 kg near the base" };
+  assert.equal(
+    compareCandidateToPackageClaim(incompletePayload, payloadClaim, payloadDoc).reasonCode,
+    "CANDIDATE_MISSING_PACKAGE_NUMERIC_FACTS",
+  );
 
   const repeatabilityClaim = evidencePackage.extraction.claims.find((item) => item.field === "Repeatability");
   const repeatability = { field: "repeatability", extractedValue: "0.1 mm" };
