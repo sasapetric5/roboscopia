@@ -117,3 +117,13 @@ test("extraction handler discards a late result after its AbortSignal is cancell
     artifactRef: { key: "parol6/job-cancelled/extraction/" + "a".repeat(64) + ".json",
       sha256: "a".repeat(64), contentType: "application/json", byteSize: 32 } }), /TEST_ARTIFACT_NOT_FOUND/);
 });
+
+test("Linux stage factory fails closed when no DeerFlow sandbox extractor is bound", () => {
+  assert.throws(
+    () => createParol6LinuxStageHandlers({
+      evidencePackage, db: robots, canonicalSource, artifactStore: memoryStore(),
+      intakeRoot: "/tmp/not-used",
+    }),
+    /PAROL6_DEERFLOW_SANDBOX_PDF_EXECUTOR_REQUIRED/,
+  );
+});
