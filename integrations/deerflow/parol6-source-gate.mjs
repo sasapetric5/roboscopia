@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { evaluateEvidencePackageRights } from "../../scripts/evidence-package-rights-adapter.mjs";
 
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -46,7 +47,20 @@ export function createParol6ProcessSourceGate({
           reasonCodes: Array.isArray(decision?.reasonCodes) ? decision.reasonCodes : [],
         };
       }
-      return { ok: true, sourceId, operation: "PROCESS", policyVersion: decision.policyVersion };
+      const grantId = "parol6-" + createHash("sha256").update([
+        evidencePackage.id,
+        sourceId,
+        evidencePackage.document.sha256.toLowerCase(),
+        evidencePackage.rights.licenseEvidence.sha256.toLowerCase(),
+        canonicalSource.rights.reviewedAt,
+        canonicalSource.rights.reviewedBy,
+        canonicalSource.rights.basis,
+        decision.policyVersion,
+      ].join("\\0"), "utf8").digest("hex");
+      return {
+        ok: true, sourceId, operation: "PROCESS", policyVersion: decision.policyVersion,
+        grantId, evaluatedAt: Math.floor(Date.parse(timestamp) / 1000),
+      };
     },
   });
 }
