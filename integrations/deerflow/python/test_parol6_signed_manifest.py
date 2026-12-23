@@ -21,7 +21,7 @@ class SignedManifestResolverTests(unittest.TestCase):
         self.job.chmod(0o700)
         self.secret = b"test-only-secret-material-32-bytes-minimum"
         self.payload = {
-            "schemaVersion": "1.0.0",
+            "schemaVersion": "2.0.0",
             "jobId": "job-7",
             "sourceId": "source-7",
             "documentId": "document-7",
