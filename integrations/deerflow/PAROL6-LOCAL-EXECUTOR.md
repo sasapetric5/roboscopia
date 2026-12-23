@@ -203,3 +203,8 @@ The Gateway adapter requests the pinned DeerFlow `updates` stream mode, not `mes
 ## Retry idempotency and fresh rights checks
 
 The Gateway idempotency key is now derived from the stable owner/job/source/document/SHA identity and extractor contract version, not from the timestamped PROCESS capability. A retry therefore addresses the same DeerFlow run even when it obtains a newly evaluated short-lived rights capability. Each attempt still re-checks live PROCESS before contacting the run endpoint; the capability is separately signed and time-bounded. The Node contract test advances the clock between retries and asserts that the capability timestamp changes while the Gateway idempotency key remains identical. A later explicit retry after a terminally failed run must be represented by a new, auditable attempt/version in the PAROL6 job ledger; it must not be manufactured by the model or silently bypass run idempotency.
+
+
+## Durable stream-gap recovery
+
+If DeerFlow reports the pinned Gateway's `stream_replay_gap` event after an idempotent retry, the adapter now reloads the owner-scoped thread state through the authenticated Gateway endpoint. It extracts only the single complete PAROL6 tool call and its matching tool result, then applies the same job/source/document/SHA/page checks. It does not accept assistant prose or a missing/ambiguous result. Recovery is bounded to the same 12 MiB response limit and is covered by positive and negative contract tests. This makes a lost SSE connection recoverable when the durable thread checkpoint contains the completed tool result; if the result is absent, the workflow fails closed and requires an explicit ledger-managed retry attempt.
