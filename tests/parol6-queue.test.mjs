@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { RoboscopiaSpiderLedgerDO } from "../adapters/roboscopia-spider-ledger-do.mjs";
 import { enqueueParol6Workflow, createParol6QueueHandler, createParol6CloudflareDispatcher } from "../worker/parol6-queue.mjs";
+import { createParol6CloudflareServices } from "../worker/parol6-cloudflare-services.mjs";
 
 function makeStorage() {
   const data = new Map();
@@ -226,4 +227,26 @@ test("global idempotency index blocks one request key from creating a second job
     }),
   );
   assert.equal(secondJob.status, 404);
+});
+
+test("DeerFlow service composition submits and reads status through existing DO and Queue", async () => {
+  const { env, sent } = runtime();
+  const services = createParol6CloudflareServices({ env, sourceGate, now: () => 300 });
+  const submitted = await services.submit({
+    jobId: "parol6-service-job-001", sourceId: request.sourceId,
+    idempotencyKey: "df-service-request-001", principal,
+  });
+  assert.equal(submitted.ok, true);
+  assert.equal(submitted.status, "queued");
+  assert.equal(sent.length, 1);
+  const status = await services.getStatus({
+    jobId: "parol6-service-job-001", principal,
+  });
+  assert.equal(status.ok, true);
+  assert.equal(status.status, "queued");
+  const denied = await services.getStatus({
+    jobId: "parol6-service-job-001",
+    principal: { authenticated: true, userId: "user-b", threadId: "thread-b" },
+  });
+  assert.equal(denied.code, "JOB_NOT_FOUND");
 });
