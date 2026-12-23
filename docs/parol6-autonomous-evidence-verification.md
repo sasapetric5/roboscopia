@@ -24,7 +24,7 @@ The review queue closes only these fully verified items. Any missing locator, id
 Use the registered local PDF copy and the repository's existing runner:
 
 ```sh
-node scripts/run-parol6-evidence-pipeline.mjs --json
+node scripts/run-parol6-evidence-pipeline.mjs --pdf /path/to/483727036.pdf --output /tmp/parol6-report.json
 ```
 
-The runner validates the PDF digest, extracts page text locally and emits the candidate-level verification and exception summary. The CI parser benchmark uses synthetic fixtures; it must not be represented as a real PAROL6 document run.
+The runner validates the PDF digest, extracts page text locally and emits the candidate-level verification and exception summary. Contextual qualifiers are checked against their separately registered PDF pages; detailed speed rows must match an exact registered label, page and row value. The CI parser benchmark uses synthetic fixtures; it must not be represented as a real PAROL6 document run.
