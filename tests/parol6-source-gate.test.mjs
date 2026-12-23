@@ -12,7 +12,7 @@ test("canonical PAROL6 Evidence Package authorizes PROCESS only for exact source
   const result = await gate.assertProcessAllowed({ sourceId: evidencePackage.document.sourceId, principal });
   assert.equal(result.ok, true);
   assert.equal(result.operation, "PROCESS");
-  assert.match(result.grantId, /^parol6-[a-f0-9]{64}$/);
+  assert.match(result.decisionId, /^parol6-[a-f0-9]{64}$/);
   assert.equal(result.evaluatedAt, Math.floor(Date.parse("2026-12-23T12:00:00.000Z") / 1000));
 });
 
