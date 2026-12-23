@@ -173,7 +173,7 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     byteSize: bytes.length, pageCount: extractionReport.document.pageCount,
     extractionReport,
   });
-  const pageText = stdout.replace(/\\f+$/g, "").split("\\f").map((text, index) => ({
+  const pageText = stdout.replace(/\f+$/g, "").split("\f").map((text, index) => ({
     page: index + 1,
     text,
   }));
