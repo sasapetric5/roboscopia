@@ -108,6 +108,43 @@ function retry(message, delaySeconds = 30) {
  * no message field selects code or a module. A stage result is checkpointed
  * before the next stage begins. Missing handlers fail closed and retry.
  */
+
+/** Adapter matching parol6-service-adapter.mjs dispatcher contract. */
+export function createParol6CloudflareDispatcher({ env, sourceGate, now = () => Date.now() } = {}) {
+  if (!env || typeof sourceGate?.assertProcessAllowed !== "function" || typeof now !== "function") {
+    throw new TypeError("PAROL6_CLOUDFLARE_DISPATCHER_DEPENDENCIES_REQUIRED");
+  }
+  return Object.freeze({
+    async enqueueIdempotent(input) {
+      if (!plain(input) || input.workflowId !== WORKFLOW_ID) return { ok: false, code: "INVALID_PAROL6_DISPATCH" };
+      const result = await enqueueParol6Workflow(env, {
+        jobId: input.jobId, sourceId: input.sourceId, idempotencyKey: input.idempotencyKey,
+        principal: input.principal, sourceGate, now,
+      });
+      return result.ok ? { ok: true, duplicate: result.duplicate === true, status: result.status }
+        : { ok: false, code: result.code };
+    },
+    async getStatus({ jobId, principal }) {
+      if (!ID.test(jobId || "") || !principal || principal.authenticated !== true ||
+          !ID.test(principal.userId || "") || !ID.test(principal.threadId || "")) {
+        return { ok: false, code: "INVALID_PAROL6_STATUS_QUERY" };
+      }
+      try {
+        const result = await call(ledger(env, jobId), "/job/parol6-get", {
+          jobId, userId: principal.userId, threadId: principal.threadId,
+        });
+        const state = result.state;
+        return {
+          ok: true, jobId: state.jobId, status: state.status,
+          currentStep: state.currentStep, completedSteps: state.completedSteps,
+          outcome: state.outcome, publicationPerformed: false,
+          catalogMutated: false, automaticApproval: false,
+        };
+      } catch { return { ok: false, code: "JOB_NOT_FOUND" }; }
+    },
+  });
+}
+
 export function createParol6QueueHandler({ handlers, now = () => Date.now(), timeoutMs = STEP_TIMEOUT_MS } = {}) {
   if (!plain(handlers) || STEPS.some(step => typeof handlers[step] !== "function") ||
       typeof now !== "function" || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
