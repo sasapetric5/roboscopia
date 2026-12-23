@@ -93,3 +93,6 @@ This adapter is a tested source-level transport boundary only. It is not yet con
 ## Short-lived live PROCESS capability
 
 The Node Gateway adapter now performs a fresh call to the canonical Roboscopia PROCESS gate immediately before each DeerFlow run. It signs the exact job/source/document/SHA/owner/thread identity into a 120-second HMAC capability passed only in LangGraph run `config.context`. The Python tool verifies it in `ToolRuntime.context` before sandbox initialization. This is a short-lived proof of a live Rights Engine decision, not a new legal grant; the internal `decisionId` is a deterministic reference to the scoped source-rights record and policy version. The shared capability secret is operator-managed and is not committed.
+
+
+The new `parol6-live-process-authorizer.mjs` re-resolves the current job, evidence package and canonical source for every PROCESS decision, verifies owner/workflow/state/document/SHA, and invokes the existing Rights Decision Engine. It emits a decision receipt identifier (not a legal grant). Its resolver factory and revocation tests pass, but the actual storage lookups are still operator-injected and are not yet connected to a live Gateway/Worker Registry or Rights service. Manifest schema `2.1.0` and capability schema `1.1.0` make this distinction explicit.
