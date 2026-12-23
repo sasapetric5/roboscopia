@@ -47,6 +47,19 @@ test("holds candidates when page text is unavailable", () => {
   assert.ok(result.reasonCodes.includes("SOURCE_PAGE_UNAVAILABLE"));
 });
 
+test("accepts a value wrapped onto the following PDF text line", () => {
+  const wrapped = { ...document, pages: [{ page: 53, text: "Payload\n              1 kg" }] };
+  const result = verifyEvidenceCandidate({ candidate, document: wrapped });
+  assert.equal(result.status, "verified");
+});
+
+test("does not silently choose between repeated field labels", () => {
+  const repeated = { ...document, pages: [{ page: 53, text: "Payload       1 kg\nPayload       2 kg" }] };
+  const result = verifyEvidenceCandidate({ candidate, document: repeated });
+  assert.equal(result.status, "contradicted");
+  assert.ok(result.reasonCodes.includes("FIELD_LABEL_AMBIGUOUS"));
+});
+
 test("never grants publication or catalog mutation", () => {
   const result = verifyEvidenceCandidate({ candidate, document });
   assert.equal(result.publicationEligible, false);
