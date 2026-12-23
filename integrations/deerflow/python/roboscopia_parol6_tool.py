@@ -1,0 +1,213 @@
+"""PAROL6 PDF extraction tool for DeerFlow v2.2.0.
+
+Operator-installed Gateway tool. The model can provide only a PAROL6 job ID.
+All document identity, PROCESS rights, intake location and user/thread identity
+come from trusted server-side dependencies and DeerFlow ToolRuntime.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import os
+import re
+import stat
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Awaitable, Callable, Mapping
+
+JOB_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+MAX_PDF_BYTES = 25 * 1024 * 1024
+MAX_TEXT_BYTES = 12 * 1024 * 1024
+EXECUTION_TIMEOUT_SECONDS = 45
+SANDBOX_INPUT = "/tmp/roboscopia-parol6/input.pdf"
+SANDBOX_OUTPUT = "/tmp/roboscopia-parol6/output.txt"
+STATUS_MARKER = "__ROBOSCOPIA_PDftotext_EXIT__="
+
+
+class Parol6ToolError(RuntimeError):
+    """Stable, non-sensitive error returned by the tool."""
+
+
+@dataclass(frozen=True)
+class IntakeRecord:
+    job_id: str
+    source_id: str
+    file_name: str
+    document_id: str
+    sha256: str
+    process_permitted: bool
+
+
+@dataclass(frozen=True)
+class IntakeDocument:
+    record: IntakeRecord
+    content: bytes
+
+
+def _valid_filename(name: str) -> bool:
+    return bool(name) and name not in {".", ".."} and Path(name).name == name and "/" not in name and "\\" not in name
+
+
+def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
+    """Read only <root>/<jobId>/<registered filename>, without following links."""
+    if not JOB_ID_RE.fullmatch(record.job_id or ""):
+        raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
+    if not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or ""):
+        raise Parol6ToolError("INVALID_REGISTERED_DOCUMENT")
+    root = root.resolve(strict=True)
+    job_dir = root / record.job_id
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    dir_fd = os.open(job_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        dir_stat = os.fstat(dir_fd)
+        if not stat.S_ISDIR(dir_stat.st_mode) or stat.S_IMODE(dir_stat.st_mode) != 0o700:
+            raise Parol6ToolError("INTAKE_DIRECTORY_NOT_PRIVATE")
+        fd = os.open(record.file_name, flags, dir_fd=dir_fd)
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise Parol6ToolError("INTAKE_FILE_TYPE_REJECTED")
+            if stat.S_IMODE(info.st_mode) != 0o600 or info.st_size < 8 or info.st_size > MAX_PDF_BYTES:
+                raise Parol6ToolError("INTAKE_FILE_MODE_OR_SIZE_REJECTED")
+            chunks: list[bytes] = []
+            remaining = MAX_PDF_BYTES + 1
+            while remaining:
+                part = os.read(fd, min(1024 * 1024, remaining))
+                if not part:
+                    break
+                chunks.append(part)
+                remaining -= len(part)
+            content = b"".join(chunks)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(dir_fd)
+    if not content.startswith(b"%PDF-"):
+        raise Parol6ToolError("PDF_SIGNATURE_INVALID")
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != record.sha256:
+        raise Parol6ToolError("PDF_SHA256_MISMATCH")
+    return content
+
+
+def _parse_exit_marker(output: str) -> int:
+    lines = [line.strip() for line in output.splitlines() if line.strip().startswith(STATUS_MARKER)]
+    if len(lines) != 1:
+        raise Parol6ToolError("PDF_EXTRACTOR_STATUS_MISSING_OR_AMBIGUOUS")
+    value = lines[0][len(STATUS_MARKER):]
+    if value not in {"0", "1", "2", "3", "99"}:
+        raise Parol6ToolError("PDF_EXTRACTOR_STATUS_MALFORMED")
+    return int(value)
+
+
+def _number_pages(text: str) -> tuple[str, int]:
+    # pdftotext -nopgbrk is intentionally NOT used: form-feed separators are
+    # the reliable page boundary. Convert them to explicit, stable page labels.
+    pages = text.split("\f")
+    while pages and not pages[-1].strip():
+        pages.pop()
+    if not pages:
+        raise Parol6ToolError("PDF_TEXT_EMPTY")
+    numbered = "\n".join(f"[PAGE {index}]\n{page.rstrip()}" for index, page in enumerate(pages, 1))
+    if len(numbered.encode("utf-8")) > MAX_TEXT_BYTES:
+        raise Parol6ToolError("PDF_TEXT_LIMIT_EXCEEDED")
+    return numbered, len(pages)
+
+
+def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], IntakeRecord | Awaitable[IntakeRecord]],
+                           assert_process: Callable[[IntakeRecord, object], object | Awaitable[object]]):
+    """Create a DeerFlow @tool using the pinned v2.2.0 sandbox lifecycle.
+
+    resolve_job and assert_process are trusted Gateway dependencies. They must
+    query the authoritative job/source ledger and rights engine respectively.
+    """
+    from langchain.tools import tool
+    from deerflow.tools.types import Runtime
+    from deerflow.sandbox.tools import (
+        ensure_sandbox_initialized_async,
+        sandbox_authorization_scope_async,
+    )
+
+    root = Path(intake_root)
+
+    async def await_if_needed(value):
+        return await value if hasattr(value, "__await__") else value
+
+    @tool(parse_docstring=True)
+    async def parol6_extract_pdf(job_id: str, runtime: Runtime) -> str:
+        """Extract an already-staged, PROCESS-authorized PAROL6 PDF.
+
+        Args:
+            job_id: Exact PAROL6 job identifier from the trusted workflow queue.
+        """
+        if not isinstance(job_id, str) or not JOB_ID_RE.fullmatch(job_id):
+            raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
+
+        record = await await_if_needed(resolve_job(job_id))
+        if not isinstance(record, IntakeRecord) or record.job_id != job_id:
+            raise Parol6ToolError("PAROL6_JOB_NOT_FOUND")
+        if not record.process_permitted:
+            raise Parol6ToolError("PROCESS_NOT_AUTHORIZED")
+        decision = await await_if_needed(assert_process(record, runtime))
+        if decision is not True:
+            raise Parol6ToolError("PROCESS_NOT_AUTHORIZED")
+
+        pdf = await asyncio.to_thread(_read_private_pdf, root, record)
+        if len(pdf) > MAX_PDF_BYTES:
+            raise Parol6ToolError("PDF_SIZE_LIMIT_EXCEEDED")
+
+        async with sandbox_authorization_scope_async(runtime):
+            sandbox = await ensure_sandbox_initialized_async(runtime)
+            try:
+                await sandbox.update_file(SANDBOX_INPUT, pdf)
+                command = (
+                    "set +e; mkdir -p /tmp/roboscopia-parol6; "
+                    "pdftotext -layout -enc UTF-8 /tmp/roboscopia-parol6/input.pdf "
+                    "/tmp/roboscopia-parol6/output.txt; rc=$?; "
+                    "printf '\\n" + STATUS_MARKER + "%s\\n' \"$rc\""
+                )
+                command_task = asyncio.create_task(
+                    sandbox.execute_command(command, timeout=EXECUTION_TIMEOUT_SECONDS)
+                )
+                try:
+                    command_output = await asyncio.wait_for(command_task, timeout=EXECUTION_TIMEOUT_SECONDS)
+                except asyncio.TimeoutError as exc:
+                    command_task.cancel()
+                    raise Parol6ToolError("PDF_EXTRACTION_TIMEOUT") from exc
+                if _parse_exit_marker(str(command_output)) != 0:
+                    raise Parol6ToolError("PDF_EXTRACTION_FAILED")
+
+                raw = await asyncio.wait_for(
+                    sandbox.download_file(SANDBOX_OUTPUT, max_bytes=MAX_TEXT_BYTES),
+                    timeout=10,
+                )
+                if isinstance(raw, str):
+                    raw_bytes = raw.encode("utf-8")
+                elif isinstance(raw, bytes):
+                    raw_bytes = raw
+                else:
+                    raise Parol6ToolError("PDF_TEXT_RESULT_INVALID")
+                if len(raw_bytes) > MAX_TEXT_BYTES:
+                    raise Parol6ToolError("PDF_TEXT_LIMIT_EXCEEDED")
+                text = raw_bytes.decode("utf-8", errors="strict")
+                numbered, page_count = _number_pages(text)
+                return (
+                    f"status=extracted\njob_id={record.job_id}\n"
+                    f"source_id={record.source_id}\ndocument_id={record.document_id}\n"
+                    f"sha256={record.sha256}\npages={page_count}\n"
+                    f"---BEGIN_PAGE_NUMBERED_TEXT---\n{numbered}"
+                )
+            finally:
+                # Cleanup is best-effort but always attempted. The sandbox is
+                # thread-scoped; never delete or release the user's sandbox.
+                cleanup = asyncio.create_task(sandbox.execute_command(
+                    "rm -f /tmp/roboscopia-parol6/input.pdf /tmp/roboscopia-parol6/output.txt",
+                    timeout=5,
+                ))
+                try:
+                    await asyncio.wait_for(asyncio.shield(cleanup), timeout=6)
+                except (Exception, asyncio.CancelledError):
+                    cleanup.cancel()
+
+    return parol6_extract_pdf
