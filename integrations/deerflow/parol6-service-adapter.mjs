@@ -88,6 +88,7 @@ export function createParol6DeerFlowServices({
       sourceId,
       idempotencyKey,
       workflowId: "parol6-document-v1",
+      principal: { authenticated: true, userId: owner.userId, threadId: owner.threadId },
     });
     if (!queued?.ok) return { ok: false, code: "PAROL6_DISPATCH_PENDING" };
 
@@ -113,6 +114,11 @@ export function createParol6DeerFlowServices({
     });
     if (!authorized?.ok) return { ok: false, code: "JOB_NOT_FOUND" };
 
+    if (typeof dispatcher.getStatus === "function") {
+      return dispatcher.getStatus({
+        jobId, principal: { authenticated: true, userId: principal.userId, threadId: principal.threadId },
+      });
+    }
     const result = await registry.get(jobId);
     if (!result?.ok || !result.job) return result || { ok: false, code: "JOB_NOT_FOUND" };
     return {
