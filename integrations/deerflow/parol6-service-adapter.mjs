@@ -56,7 +56,7 @@ export function createParol6DeerFlowServices({
     // This check is deliberately repeated on every retry. A queued job is
     // never a substitute for current source/PROCESS authorization.
     const authorization = await sourceGate.assertProcessAllowed({
-      sourceId, principal: { userId: principal.userId, threadId: principal.threadId },
+      sourceId, principal: { authenticated: true, userId: principal.userId, threadId: principal.threadId },
     });
     if (!authorization?.ok || authorization.sourceId !== sourceId) {
       return { ok: false, code: "SOURCE_PROCESS_NOT_AUTHORIZED" };
