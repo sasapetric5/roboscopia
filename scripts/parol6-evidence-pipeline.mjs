@@ -21,8 +21,8 @@ function pagesFromLocator(locator) {
 }
 
 const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
-  .replace(/\\btwo\\b/g, "2").replace(/\\bone\\b/g, "1")
-  .match(/[a-z]+|\\d+(?:\\.\\d+)?/g) ?? [];
+  .replace(/\btwo\b/g, "2").replace(/\bone\b/g, "1")
+  .match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [];
 
 export function compareCandidateToPackageClaim(candidate, packageClaim) {
   const expectedText = [packageClaim?.value, packageClaim?.qualifier].filter(Boolean).join(" ");
@@ -30,8 +30,8 @@ export function compareCandidateToPackageClaim(candidate, packageClaim) {
   const actual = semanticTokens(candidate?.extractedValue);
   if (!actual.length || !expected.length) return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
 
-  const expectedNumbers = new Set(expected.filter((token) => /^\\d/.test(token)));
-  const actualNumbers = new Set(actual.filter((token) => /^\\d/.test(token)));
+  const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
+  const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token)));
   const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
   if (missingNumbers.length) {
     return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
