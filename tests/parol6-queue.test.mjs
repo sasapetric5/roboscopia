@@ -48,7 +48,10 @@ function runtime() {
 }
 
 const principal = { authenticated: true, userId: "owner-1", threadId: "thread-1" };
-const sourceGate = { async assertProcessAllowed({ sourceId }) { return { ok: true, sourceId }; } };
+const sourceGate = { async assertProcessAllowed({ sourceId, principal: actor }) {
+  assert.equal(actor?.authenticated, true);
+  return { ok: true, sourceId };
+} };
 const request = {
   jobId: "parol6-queue-job-001", sourceId: "src-0001",
   idempotencyKey: "df-request-001", principal, sourceGate, now: () => 100,
@@ -176,7 +179,8 @@ test("queue consumer rechecks PROCESS permission before each stage and quarantin
   const completed = [];
   let checks = 0;
   const revokingGate = {
-    async assertProcessAllowed({ sourceId }) {
+    async assertProcessAllowed({ sourceId, principal: actor }) {
+      assert.equal(actor?.authenticated, true);
       checks++;
       return checks === 1 ? { ok: true, sourceId } : { ok: false };
     },
