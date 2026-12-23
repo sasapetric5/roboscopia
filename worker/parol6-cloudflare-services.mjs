@@ -1,5 +1,8 @@
 import { createParol6DeerFlowServices } from "../integrations/deerflow/parol6-service-adapter.mjs";
 import { createParol6CloudflareDispatcher } from "./parol6-queue.mjs";
+import database from "../data/robots.json" with { type: "json" };
+import evidencePackage from "../data/evidence-packages/source-robotics-parol6-release1-2026-a.json" with { type: "json" };
+import { createParol6ProcessGate } from "./parol6-source-gate.mjs";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
@@ -28,9 +31,13 @@ async function post(stub, path, body) {
  * Durable Object. No Worker route is activated by importing this module.
  */
 export function createParol6CloudflareServices({ env, sourceGate, now = () => Date.now() } = {}) {
-  if (!env || typeof sourceGate?.assertProcessAllowed !== "function" || typeof now !== "function") {
+  if (!env || (sourceGate !== undefined && typeof sourceGate?.assertProcessAllowed !== "function") || typeof now !== "function") {
     throw new TypeError("PAROL6_CLOUDFLARE_SERVICES_DEPENDENCIES_REQUIRED");
   }
+
+  const trustedSourceGate = sourceGate || createParol6ProcessGate({
+    evidencePackage, database, now: () => new Date(now()).toISOString(),
+  });
 
   const registry = Object.freeze({
     async create(input) {
@@ -89,6 +96,6 @@ export function createParol6CloudflareServices({ env, sourceGate, now = () => Da
     },
   });
 
-  const dispatcher = createParol6CloudflareDispatcher({ env, sourceGate, now });
-  return createParol6DeerFlowServices({ sourceGate, registry, ownership, dispatcher, now });
+  const dispatcher = createParol6CloudflareDispatcher({ env, sourceGate: trustedSourceGate, now });
+  return createParol6DeerFlowServices({ sourceGate: trustedSourceGate, registry, ownership, dispatcher, now });
 }
