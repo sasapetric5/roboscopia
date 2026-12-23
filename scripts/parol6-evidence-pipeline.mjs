@@ -44,7 +44,7 @@ export function compareCandidateToPackageClaim(candidate, packageClaim) {
     return { status: actualNumbers.size ? "supported" : "insufficient_evidence", reasonCode: null, missingTokens: [] };
   }
 
-  const stopWords = new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by"]);
+  const stopWords = new Set(["the", "a", "an", "to", "of", "and", "from", "at", "on", "across", "with", "for", "in", "by", "see", "section", "measured"]);
   const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
   const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
   const missingWords = [...expectedWords].filter((token) => !actualWords.has(token));
