@@ -34,7 +34,7 @@ The bridge in `capability-bridge.mjs` is transport-agnostic and intentionally do
 
 There is deliberately no generic RPC, arbitrary URL fetch, shell, filesystem, SQL, MCP registration, candidate approval, rights grant, catalog write, publication, Git push/merge, or deployment operation.
 
-A PAROL6 submission must enter the existing workflow. That workflow and its existing source/rights/evidence gates remain responsible for authorization and quarantine. The bridge itself never grants PROCESS or DOWNLOAD permission and never treats a successful extraction as factual verification. Each submission passes the request ID as an idempotency key. Before runtime activation, the existing job service must persist a uniqueness constraint scoped to authenticated user + thread + idempotency key and return the original job for retries; an in-memory bridge cache is not sufficient.
+A PAROL6 submission must enter the existing workflow. That workflow and its existing source/rights/evidence gates remain responsible for authorization and quarantine. The bridge itself never grants PROCESS or DOWNLOAD permission and never treats a successful extraction as factual verification. Each submission derives a deterministic SHA-256 idempotency key from the trusted authenticated user ID, thread ID, and request ID. This namespaces keys for the existing global `Parol6JobRegistry` without exposing identity values. The registry persists the key and job atomically in its durable storage transaction, returns the original job for same-scope retries, and rejects a key reused with a different source. The bridge does not replace or emulate that durable ledger.
 
 ## Sandbox pilot profile
 
