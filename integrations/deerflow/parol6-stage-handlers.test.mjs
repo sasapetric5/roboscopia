@@ -66,9 +66,14 @@ test("extraction handler verifies a persisted approved Research artifact and rec
 test("extraction handler discards a late result after its AbortSignal is cancelled", async () => {
   const store = memoryStore();
   let releaseExtraction;
+  let markExtractionStarted;
+  const extractionStarted = new Promise(resolve => { markExtractionStarted = resolve; });
   const handlers = createParol6StageHandlers({
     evidencePackage, db: robots, canonicalSource, artifactStore: store,
-    extractAndAcquire: async () => new Promise(resolve => { releaseExtraction = resolve; }),
+    extractAndAcquire: async () => {
+      markExtractionStarted();
+      return new Promise(resolve => { releaseExtraction = resolve; });
+    },
   });
   const research = await handlers.research({ jobId: "job-cancelled" });
   const controller = new AbortController();
@@ -77,8 +82,7 @@ test("extraction handler discards a late result after its AbortSignal is cancell
     priorResults: [{ step: "research", artifactRef: research.artifactRef }],
     signal: controller.signal,
   });
-  // Let the async handler reach the injected extraction boundary.
-  await Promise.resolve();
+  await extractionStarted;
   controller.abort("test cancellation");
   releaseExtraction({ extractionReport: {}, acquisitionReport: {} });
   await assert.rejects(pending, /PAROL6_EXTRACTION_CANCELLED/);
