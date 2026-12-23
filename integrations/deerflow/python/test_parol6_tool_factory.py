@@ -72,6 +72,7 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
         langchain_tools = types.ModuleType("langchain.tools")
         langchain_tools.tool = lambda **kwargs: (lambda fn: fn)
         deerflow = types.ModuleType("deerflow")
+        deerflow.__path__ = []
         deerflow_tools = types.ModuleType("deerflow.tools")
         deerflow_types = types.ModuleType("deerflow.tools.types")
         deerflow_types.Runtime = object
@@ -126,6 +127,17 @@ class Parol6ToolFactoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(extraction_commands[0].count("pdftotext"), 1)
         self.assertEqual(extraction_commands[0].count("command -v timeout"), 1)
         self.assertTrue(any(command.startswith("rm -f ") for command, _ in self.sandbox.commands))
+
+    async def test_runtime_owner_mismatch_prevents_sandbox_creation(self):
+        tool = create_parol6_pdf_tool(
+            intake_root=str(self.root),
+            resolve_job=lambda job_id: self.record,
+            assert_process=lambda record, runtime: True,
+        )
+        with self.assertRaisesRegex(Parol6ToolError, "PAROL6_JOB_OWNER_MISMATCH"):
+            await tool("job-1", types.SimpleNamespace(user_id="another-owner"))
+        self.assertEqual(self.sandbox_initializations, 0)
+        self.assertEqual(self.sandbox.uploads, [])
 
     async def test_process_denial_prevents_sandbox_creation(self):
         tool = create_parol6_pdf_tool(
