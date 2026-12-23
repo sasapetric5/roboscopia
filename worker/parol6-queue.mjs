@@ -83,12 +83,18 @@ function validMessage(body) {
     Object.keys(body).every(key => ["schemaVersion", "kind", "jobId", "sourceId", "workflowId", "idempotencyKey", "queuedAt"].includes(key));
 }
 
-async function withTimeout(promise, ms) {
+async function withTimeout(run, ms) {
+  const controller = new AbortController();
   let timer;
   try {
     return await Promise.race([
-      promise,
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("PAROL6_STEP_TIMEOUT")), ms); }),
+      Promise.resolve().then(() => run(controller.signal)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort("PAROL6_STEP_TIMEOUT");
+          reject(new Error("PAROL6_STEP_TIMEOUT"));
+        }, ms);
+      }),
     ]);
   } finally { clearTimeout(timer); }
 }
@@ -138,10 +144,10 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
           await call(stub, "/job/parol6-heartbeat", { jobId: body.jobId, claimVersion, now: heartbeatAt });
           let result;
           try {
-            result = await withTimeout(Promise.resolve().then(() => handlers[step]({
+            result = await withTimeout(signal => handlers[step]({
               jobId: body.jobId, sourceId: body.sourceId, step,
-              priorResults: job.stepResults, signal: undefined,
-            })), timeoutMs);
+              priorResults: job.stepResults, signal,
+            }), timeoutMs);
           } catch {
             failed = true;
             break;
