@@ -74,3 +74,12 @@ The adapter does **not** implement the Linux PDF executor or connect to a live D
 ## Verification status
 
 The bridge, service adapter, Durable Object lease/checkpoint methods, and queue producer/consumer have source-level tests for allowlisting, principal handling, PROCESS authorization, ownership checks, idempotent enqueue retries, parallel claims, lease expiry, stale-worker fencing, five-stage checkpoints, and rights fail-closed behavior. These tests do not prove that the production source gate, ownership store, five trusted stage handlers, Worker queue routing, DeerFlow runtime, or isolated Linux VM are installed and connected. The complete pinned DeerFlow archive is still not downloaded or checksum-verified; no end-to-end runtime integration or production deployment is claimed.
+
+
+## Gateway-backed extraction adapter (staging)
+
+`integrations/deerflow/parol6-gateway-executor.mjs` implements the Node-to-DeerFlow Gateway transport used as the `extractPdfText` dependency of the fixed Linux stage handler. It resolves the job owner and document identity from trusted registry data, creates a deterministic owner-scoped thread, starts a retry-idempotent agent run, and accepts only the exact `parol6_extract_pdf` tool result from the SSE stream. It validates job/source/document/SHA/page count and page-number sequence; model prose is never treated as extraction evidence.
+
+The Python intake manifest now carries a signed `ownerUserId`. The tool checks that identity against DeerFlow's server-authenticated `resolve_runtime_user_id(runtime)` before reading the file or acquiring a sandbox. The injected live Rights Engine callback remains mandatory and must re-evaluate PROCESS immediately before transfer.
+
+This adapter is a tested source-level transport boundary only. It is not yet configured against an installed Gateway, custom agent, private intake mount, live Registry/Rights Engine, or pinned AIO image. It is not routed from the Cloudflare queue consumer. No provider credentials, internal auth secret, paid service, production route, or deployment has been added.
