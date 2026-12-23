@@ -107,7 +107,7 @@ test("fails closed if the matching report permits automatic approval or catalog 
 test("fails closed if any comparison bypasses human review without a verified automated resolution", () => {
   const report = baseReport();
   report.matches[0].reviewRequired = false;
-  assert.throws(() => buildEvidenceMatchingReviewQueue(report), /automated-resolution or catalog-safety/);
+  assert.throws(() => buildEvidenceMatchingReviewQueue(report), /human-review or catalog-safety/);
   const changed = baseReport();
   changed.matches[0].catalogMutationAllowed = true;
   assert.throws(() => buildEvidenceMatchingReviewQueue(changed), /human-review or catalog-safety/);
