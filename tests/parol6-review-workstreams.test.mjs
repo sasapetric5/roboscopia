@@ -4,7 +4,7 @@ import { buildParol6ReviewWorkstreams } from "../scripts/parol6-review-workstrea
 const queue = { modelId: "parol6", documentId: "source-robotics-parol6-manual-release1-2026-a", counts: { total: 21 },
   items: Array.from({ length: 21 }, (_, i) => ({
     matchId: "match-" + i, field: i < 19 ? (i === 0 ? "mass" : "scalar-" + i) : ["reach","payload"][i-19],
-    matchingStatus: i < 14 ? "value_match_unverified" : "non_scalar_review",
+    matchingStatus: i < 19 ? "value_match_unverified" : "non_scalar_review",
     evidenceLocator: "PDF p." + (i < 19 ? 53 : [53,53][i-19]),
     catalogMutationAllowed: false, automaticApproval: false,
   })) };
