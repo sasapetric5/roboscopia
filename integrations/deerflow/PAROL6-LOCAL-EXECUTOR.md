@@ -208,3 +208,36 @@ The Gateway idempotency key is now derived from the stable owner/job/source/docu
 ## Durable stream-gap recovery
 
 If DeerFlow reports the pinned Gateway's `stream_replay_gap` event after an idempotent retry, the adapter now reloads the owner-scoped thread state through the authenticated Gateway endpoint. It extracts only the single complete PAROL6 tool call and its matching tool result, then applies the same job/source/document/SHA/page checks. It does not accept assistant prose or a missing/ambiguous result. Recovery is bounded to the same 12 MiB response limit and is covered by positive and negative contract tests. This makes a lost SSE connection recoverable when the durable thread checkpoint contains the completed tool result; if the result is absent, the workflow fails closed and requires an explicit ledger-managed retry attempt.
+
+
+## Fresh PROCESS decision binding (staging)
+
+`parol6-live-process-authorizer.mjs` adds a strict authorization adapter for the Gateway executor. It accepts only a trusted `resolveAuthoritativeContext` callback, and calls it again for every run using the exact job/source/document identity. It checks the current job owner, workflow, running state, source/document/SHA identity, then re-evaluates the current Evidence Package against the canonical source using the existing Rights Decision Engine. It returns a signed-capability input containing a deterministic `decisionId`, not a fabricated legal `grantId`.
+
+Example composition (all resolvers below are operator-owned adapters to the existing durable PAROL6 job registry and canonical source/evidence stores; they are not supplied by the model):
+
+```js
+import { createParol6LiveProcessAuthorizer } from "./parol6-live-process-authorizer.mjs";
+import { createDeerFlowGatewayPdfExtractor } from "./parol6-gateway-executor.mjs";
+
+const assertProcess = createParol6LiveProcessAuthorizer({
+  resolveAuthoritativeContext: async ({ jobId, sourceId, documentId }) => {
+    const job = await parol6JobRegistry.get(jobId);
+    const evidencePackage = await evidencePackageStore.get(documentId);
+    const canonicalSource = await sourceRegistry.get(sourceId);
+    return { job, evidencePackage, canonicalSource };
+  },
+});
+
+const extractPdfText = createDeerFlowGatewayPdfExtractor({
+  gatewayUrl: process.env.DEERFLOW_GATEWAY_URL,
+  internalToken: process.env.DEERFLOW_INTERNAL_AUTH_TOKEN,
+  processCapabilitySecret: process.env.ROBOSCOPIA_PROCESS_CAPABILITY_SECRET,
+  resolveJob: async jobId => parol6JobRegistry.getGatewayIdentity(jobId),
+  assertProcess,
+});
+```
+
+The resolver names in this example describe the required contracts; bind them to the concrete storage interfaces in the installed Roboscopia worker/VM runtime. The staging repository does not yet provide a verified, live Gateway-side implementation of all three lookups, so this factory is tested but **not wired to the production or Worker job ledger**. The pure Rights Decision Engine is now re-evaluated per call against freshly returned records; a resolver that returns cached JSON would not meet the contract. The capability is valid for at most 120 seconds and is additionally bound to the DeerFlow authenticated owner and deterministic thread. 
+
+Manifest schema is now `2.1.0`; capability schema is `1.1.0`. Both identify the Rights Engine output as a `decisionId`, not a separate legal grant. 
