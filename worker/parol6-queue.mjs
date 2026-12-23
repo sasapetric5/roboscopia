@@ -58,9 +58,14 @@ export async function enqueueParol6Workflow(env, {
   }
   const timestamp = now();
   if (!Number.isSafeInteger(timestamp) || timestamp < 0) return { ok: false, code: "INVALID_CLOCK" };
-  let stub;
   try {
-    stub = ledger(env, jobId);
+    const namespace = env.ROBO_SPIDER_LEDGER;
+    const index = namespace.get(namespace.idFromName("parol6-idempotency-index"));
+    const reservation = await call(index, "/job/parol6-idempotency-reserve", {
+      jobId, sourceId, workflowId: WORKFLOW_ID, idempotencyKey,
+      userId: principal.userId, threadId: principal.threadId, now: timestamp,
+    });
+    const stub = ledger(env, jobId);
     const created = await call(stub, "/job/parol6-create", {
       jobId, sourceId, workflowId: WORKFLOW_ID, idempotencyKey,
       userId: principal.userId, threadId: principal.threadId, now: timestamp,
@@ -69,10 +74,13 @@ export async function enqueueParol6Workflow(env, {
       schemaVersion: 1, kind: "parol6_workflow", jobId, sourceId,
       workflowId: WORKFLOW_ID, idempotencyKey, queuedAt: timestamp,
     });
-    return { ok: true, jobId, status: created.state.status, duplicate: created.duplicate === true,
+    return { ok: true, jobId, status: created.state.status,
+      duplicate: reservation.duplicate === true || created.duplicate === true,
       publicationPerformed: false, catalogMutated: false, automaticApproval: false };
   } catch (error) {
-    return { ok: false, code: error?.message || "PAROL6_DISPATCH_PENDING", retryable: true };
+    const code = error?.message || "PAROL6_DISPATCH_PENDING";
+    const conflict = error?.status === 409;
+    return { ok: false, code, retryable: !conflict };
   }
 }
 
