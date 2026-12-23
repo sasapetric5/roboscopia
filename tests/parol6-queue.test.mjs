@@ -98,7 +98,7 @@ test("queue consumer executes fixed five handlers and checkpoints every stage", 
       step, async () => { completed.push(step); return { status: "passed", summary: step }; },
     ]),
   );
-  const queue = createParol6QueueHandler({ handlers, now: () => 200 });
+  const queue = createParol6QueueHandler({ handlers, sourceGate, now: () => 200 });
   const message = {
     body: sent[0], acked: false, retried: false,
     ack() { this.acked = true; }, retry() { this.retried = true; },
@@ -129,7 +129,7 @@ test("queue consumer stops at unresolved rights and never executes review", asyn
     rights: async () => { completed.push("rights"); return { status: "needs_verification", reasonCode: "RIGHTS_UNRESOLVED" }; },
     review: async () => { completed.push("review"); return { status: "passed" }; },
   };
-  const queue = createParol6QueueHandler({ handlers, now: () => 200 });
+  const queue = createParol6QueueHandler({ handlers, sourceGate, now: () => 200 });
   const message = { body: sent[0], acked: false, ack() { this.acked = true; }, retry() {} };
   await queue({ messages: [message] }, env);
   assert.deepEqual(completed, ["research", "extraction", "evidence", "rights"]);
@@ -139,6 +139,7 @@ test("queue consumer stops at unresolved rights and never executes review", asyn
 test("queue message cannot choose arbitrary handler or workflow", async () => {
   const { env } = runtime();
   const queue = createParol6QueueHandler({
+    sourceGate,
     handlers: Object.fromEntries(["research", "extraction", "evidence", "rights", "review"].map(step => [step, async () => ({ status: "passed" })])),
     now: () => 200,
   });
@@ -167,4 +168,39 @@ test("Cloudflare dispatcher matches DeerFlow service contract and returns owner-
     principal: { authenticated: true, userId: "other-user", threadId: "other-thread" },
   });
   assert.equal(denied.code, "JOB_NOT_FOUND");
+});
+
+test("queue consumer rechecks PROCESS permission before each stage and quarantines revoked access", async () => {
+  const { env, sent } = runtime();
+  await enqueueParol6Workflow(env, request);
+  const completed = [];
+  let checks = 0;
+  const revokingGate = {
+    async assertProcessAllowed({ sourceId }) {
+      checks++;
+      return checks === 1 ? { ok: true, sourceId } : { ok: false };
+    },
+  };
+  const handlers = Object.fromEntries(
+    ["research", "extraction", "evidence", "rights", "review"].map(step => [
+      step, async () => { completed.push(step); return { status: "passed" }; },
+    ]),
+  );
+  const queue = createParol6QueueHandler({ handlers, sourceGate: revokingGate, now: () => 200 });
+  const message = { body: sent[0], acked: false, retried: false,
+    ack() { this.acked = true; }, retry() { this.retried = true; } };
+  await queue({ messages: [message] }, env);
+  assert.deepEqual(completed, ["research"]);
+  assert.equal(checks, 2);
+  assert.equal(message.acked, true);
+  assert.equal(message.retried, false);
+  const response = await env.ROBO_SPIDER_LEDGER.get("job:" + request.jobId).fetch(
+    new Request("https://ledger.internal/job/parol6-get", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jobId: request.jobId, userId: principal.userId, threadId: principal.threadId }),
+    }),
+  );
+  const status = await response.json();
+  assert.equal(status.state.status, "needs_review");
+  assert.equal(status.state.outcome.reasonCode, "PROCESS_NOT_AUTHORIZED");
 });
