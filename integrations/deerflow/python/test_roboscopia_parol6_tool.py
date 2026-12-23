@@ -37,6 +37,7 @@ class Parol6ToolContractTests(unittest.TestCase):
             file_name="registered.pdf",
             document_id="parol6-doc",
             sha256=hashlib.sha256(self.pdf).hexdigest(),
+            owner_user_id="roboscopia-owner-7",
             process_permitted=True,
         )
 
@@ -51,6 +52,7 @@ class Parol6ToolContractTests(unittest.TestCase):
             "documentId": "parol6-doc",
             "fileName": "registered.pdf",
             "sha256": hashlib.sha256(self.pdf).hexdigest(),
+            "ownerUserId": "roboscopia-owner-7",
             "processAuthorization": {
                 "operation": "PROCESS",
                 "status": status,
