@@ -147,9 +147,9 @@ export function createParol6CloudflareDispatcher({ env, sourceGate, now = () => 
   });
 }
 
-export function createParol6QueueHandler({ handlers, now = () => Date.now(), timeoutMs = STEP_TIMEOUT_MS } = {}) {
+export function createParol6QueueHandler({ handlers, sourceGate, now = () => Date.now(), timeoutMs = STEP_TIMEOUT_MS } = {}) {
   if (!plain(handlers) || STEPS.some(step => typeof handlers[step] !== "function") ||
-      typeof now !== "function" || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+      typeof sourceGate?.assertProcessAllowed !== "function" || typeof now !== "function" || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
     throw new TypeError("PAROL6_TRUSTED_HANDLERS_REQUIRED");
   }
 
@@ -179,6 +179,25 @@ export function createParol6QueueHandler({ handlers, now = () => Date.now(), tim
           if (job.status !== "running" || job.claimVersion !== claimVersion) { failed = true; break; }
           if (job.completedSteps.includes(step)) continue;
           if (job.currentStep !== step) { failed = true; break; }
+          let authorization;
+          try {
+            authorization = await sourceGate.assertProcessAllowed({
+              sourceId: body.sourceId, principal: { userId: job.userId, threadId: job.threadId },
+            });
+          } catch {
+            failed = true;
+            break;
+          }
+          if (authorization?.ok !== true || authorization.sourceId !== body.sourceId) {
+            const held = await call(stub, "/job/parol6-step-result", {
+              jobId: body.jobId, claimVersion, step,
+              result: { status: "quarantine", reasonCode: "PROCESS_NOT_AUTHORIZED", summary: "PROCESS permission is not currently valid." },
+              now: now(),
+            });
+            if (["needs_review", "failed", "completed"].includes(held.state?.status)) terminalAfterStep = true;
+            else failed = true;
+            break;
+          }
           const heartbeatAt = now();
           await call(stub, "/job/parol6-heartbeat", { jobId: body.jobId, claimVersion, now: heartbeatAt });
           let result;
