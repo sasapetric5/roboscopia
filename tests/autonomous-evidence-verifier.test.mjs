@@ -63,7 +63,7 @@ test("does not silently choose between repeated field labels", () => {
 test("uses the registered line locator to disambiguate repeated labels elsewhere on a page", () => {
   const repeated = {
     ...document,
-    pages: [{ page: 53, text: "Joint 1       194.8° (±97.4°)\\n\\nJoint 1       132 °/s (15000 steps/s)" }],
+    pages: [{ page: 53, text: "Joint 1       194.8° (±97.4°)\n\nJoint 1       132 °/s (15000 steps/s)" }],
   };
   const jointCandidate = {
     ...candidate,
@@ -82,7 +82,7 @@ test("verifies a table label and value wrapped across adjacent PDF text lines", 
     ...document,
     pages: [{
       page: 54,
-      text: "Operating                  Room temperature; printed parts limit motor\\n  temperature                temperatures",
+      text: "Operating                  Room temperature; printed parts limit motor\n  temperature                temperatures",
     }],
   };
   const operatingTemperature = {
