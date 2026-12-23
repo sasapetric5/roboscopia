@@ -68,3 +68,19 @@ This is a source-verified integration decision, not an installed package or a ru
 ## Current limitation
 
 This is source-level integration code with injectable intake and extraction boundaries. The Node-side factory now requires a DeerFlow AIO sandbox-backed text extractor and will not silently fall back to executing Poppler in the Gateway process. That AIO adapter has not yet been implemented or bound to a live Gateway, and the system has not been installed in a dedicated Linux VM or run against the original PAROL6 PDF in this session. CI tests can verify the contracts and fail-closed behavior, but cannot substitute for that real-document pilot.
+
+
+## Python AIO tool implementation (staging)
+
+The first Python implementation now exists at `integrations/deerflow/python/roboscopia_parol6_tool.py`. It exposes `create_parol6_pdf_tool(...)`, which creates a LangChain async tool with exactly one model-visible argument: `job_id`. DeerFlow injects its `Runtime`; the tool enters the pinned sandbox authorization scope and calls `ensure_sandbox_initialized_async(runtime)`.
+
+The trusted operator must inject two dependencies:
+
+- `resolve_job(job_id)`: resolves the authoritative PAROL6 ledger record (job, source, registered filename, document identity, expected SHA-256 and current PROCESS eligibility). It must not accept model-supplied paths or identities.
+- `assert_process(record, runtime)`: re-evaluates the current PROCESS grant against the canonical source and authenticated run context immediately before reading/transferring the PDF. It must return the literal boolean `True` only on approval.
+
+The intake reader is limited to `<configured-root>/<jobId>/<registered filename>`, rejects symlinks and non-regular/multi-link files, enforces owner and private POSIX modes, checks PDF signature, size and SHA-256. The tool transfers bytes to fixed sandbox paths, runs a fixed Poppler command, requires one explicit exit marker, downloads bounded UTF-8 output, and converts form-feed page separators into explicit `[PAGE n]` labels. Temporary files are removed in a `finally` block; cancellation is re-raised after cleanup is attempted.
+
+A standard-library unittest suite and a dedicated Python 3.12 GitHub Actions workflow were added. These test the local intake and output contracts without requiring DeerFlow dependencies.
+
+**Not yet complete / not yet verified:** the operator resolver and rights callback have not been implemented or bound to the live PAROL6 ledger; no pinned DeerFlow environment has imported/registered this package; the sandbox image digest and Poppler binary have not been verified; no actual AIO command, timeout, cancellation or cleanup has been exercised against a running sandbox. The Python CI tests validate the pure local contracts only. This is not yet an end-to-end Gateway adapter or a processed original PAROL6 PDF.
