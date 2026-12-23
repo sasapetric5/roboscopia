@@ -59,6 +59,12 @@ The example YAML selects DeerFlow's Docker AIO sandbox with network mode `isolat
 - Do not add provider credentials or paid services without separate approval.
 - Do not switch to unrestricted `open` egress as a workaround.
 
+## Fixed five-stage handler adapter
+
+`parol6-stage-handlers.mjs` binds the five existing PAROL6 stage functions to the DeerFlow workflow runner contract. It persists each successful stage artifact in the isolated filesystem store and returns only the bounded artifact reference to the workflow ledger. Later stages load and verify the prior artifact by job and stage identity. The Extraction handler requires an approved Research artifact, then independently rechecks PROCESS immediately before invoking the injected `extractAndAcquire` runtime boundary. The acquisition receipt is stored without its duplicate embedded extraction report; the extraction report itself remains available for Evidence matching.
+
+The adapter does **not** implement the Linux PDF executor or connect to a live DeerFlow Gateway. `extractAndAcquire` must be supplied by a trusted runtime adapter running in the dedicated isolated Linux VM. Until that executor and pinned DeerFlow runtime are installed and tested end-to-end, this is a source-level integration boundary, not a completed DeerFlow runtime integration.
+
 ## Isolated stage artifact store
 
 `scripts/parol6-artifact-store.mjs` adds a filesystem-backed, content-addressed JSON artifact store intended to run only inside the dedicated isolated DeerFlow Linux VM. It writes under per-job/per-stage directories, uses exclusive temporary files and no-overwrite hard-link publication, enforces a 1 MiB maximum, and returns the bounded `{key, sha256, contentType, byteSize}` reference persisted by the Durable Object. Reads re-check regular-file identity, byte size, JSON shape, and SHA-256. Invalid identities, path traversal, symlinked directories/files, tampered content, and conflicting writes fail closed. The store is not mounted into Cloudflare Workers and does not store PDFs in Durable Objects.
