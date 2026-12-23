@@ -945,8 +945,9 @@ export class RoboscopiaSpiderLedgerDO {
       if (normalized.status === "failed") {
         status = "failed"; currentStep = null;
         outcome = { code: normalized.reasonCode || "STEP_FAILED", summary: input.step };
-      } else if (normalized.status === "quarantine" ||
-          (input.step === "rights" && normalized.status !== "passed")) {
+      } else if (normalized.status !== "passed") {
+        // Every stage is fail-closed: unresolved research, extraction, evidence,
+        // rights, or review must not flow into a later stage as a success.
         status = "needs_review"; currentStep = null;
         outcome = { code: normalized.reasonCode || "REVIEW_REQUIRED", summary: input.step };
       } else if (completedSteps.length === PAROL6_STEPS.length) {
