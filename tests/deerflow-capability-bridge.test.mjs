@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Parol6JobRegistry } from "../adapters/parol6-job-registry.mjs";
 import {
   createDeerFlowCapabilityBridge,
   DEERFLOW_BRIDGE_PROTOCOL,
@@ -116,19 +117,54 @@ test("invalid entity types, IDs, and extra input keys are rejected", async () =>
   assert.equal(deps.calls.length, 0);
 });
 
-test("PAROL6 submission forwards a stable idempotency key scoped by request and principal", async () => {
-  const deps = services();
+test("PAROL6 retries reuse the durable job while separate principals remain isolated", async () => {
+  const data = new Map();
+  const storage = {
+    async get(key) { return structuredClone(data.get(key)); },
+    async transaction(fn) {
+      const staged = new Map(data);
+      const result = await fn({
+        async get(key) { return structuredClone(staged.get(key)); },
+        async put(key, value) { staged.set(key, structuredClone(value)); },
+      });
+      data.clear();
+      for (const [key, value] of staged) data.set(key, value);
+      return result;
+    },
+  };
+  const registry = new Parol6JobRegistry(storage);
+  const deps = services({
+    parol6: {
+      async submit(args) {
+        return registry.create({
+          jobId: args.jobId,
+          idempotencyKey: args.idempotencyKey,
+          workflowId: "parol6-document-v1",
+          sourceId: args.sourceId,
+          createdAt: 100,
+        });
+      },
+    },
+  });
   const bridge = createDeerFlowCapabilityBridge(deps.value);
-  const item = request("parol6.submit", { jobId: "job-1", sourceId: "source-1" }, "retry-key-77");
+  const item = request("parol6.submit", { jobId: "job-user-a-1", sourceId: "source-1" }, "retry-key-77");
   const first = await bridge.handle(item, { principal });
-  const retry = await bridge.handle(item, { principal });
+  const retry = await bridge.handle(
+    request("parol6.submit", { jobId: "job-user-a-2", sourceId: "source-1" }, "retry-key-77"),
+    { principal },
+  );
+  const otherPrincipal = { authenticated: true, userId: "other-user", threadId: "other-thread" };
+  const isolated = await bridge.handle(
+    request("parol6.submit", { jobId: "job-user-b-1", sourceId: "source-1" }, "retry-key-77"),
+    { principal: otherPrincipal },
+  );
   assert.equal(first.ok, true);
   assert.equal(retry.ok, true);
-  const submits = deps.calls.filter(([name]) => name === "submit");
-  assert.equal(submits.length, 2);
-  assert.equal(submits[0][1].idempotencyKey, "retry-key-77");
-  assert.equal(submits[1][1].idempotencyKey, "retry-key-77");
-  assert.deepEqual(submits[0][1].principal, submits[1][1].principal);
+  assert.equal(retry.data.duplicate, true);
+  assert.equal(retry.data.job.jobId, "job-user-a-1");
+  assert.equal(isolated.ok, true);
+  assert.equal(isolated.data.duplicate, false);
+  assert.equal(isolated.data.job.jobId, "job-user-b-1");
 });
 
 test("PAROL6 submission rejects unsafe claims of mutation, approval, rights, or publication", async () => {
