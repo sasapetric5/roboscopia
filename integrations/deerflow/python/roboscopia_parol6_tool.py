@@ -112,12 +112,12 @@ def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str
         if not hmac.compare_digest(signature, expected):
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_SIGNATURE_INVALID")
         required = {"schemaVersion", "jobId", "sourceId", "documentId", "fileName", "sha256", "ownerUserId", "processAuthorization"}
-        if set(payload) != required or payload.get("schemaVersion") != "2.0.0" or payload.get("jobId") != job_id:
+        if set(payload) != required or payload.get("schemaVersion") != "2.1.0" or payload.get("jobId") != job_id:
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_IDENTITY_INVALID")
         auth = payload.get("processAuthorization")
-        if (not isinstance(auth, dict) or set(auth) != {"operation", "status", "grantId", "evaluatedAt"}
+        if (not isinstance(auth, dict) or set(auth) != {"operation", "status", "decisionId", "evaluatedAt"}
                 or auth.get("operation") != "PROCESS" or auth.get("status") != "APPROVED"
-                or not isinstance(auth.get("grantId"), str) or not JOB_ID_RE.fullmatch(auth["grantId"])
+                or not isinstance(auth.get("decisionId"), str) or not JOB_ID_RE.fullmatch(auth["decisionId"])
                 or not isinstance(auth.get("evaluatedAt"), int) or isinstance(auth.get("evaluatedAt"), bool)
                 or auth["evaluatedAt"] < 0):
             raise Parol6ToolError("PAROL6_PROCESS_AUTHORIZATION_MISSING")
@@ -365,9 +365,9 @@ def create_signed_process_assertion(*, capability_secret: bytes | str,
         required = {
             "schemaVersion", "operation", "status", "jobId", "sourceId",
             "documentId", "sha256", "ownerUserId", "deerflowThreadId",
-            "grantId", "evaluatedAt", "issuedAt", "expiresAt",
+            "decisionId", "evaluatedAt", "issuedAt", "expiresAt",
         }
-        if set(payload) != required or payload.get("schemaVersion") != "1.0.0":
+        if set(payload) != required or payload.get("schemaVersion") != "1.1.0":
             raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_SCHEMA_INVALID")
         if (payload.get("operation") != "PROCESS" or payload.get("status") != "APPROVED"
                 or payload.get("jobId") != record.job_id
@@ -376,8 +376,8 @@ def create_signed_process_assertion(*, capability_secret: bytes | str,
                 or payload.get("sha256") != record.sha256
                 or payload.get("ownerUserId") != record.owner_user_id
                 or payload.get("deerflowThreadId") != context.get("thread_id")
-                or not isinstance(payload.get("grantId"), str)
-                or not JOB_ID_RE.fullmatch(payload["grantId"])):
+                or not isinstance(payload.get("decisionId"), str)
+                or not JOB_ID_RE.fullmatch(payload["decisionId"])):
             raise Parol6ToolError("PAROL6_PROCESS_CAPABILITY_IDENTITY_MISMATCH")
         timestamps = (payload.get("evaluatedAt"), payload.get("issuedAt"), payload.get("expiresAt"))
         if any(not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in timestamps):
