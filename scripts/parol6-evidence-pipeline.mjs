@@ -77,8 +77,12 @@ export function compareCandidateToPackageClaim(candidate, packageClaim, document
       .flatMap((item) => semanticTokens(item.requiredText).filter((token) => /^\d/.test(token))));
     const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token) && !qualifierNumbers.has(token)));
     const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
+    const uncoveredClaimNumbers = [...expectedNumbers].filter((token) => !actualNumbers.has(token));
     if (missingNumbers.length && candidate.field !== "joint_ranges") {
       return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
+    }
+    if (uncoveredClaimNumbers.length && candidate.field !== "joint_ranges") {
+      return { status: "not_fully_supported", reasonCode: "CANDIDATE_MISSING_PACKAGE_NUMERIC_FACTS", missingTokens: uncoveredClaimNumbers };
     }
     // A joint-range candidate is one row of the package's combined six-joint claim.
     if (candidate.field !== "joint_ranges") {
