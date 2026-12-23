@@ -70,7 +70,13 @@
         "qualifier": "Measured from axis of joint 1",
         "locator": "PDF p.53, Section 3 Technical data > Specifications",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 53,
+            "requiredText": "from the axis of joint 1"
+          }
+        ]
       },
       {
         "field": "Payload",
@@ -78,7 +84,13 @@
         "qualifier": "Tool included; corroborating explanatory text on PDF p.215 states 1 kg near base and 0.5 kg at full reach, tool included",
         "locator": "PDF p.53, Section 3 Technical data > Specifications; PDF p.215, Payload",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 215,
+            "requiredText": "1 kg near the base, 0.5 kg at full reach, the tool included"
+          }
+        ]
       },
       {
         "field": "Repeatability",
@@ -86,7 +98,13 @@
         "qualifier": "Manual distinguishes repeatability from microstep size; real resolution under load is coarser than the step-size table",
         "locator": "PDF p.53, Specifications; PDF p.72, Drives, ratios and resolution",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 72,
+            "requiredText": "real resolution under load is coarser than the table"
+          }
+        ]
       },
       {
         "field": "Weight",
@@ -192,7 +210,13 @@
         "qualifier": "Printed parts limit motor temperatures; see currents and temperatures section",
         "locator": "PDF p.54, Technical data > Operating temperature",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 54,
+            "requiredText": "the printed parts limit the motor temperatures"
+          }
+        ]
       },
       {
         "field": "Joint ranges",
@@ -200,7 +224,13 @@
         "qualifier": "Manual points to additional constraints for joint 6 and exact limits",
         "locator": "PDF p.54, Technical data > Joint ranges",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 54,
+            "requiredText": "the exact limits are on Joint limits and directions"
+          }
+        ]
       },
       {
         "field": "Speed limits",
@@ -208,7 +238,63 @@
         "qualifier": "Software-defined; joint-by-joint values are in the table and differ by software",
         "locator": "PDF pp.54–55, Technical data > Speeds",
         "status": "extracted_unverified",
-        "confidence": "high"
+        "confidence": "high",
+        "qualifierEvidence": [
+          {
+            "page": 54,
+            "requiredText": "the speed limits are set in the PC software, not in the firmware"
+          }
+        ],
+        "tableRows": [
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 1",
+            "page": 54,
+            "value": "132 °/s (15000 steps/s) | 395 °/s² | 57 °/s (6500 steps/s)"
+          },
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 2",
+            "page": 54,
+            "value": "70 °/s (25000 steps/s) | 211 °/s² | 51 °/s (18000 steps/s)"
+          },
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 3",
+            "page": 54,
+            "value": "99 °/s (32000 steps/s) | 298 °/s² | 62 °/s (20000 steps/s)"
+          },
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 4",
+            "page": 55,
+            "value": "141 °/s (10000 steps/s) | 422 °/s² | 309 °/s (22000 steps/s)"
+          },
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 5",
+            "page": 55,
+            "value": "141 °/s (10000 steps/s) | 422 °/s² | 309 °/s (22000 steps/s)"
+          },
+          {
+            "field": "joint_speed_limits",
+            "label": "Joint 6",
+            "page": 55,
+            "value": "152 °/s (27000 steps/s) | 456 °/s² | 124 °/s (22000 steps/s)"
+          },
+          {
+            "field": "tool_speed_limits",
+            "label": "Tool, linear",
+            "page": 55,
+            "value": "200 mm/s | 550 mm/s² | 60 mm/s"
+          },
+          {
+            "field": "tool_speed_limits",
+            "label": "Tool, angular",
+            "page": 55,
+            "value": "100 °/s | 275 °/s² | 25 °/s"
+          }
+        ]
       }
     ]
   },
