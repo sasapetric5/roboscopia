@@ -39,7 +39,7 @@ function runtime() {
       get(id) {
         if (!objects.has(id)) objects.set(id, new RoboscopiaSpiderLedgerDO({ storage: makeStorage() }));
         const instance = objects.get(id);
-        return { fetch: request => instance.fetch(request) };
+        return { fetch: (url, init = {}) => instance.fetch(new Request(url, init)) };
       },
     },
     ROBO_SPIDER_QUEUE: { async send(body) { sent.push(structuredClone(body)); } },
