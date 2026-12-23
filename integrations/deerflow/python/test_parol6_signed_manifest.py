@@ -27,6 +27,7 @@ class SignedManifestResolverTests(unittest.TestCase):
             "documentId": "document-7",
             "fileName": "parol6.pdf",
             "sha256": "a" * 64,
+            "ownerUserId": "owner-7",
             "processAuthorization": {
                 "operation": "PROCESS",
                 "status": "APPROVED",
