@@ -1,4 +1,4 @@
-import { evaluateEvidencePackageRights } from "../scripts/evidence-package-rights-adapter.mjs";
+import { evaluateEvidencePackageRights } from "../../scripts/evidence-package-rights-adapter.mjs";
 
 const plain = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
