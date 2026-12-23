@@ -186,7 +186,7 @@ async function consumeSse(response, signal) {
     }
     if (!state.ended && buffer.trim()) processSseFrame(buffer, state);
   } finally {
-    if (!state.ended) await reader.cancel().catch(() => {});
+    await reader.cancel().catch(() => {});
     reader.releaseLock?.();
   }
   if (!state.ended) fail("DEERFLOW_AGENT_RUN_END_MISSING");
@@ -220,7 +220,7 @@ export function createDeerFlowGatewayPdfExtractor({
   const origin = validateBaseUrl(gatewayUrl);
   if (typeof internalToken !== "string" || internalToken.length < 32 ||
       typeof resolveJob !== "function" || typeof fetchImpl !== "function" ||
-      !ID.test(assistantId) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) {
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(assistantId) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) {
     throw new TypeError("DEERFLOW_GATEWAY_EXECUTOR_CONFIG_INVALID");
   }
 
