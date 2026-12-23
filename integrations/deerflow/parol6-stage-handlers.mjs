@@ -7,6 +7,7 @@ import {
   runParol6ReviewStage,
 } from "../../scripts/parol6-stage-engine.mjs";
 import { createParol6LocalPdfExecutor } from "./parol6-local-pdf-executor.mjs";
+import { createParol6PrivateIntakeStore } from "./parol6-private-intake-store.mjs";
 
 const STEPS = ["research", "extraction", "evidence", "rights", "review"];
 
@@ -136,11 +137,16 @@ export function createParol6LinuxStageHandlers({
   canonicalSource,
   artifactStore,
   intakeStore,
+  intakeRoot,
   now,
   extractPdfText,
 } = {}) {
+  if (intakeStore && intakeRoot) throw new TypeError("PAROL6_INTAKE_STORE_OR_ROOT_REQUIRED_NOT_BOTH");
+  const resolvedIntakeStore = intakeStore || (intakeRoot
+    ? createParol6PrivateIntakeStore({ rootDir: intakeRoot, evidencePackage })
+    : null);
   const extractAndAcquire = createParol6LocalPdfExecutor({
-    evidencePackage, db, canonicalSource, intakeStore,
+    evidencePackage, db, canonicalSource, intakeStore: resolvedIntakeStore,
     ...(now ? { now } : {}),
     ...(extractPdfText ? { extractPdfText } : {}),
   });
