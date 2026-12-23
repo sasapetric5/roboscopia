@@ -41,7 +41,7 @@ export function createParol6ProcessGate({ evidencePackage, database, now = () =>
         return { ok: false, code: "PAROL6_PROCESS_RIGHTS_NOT_APPROVED",
           reasonCodes: decision.reasonCodes.slice(0, 10) };
       }
-      const grantId = "parol6-" + createHash("sha256").update([
+      const decisionId = "parol6-" + createHash("sha256").update([
         evidencePackage.id,
         sourceId,
         evidencePackage.document.sha256.toLowerCase(),
@@ -52,7 +52,9 @@ export function createParol6ProcessGate({ evidencePackage, database, now = () =>
         decision.policyVersion,
       ].join("\\0"), "utf8").digest("hex");
       return {
-        ok: true, sourceId, operation: "PROCESS", grantId,
+        ok: true, sourceId, documentId: evidencePackage.id,
+        sha256: evidencePackage.document.sha256.toLowerCase(),
+        operation: "PROCESS", decisionId,
         evaluatedAt: Math.floor(Date.parse(timestamp) / 1000),
         downloadAuthorized: false, automatedAccessAuthorized: false,
         publicDisplayAuthorized: false, redistributionAuthorized: false,
