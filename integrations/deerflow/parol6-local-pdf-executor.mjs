@@ -160,7 +160,14 @@ export function createParol6LocalPdfExecutor({
       throw new Error("PAROL6_LOCAL_PDF_SHA256_MISMATCH");
     }
 
-    const text = await extractPdfText(bytes, { signal });
+    const text = await extractPdfText(bytes, {
+      signal,
+      jobId,
+      sourceId,
+      documentId: evidencePackage.id,
+      sha256: actualSha,
+      pageCount: evidencePackage.document.pageCount,
+    });
     if (signal?.aborted) throw abortError();
     const extractionReport = extractEvidenceCandidates({
       text,
