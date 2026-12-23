@@ -52,7 +52,7 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = () => 1798050000 } = {}) {
+function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = () => 1798050000, stateMessages = [] } = {})
   const calls = [];
   const extractor = createDeerFlowGatewayPdfExtractor({
     gatewayUrl: "http://gateway.internal:2026",
@@ -87,6 +87,11 @@ function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, n
       if (String(url).includes("/runs/stream")) {
         return new Response(sse, {
           status: 200, headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      if (init.method === "GET" && String(url).endsWith("/state")) {
+        return new Response(JSON.stringify({ values: { messages: stateMessages } }), {
+          status: 200, headers: { "Content-Type": "application/json" },
         });
       }
       throw new Error("unexpected URL");
@@ -224,4 +229,33 @@ test("Gateway executor refuses live Rights Engine denial and stale decisions", a
   }) });
   await assert.rejects(stale.run(), /PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED/);
   assert.equal(stale.calls.length, 1);
+});
+
+
+test("Gateway executor recovers a replay gap from owner-scoped durable thread state", async () => {
+  const gap = 'event: gap\ndata: {"code":"stream_replay_gap","recovery":"reload_durable_state"}\n\n';
+  const fullContent = [
+    "status=extracted", "job_id=" + expected.jobId, "source_id=" + expected.sourceId,
+    "document_id=" + expected.documentId, "sha256=" + expected.sha256, "pages=2",
+    "---BEGIN_PAGE_NUMBERED_TEXT---", "[PAGE 1]", "PAROL6 page one",
+    "[PAGE 2]", "PAROL6 page two",
+  ].join("\n");
+  const messages = [
+    { type: "ai", tool_calls: [{
+      id: "call-parol6-1", name: "parol6_extract_pdf", args: { job_id: expected.jobId },
+    }] },
+    { type: "tool", name: "parol6_extract_pdf", tool_call_id: "call-parol6-1", content: fullContent },
+  ];
+  const f = fixture({ sse: gap, stateMessages: messages });
+  const result = await f.run();
+  assert.match(result, /^\[PAGE 1\]\nPAROL6 page one\n\[PAGE 2\]\nPAROL6 page two$/);
+  assert.equal(f.calls.length, 3);
+  assert.match(f.calls[2].url, /\/threads\/parol6-[a-f0-9]{64}\/state$/);
+  assert.equal(f.calls[2].init.method, "GET");
+});
+
+test("Gateway executor rejects a replay gap when durable state lacks the exact tool result", async () => {
+  const gap = 'event: gap\ndata: {"code":"stream_replay_gap","recovery":"reload_durable_state"}\n\n';
+  const f = fixture({ sse: gap, stateMessages: [] });
+  await assert.rejects(f.run(), /DEERFLOW_THREAD_STATE_TOOL_RESULT_NOT_UNIQUE/);
 });
