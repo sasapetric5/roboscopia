@@ -1,0 +1,13 @@
+# Example only — not an active deployment configuration.
+# Pinned upstream: DeerFlow v2.2.0.
+# PAROL6 processing pilot: isolated sandbox egress. Run Gateway + its dedicated Docker daemon inside a disposable single-tenant Linux VM.
+# AIO Docker mode needs Docker socket control; this is root-equivalent on that VM.
+# Do not use a shared host/production Docker daemon or mount canonical Roboscopia data.
+
+sandbox:
+  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  allow_host_bash: false
+  network:
+    mode: isolated
+    allow_domains: []
+    approval: deny

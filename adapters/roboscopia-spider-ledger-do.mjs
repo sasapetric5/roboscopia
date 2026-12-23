@@ -3,6 +3,9 @@
 import { normalizeRoboscopiaCrawlUrl } from "./crawler-provider-router.mjs";
 const JOB_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const DISCOVERY_LEASE_MS = 2 * 60 * 1000;
+const PAROL6_LEASE_MS = 2 * 60 * 1000;
+const PAROL6_STEPS = ["research", "extraction", "evidence", "rights", "review"];
+const PAROL6_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const QUOTA_TTL_MS = 2 * 24 * 60 * 60 * 1000;
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{1,63}$/;
@@ -41,6 +44,13 @@ export class RoboscopiaSpiderLedgerDO {
     } catch { return fail("INVALID_JSON"); }
     if (!plain(input)) return fail("INVALID_REQUEST");
     try {
+      if (path === "/job/parol6-idempotency-reserve") return await this.reserveParol6Idempotency(input);
+      if (path === "/job/parol6-create") return await this.createParol6Job(input);
+      if (path === "/job/parol6-get") return await this.getParol6Job(input);
+      if (path === "/job/parol6-worker-get") return await this.getParol6WorkerJob(input);
+      if (path === "/job/parol6-claim") return await this.claimParol6Job(input);
+      if (path === "/job/parol6-heartbeat") return await this.heartbeatParol6Job(input);
+      if (path === "/job/parol6-step-result") return await this.recordParol6StepResult(input);
       if (path === "/job/claim") return await this.claimJob(input);
       if (path === "/job/mark-enqueued") return await this.markEnqueued(input);
       if (path === "/job/get") return await this.getJob(input);
@@ -741,6 +751,225 @@ export class RoboscopiaSpiderLedgerDO {
       return { ok: true, duplicate: false, record };
     });
     if (result.ok && !result.duplicate) await this.ctx.storage.setAlarm(input.recordedAt + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+
+  // Global idempotency index prevents the same tenant-scoped request key
+  // from creating jobs under different per-job Durable Object names.
+  async reserveParol6Idempotency(input) {
+    const allowed = ["idempotencyKey", "jobId", "sourceId", "workflowId", "userId", "threadId", "now"];
+    if (!plain(input) || !PAROL6_ID.test(input.idempotencyKey || "") ||
+        !PAROL6_ID.test(input.jobId || "") || !PAROL6_ID.test(input.sourceId || "") ||
+        input.workflowId !== "parol6-document-v1" ||
+        !PAROL6_ID.test(input.userId || "") || !PAROL6_ID.test(input.threadId || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PAROL6_IDEMPOTENCY_RESERVATION");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6IdempotencyIndex") || { schemaVersion: 1, entries: {} };
+      const entries = Object.fromEntries(Object.entries(current.entries || {})
+        .filter(([, entry]) => Number.isSafeInteger(entry.expiresAt) && entry.expiresAt > input.now));
+      const identity = {
+        jobId: input.jobId, sourceId: input.sourceId, workflowId: input.workflowId,
+        userId: input.userId, threadId: input.threadId,
+      };
+      const previous = entries[input.idempotencyKey];
+      if (previous) {
+        const same = Object.keys(identity).every(key => previous[key] === identity[key]);
+        return same ? { ok: true, duplicate: true, jobId: previous.jobId }
+          : { ok: false, code: "PAROL6_IDEMPOTENCY_KEY_CONFLICT" };
+      }
+      if (Object.keys(entries).length >= 10_000) {
+        return { ok: false, code: "PAROL6_IDEMPOTENCY_INDEX_CAPACITY" };
+      }
+      entries[input.idempotencyKey] = { ...identity, expiresAt: input.now + JOB_TTL_MS };
+      await txn.put("parol6IdempotencyIndex", { schemaVersion: 1, entries });
+      return { ok: true, duplicate: false, jobId: input.jobId };
+    });
+    if (result.ok) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  // PAROL6 state is isolated from crawler/PDF records while reusing this
+  // existing per-job Durable Object. Every write is fenced by claimVersion.
+  async createParol6Job(input) {
+    const allowed = ["jobId", "sourceId", "workflowId", "idempotencyKey", "userId", "threadId", "now"];
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        !PAROL6_ID.test(input.sourceId || "") || input.workflowId !== "parol6-document-v1" ||
+        !PAROL6_ID.test(input.idempotencyKey || "") ||
+        !PAROL6_ID.test(input.userId || "") || !PAROL6_ID.test(input.threadId || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PAROL6_JOB");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6Job");
+      const identity = {
+        jobId: input.jobId, sourceId: input.sourceId, workflowId: input.workflowId,
+        idempotencyKey: input.idempotencyKey, userId: input.userId, threadId: input.threadId,
+      };
+      if (current) {
+        const same = Object.keys(identity).every(key => current[key] === identity[key]);
+        return same ? { ok: true, created: false, duplicate: true, state: current }
+          : { ok: false, code: "PAROL6_JOB_IDENTITY_CONFLICT" };
+      }
+      const state = {
+        schemaVersion: 1, ...identity, status: "queued", currentStep: "research",
+        completedSteps: [], stepResults: {}, claimVersion: 0, leaseUntil: null,
+        outcome: null, createdAt: input.now, updatedAt: input.now,
+      };
+      await txn.put("parol6Job", state);
+      return { ok: true, created: true, duplicate: false, state };
+    });
+    if (result.ok && result.created) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async getParol6Job(input) {
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        !PAROL6_ID.test(input.userId || "") || !PAROL6_ID.test(input.threadId || "") ||
+        Object.keys(input).some(key => !["jobId", "userId", "threadId"].includes(key))) {
+      return fail("INVALID_PAROL6_JOB_QUERY");
+    }
+    const state = await this.ctx.storage.get("parol6Job");
+    if (!state || state.jobId !== input.jobId ||
+        state.userId !== input.userId || state.threadId !== input.threadId) {
+      return json({ ok: false, code: "PAROL6_JOB_NOT_FOUND" }, 404);
+    }
+    return json({ ok: true, state });
+  }
+
+
+  // Internal queue-consumer read. This endpoint is only reachable through the
+  // Worker-owned Durable Object binding; public status reads remain owner-scoped.
+  async getParol6WorkerJob(input) {
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        Object.keys(input).some(key => key !== "jobId")) return fail("INVALID_PAROL6_WORKER_QUERY");
+    const state = await this.ctx.storage.get("parol6Job");
+    if (!state || state.jobId !== input.jobId) return fail("PAROL6_JOB_NOT_FOUND", 404);
+    return json({ ok: true, state });
+  }
+
+  async claimParol6Job(input) {
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "now"].includes(key))) return fail("INVALID_PAROL6_CLAIM");
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6Job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PAROL6_JOB_NOT_FOUND" };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (["completed", "failed", "cancelled", "needs_review"].includes(current.status)) {
+        return { ok: true, claimed: false, terminal: true, state: current };
+      }
+      if (current.status === "running" && Number.isSafeInteger(current.leaseUntil) &&
+          current.leaseUntil > input.now) {
+        return { ok: true, claimed: false, terminal: false,
+          retryAfterSeconds: Math.max(1, Math.ceil((current.leaseUntil - input.now) / 1000)), state: current };
+      }
+      const nextStep = PAROL6_STEPS.find(step => !current.completedSteps.includes(step));
+      if (!nextStep) return { ok: false, code: "PAROL6_STEP_STATE_INCONSISTENT" };
+      const claimVersion = current.claimVersion + 1;
+      const next = { ...current, status: "running", currentStep: nextStep,
+        claimVersion, leaseUntil: input.now + PAROL6_LEASE_MS, updatedAt: input.now };
+      await txn.put("parol6Job", next);
+      return { ok: true, claimed: true, claimVersion, leaseUntil: next.leaseUntil,
+        currentStep: nextStep, completedSteps: next.completedSteps, state: next };
+    });
+    if (result.ok && result.claimed) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async heartbeatParol6Job(input) {
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !["jobId", "claimVersion", "now"].includes(key))) {
+      return fail("INVALID_PAROL6_HEARTBEAT");
+    }
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6Job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PAROL6_JOB_NOT_FOUND" };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (current.status !== "running" || current.claimVersion !== input.claimVersion ||
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= input.now) {
+        return { ok: false, code: "PAROL6_LEASE_LOST" };
+      }
+      const next = { ...current, leaseUntil: input.now + PAROL6_LEASE_MS, updatedAt: input.now };
+      await txn.put("parol6Job", next);
+      return { ok: true, leaseUntil: next.leaseUntil };
+    });
+    return json(result, result.ok ? 200 : 409);
+  }
+
+  async recordParol6StepResult(input) {
+    const allowed = ["jobId", "claimVersion", "step", "result", "now"];
+    if (!plain(input) || !PAROL6_ID.test(input.jobId || "") ||
+        !Number.isSafeInteger(input.claimVersion) || input.claimVersion < 1 ||
+        !PAROL6_STEPS.includes(input.step) || !plain(input.result) ||
+        !Number.isSafeInteger(input.now) || input.now < 0 ||
+        Object.keys(input).some(key => !allowed.includes(key))) return fail("INVALID_PAROL6_STEP_RESULT");
+    const value = input.result;
+    const resultKeys = ["status", "summary", "evidenceRefs", "reasonCode", "artifactRef"];
+    const artifact = value.artifactRef;
+    const artifactValid = artifact === undefined || (plain(artifact) &&
+      Object.keys(artifact).length === 4 && Object.keys(artifact).every(key =>
+        ["key", "sha256", "contentType", "byteSize"].includes(key)) &&
+      /^[a-f0-9]{64}$/.test(artifact.sha256 || "") &&
+      artifact.key === "parol6/" + input.jobId + "/" + input.step + "/" + artifact.sha256 + ".json" &&
+      artifact.contentType === "application/json" && Number.isSafeInteger(artifact.byteSize) &&
+      artifact.byteSize >= 2 && artifact.byteSize <= 1_048_576);
+    if (Object.keys(value).some(key => !resultKeys.includes(key)) ||
+        !["passed", "needs_verification", "quarantine", "failed"].includes(value.status) ||
+        (value.summary !== undefined && (typeof value.summary !== "string" || value.summary.length > 500)) ||
+        (value.evidenceRefs !== undefined && (!Array.isArray(value.evidenceRefs) ||
+          value.evidenceRefs.length > 30 || value.evidenceRefs.some(ref => typeof ref !== "string" || ref.length > 200))) ||
+        (value.reasonCode !== undefined && (typeof value.reasonCode !== "string" || !/^[A-Z0-9_]{2,80}$/.test(value.reasonCode))) ||
+        !artifactValid) {
+      return fail("INVALID_PAROL6_STEP_RESULT_VALUE");
+    }
+    const normalized = {
+      status: value.status, summary: value.summary || "",
+      evidenceRefs: value.evidenceRefs || [],
+      ...(value.artifactRef ? { artifactRef: value.artifactRef } : {}),
+      ...(value.reasonCode ? { reasonCode: value.reasonCode } : {}),
+    };
+    const result = await this.ctx.storage.transaction(async txn => {
+      const current = await txn.get("parol6Job");
+      if (!current || current.jobId !== input.jobId) return { ok: false, code: "PAROL6_JOB_NOT_FOUND" };
+      if (input.now < current.updatedAt) return { ok: false, code: "STALE_LEDGER_TIMESTAMP" };
+      if (current.status !== "running" || current.claimVersion !== input.claimVersion ||
+          !Number.isSafeInteger(current.leaseUntil) || current.leaseUntil <= input.now) {
+        return { ok: false, code: "PAROL6_LEASE_LOST" };
+      }
+      const existing = current.stepResults[input.step];
+      if (existing) return JSON.stringify(existing) === JSON.stringify(normalized)
+        ? { ok: true, duplicate: true, state: current }
+        : { ok: false, code: "PAROL6_STEP_RESULT_CONFLICT" };
+      if (current.currentStep !== input.step ||
+          PAROL6_STEPS.find(step => !current.completedSteps.includes(step)) !== input.step) {
+        return { ok: false, code: "PAROL6_STEP_ORDER_INVALID" };
+      }
+      const stepResults = { ...current.stepResults, [input.step]: normalized };
+      const completedSteps = [...current.completedSteps, input.step];
+      let status = "running";
+      let currentStep = PAROL6_STEPS[PAROL6_STEPS.indexOf(input.step) + 1] || null;
+      let outcome = null;
+      if (normalized.status === "failed") {
+        status = "failed"; currentStep = null;
+        outcome = { code: normalized.reasonCode || "STEP_FAILED", reasonCode: normalized.reasonCode || "STEP_FAILED", summary: input.step };
+      } else if (normalized.status !== "passed") {
+        // Every stage is fail-closed: unresolved research, extraction, evidence,
+        // rights, or review must not flow into a later stage as a success.
+        status = "needs_review"; currentStep = null;
+        outcome = { code: normalized.reasonCode || "REVIEW_REQUIRED", reasonCode: normalized.reasonCode || "REVIEW_REQUIRED", summary: input.step };
+      } else if (completedSteps.length === PAROL6_STEPS.length) {
+        status = "completed"; currentStep = null;
+        outcome = { code: "WORKFLOW_COMPLETED", summary: "All five stages completed; publication is not performed." };
+      }
+      const next = { ...current, stepResults, completedSteps, status, currentStep,
+        outcome, leaseUntil: status === "running" ? current.leaseUntil : null, updatedAt: input.now };
+      await txn.put("parol6Job", next);
+      return { ok: true, duplicate: false, state: next };
+    });
+    if (result.ok && !result.duplicate) await this.ctx.storage.setAlarm(input.now + JOB_TTL_MS);
     return json(result, result.ok ? 200 : 409);
   }
 

@@ -1,0 +1,35 @@
+name: ROBOSCOPIA PAROL6 Python Tool
+
+on:
+  pull_request:
+    paths:
+      - "integrations/deerflow/python/**"
+      - "integrations/deerflow/*.mjs"
+      - ".github/workflows/parol6-python-tool.yml"
+  push:
+    branches:
+      - "staging/deerflow-super-agent-bridge-2026-12-23"
+    paths:
+      - "integrations/deerflow/python/**"
+      - "integrations/deerflow/*.mjs"
+      - ".github/workflows/parol6-python-tool.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-contract-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run PAROL6 Python contract tests
+        run: python -m unittest discover -s integrations/deerflow/python -p 'test_*.py' -v
+      - name: Run DeerFlow Gateway transport and extraction contracts
+        run: node --test integrations/deerflow/parol6-gateway-executor.test.mjs integrations/deerflow/parol6-local-pdf-executor.test.mjs integrations/deerflow/parol6-live-process-authorizer.test.mjs
