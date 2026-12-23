@@ -88,3 +88,8 @@ This adapter is a tested source-level transport boundary only. It is not yet con
 ## Signed private intake writer (staging)
 
 `integrations/deerflow/python/roboscopia_parol6_intake.py` stages an already-held PDF into the Gateway host's private intake directory. It resolves job identity from trusted dependencies, rechecks PROCESS before writing, signs an owner-bound schema `2.0.0` manifest, and is idempotent only for an exact same-content retry. It never fetches URLs or grants DOWNLOAD. The live Registry/Rights Engine callbacks and VM-local intake service are still operator integration tasks; no original PDF has been processed.
+
+
+## Short-lived live PROCESS capability
+
+The Node Gateway adapter now performs a fresh call to the canonical Roboscopia PROCESS gate immediately before each DeerFlow run. It signs the exact job/source/document/SHA/owner/thread identity into a 120-second HMAC capability passed only in LangGraph run `config.context`. The Python tool verifies it in `ToolRuntime.context` before sandbox initialization. This is a short-lived proof of a live Rights Engine decision, not a new legal grant; the internal `grantId` is a deterministic reference to the scoped source-rights record and policy version. The shared capability secret is operator-managed and is not committed.
