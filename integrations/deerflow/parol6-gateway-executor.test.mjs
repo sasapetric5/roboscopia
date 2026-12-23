@@ -52,7 +52,7 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = () => 1798050000, stateMessages = [] } = {})
+function fixture({ sse = toolStream(), owner, expectedOverride, assertProcess, nowSeconds = () => 1798050000, stateMessages = [] } = {}) {
   const calls = [];
   const extractor = createDeerFlowGatewayPdfExtractor({
     gatewayUrl: "http://gateway.internal:2026",
