@@ -111,7 +111,7 @@ def create_signed_job_resolver(*, intake_root: str, manifest_secret: bytes | str
         if not hmac.compare_digest(signature, expected):
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_SIGNATURE_INVALID")
         required = {"schemaVersion", "jobId", "sourceId", "documentId", "fileName", "sha256", "ownerUserId", "processAuthorization"}
-        if set(payload) != required or payload.get("schemaVersion") != "1.0.0" or payload.get("jobId") != job_id:
+        if set(payload) != required or payload.get("schemaVersion") != "2.0.0" or payload.get("jobId") != job_id:
             raise Parol6ToolError("PAROL6_JOB_MANIFEST_IDENTITY_INVALID")
         auth = payload.get("processAuthorization")
         if (not isinstance(auth, dict) or set(auth) != {"operation", "status", "grantId", "evaluatedAt"}
