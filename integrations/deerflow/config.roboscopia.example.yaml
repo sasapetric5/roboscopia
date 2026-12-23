@@ -1,0 +1,11 @@
+# Example only — not an active deployment configuration.
+# Pinned upstream: DeerFlow v2.2.0.
+# PAROL6 processing pilot: no sandbox egress, no host bash, no host mounts.
+
+sandbox:
+  use: deerflow.community.aio_sandbox:AioSandboxProvider
+  allow_host_bash: false
+  network:
+    mode: isolated
+    allow_domains: []
+    approval: deny
