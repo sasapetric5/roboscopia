@@ -29,7 +29,7 @@ class PrivateIntakeWriterTests(unittest.IsolatedAsyncioTestCase):
         self.authorization = {
             "operation": "PROCESS",
             "status": "APPROVED",
-            "grantId": "grant-parol6-1",
+            "decisionId": "grant-parol6-1",
             "evaluatedAt": 1798050000,
         }
         self.assert_calls = 0
@@ -88,7 +88,7 @@ class PrivateIntakeWriterTests(unittest.IsolatedAsyncioTestCase):
             resolve_job=lambda job_id: self.record,
             assert_process=lambda record, context: {
                 "operation": "DOWNLOAD", "status": "APPROVED",
-                "grantId": "grant-parol6-1", "evaluatedAt": 1798050000,
+                "decisionId": "grant-parol6-1", "evaluatedAt": 1798050000,
             },
         )
         with self.assertRaisesRegex(Parol6ToolError, "PROCESS_AUTHORIZATION_MISSING"):
