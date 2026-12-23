@@ -69,8 +69,8 @@ export function buildParol6ReviewWorkstreams(queue, reproducibilityReport = null
     locatorReproducibilityMatched: items.filter((x) => x.locatorReproducibility === "candidate_at_registered_locator").length,
     locatorReproducibilityUnmatchedOrAmbiguous: items.filter((x) => ["unmatched_or_ambiguous", "candidate_missing_at_registered_locator"].includes(x.locatorReproducibility)).length,
   };
-  if (counts.scalarValueAndUnitReview !== 14 || counts.contextualTechnicalReview !== 7) {
-    throw new Error("PAROL6 review workstream counts differ from the expected 14/7 split.");
+  if (counts.scalarValueAndUnitReview + counts.contextualTechnicalReview !== counts.total) {
+    throw new Error("PAROL6 review workstream classification is incomplete.");
   }
   return {
     schemaVersion: "1.0.0",

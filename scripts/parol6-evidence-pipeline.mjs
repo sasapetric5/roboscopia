@@ -4,6 +4,7 @@ import { evaluateEvidencePackageRights } from "./evidence-package-rights-adapter
 import { bindAcquisitionToExtraction } from "./evidence-acquisition-extraction-adapter.mjs";
 import { buildEvidenceMatchingReport } from "./evidence-matching-review-engine.mjs";
 import { buildEvidenceMatchingReviewQueue } from "./evidence-matching-review-queue.mjs";
+import { verifyEvidenceCandidate } from "./autonomous-evidence-verifier.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
@@ -17,6 +18,86 @@ function pagesFromLocator(locator) {
     for (let page = start; page <= end; page++) pages.add(page);
   }
   return pages;
+}
+
+const semanticTokens = (value) => String(value ?? "").normalize("NFKC").toLowerCase()
+  .replace(/\btwo\b/g, "2").replace(/\bone\b/g, "1")
+  .match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [];
+
+function verifyPackageQualifierEvidence(packageClaim, document) {
+  const required = Array.isArray(packageClaim?.qualifierEvidence) ? packageClaim.qualifierEvidence : [];
+  if (packageClaim?.qualifier && required.length === 0) {
+    return { status: "insufficient_evidence", reasonCode: "PACKAGE_QUALIFIER_LOCATOR_MISSING" };
+  }
+  for (const item of required) {
+    const page = Array.isArray(document?.pages)
+      ? document.pages.find((entry) => entry?.page === item.page)?.text
+      : null;
+    if (typeof page !== "string") {
+      return { status: "insufficient_evidence", reasonCode: "PACKAGE_QUALIFIER_PAGE_UNAVAILABLE", page: item.page };
+    }
+    const expected = semanticTokens(item.requiredText);
+    const actual = new Set(semanticTokens(page));
+    const missing = expected.filter((token) => !actual.has(token));
+    if (missing.length) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_QUALIFIER_NOT_SUPPORTED", page: item.page, missingTokens: [...new Set(missing)] };
+    }
+  }
+  return { status: "supported", reasonCode: null };
+}
+
+export function compareCandidateToPackageClaim(candidate, packageClaim, document = null) {
+  const expected = semanticTokens(packageClaim?.value);
+  const actual = semanticTokens(candidate?.extractedValue);
+  if (!actual.length || !expected.length) {
+    return { status: "insufficient_evidence", reasonCode: "PACKAGE_CLAIM_TEXT_MISSING" };
+  }
+
+  // Detailed speed rows are child facts explicitly registered under the package's
+  // Speed limits claim. The row must match its registered label, page and exact
+  // numeric/text payload; the independent PDF locator verifier is still mandatory.
+  if (["joint_ranges", "joint_speed_limits", "tool_speed_limits"].includes(candidate.field)) {
+    const row = packageClaim?.tableRows?.find((item) =>
+      item.field === candidate.field &&
+      String(item.label).toLowerCase() === String(candidate.fieldLabel ?? "").toLowerCase() &&
+      item.page === candidate.evidenceLocator?.page);
+    if (!row) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED" };
+    }
+    const rowTokens = semanticTokens(row.value);
+    if (actual.join("|") !== rowTokens.join("|")) {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH" };
+    }
+  } else {
+    const expectedNumbers = new Set(expected.filter((token) => /^\d/.test(token)));
+    // Numeric tokens explicitly present in a registered qualifier (for example,
+    // "axis of joint 1") are contextual, not additional measured values. Their
+    // presence is independently verified at the qualifier's registered PDF page.
+    const qualifierNumbers = new Set((packageClaim?.qualifierEvidence ?? [])
+      .flatMap((item) => semanticTokens(item.requiredText).filter((token) => /^\d/.test(token))));
+    const actualNumbers = new Set(actual.filter((token) => /^\d/.test(token) && (expectedNumbers.has(token) || !qualifierNumbers.has(token))));
+    const missingNumbers = [...actualNumbers].filter((token) => !expectedNumbers.has(token));
+    const uncoveredClaimNumbers = [...expectedNumbers].filter((token) => !actualNumbers.has(token));
+    if (missingNumbers.length && candidate.field !== "joint_ranges") {
+      return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_NUMERIC_FACTS_NOT_COVERED", missingTokens: missingNumbers };
+    }
+    if (uncoveredClaimNumbers.length && candidate.field !== "joint_ranges") {
+      return { status: "not_fully_supported", reasonCode: "CANDIDATE_MISSING_PACKAGE_NUMERIC_FACTS", missingTokens: uncoveredClaimNumbers };
+    }
+    {
+      const stopWords = new Set(["the", "a", "an", "to", "of", "and", "but", "from", "at", "on", "across", "with", "for", "in", "by", "see", "section", "measured"]);
+      const expectedWords = new Set(expected.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+      const actualWords = new Set(actual.filter((token) => /^[a-z]+$/.test(token) && !stopWords.has(token)));
+      const missingWords = [...expectedWords].filter((token) => !actualWords.has(token));
+      if (missingWords.length) {
+        return { status: "not_fully_supported", reasonCode: "PACKAGE_CLAIM_TERMS_NOT_COVERED", missingTokens: missingWords };
+      }
+    }
+  }
+
+  const qualifier = verifyPackageQualifierEvidence(packageClaim, document);
+  if (qualifier.status !== "supported") return qualifier;
+  return { status: "supported", reasonCode: null, missingTokens: [] };
 }
 
 function toMatchingClaims(evidencePackage) {
@@ -64,6 +145,7 @@ export function runParol6EvidencePipeline({
   db,
   extractionReport,
   acquisitionReport,
+  document = null,
   now = new Date().toISOString(),
 } = {}) {
   if (!evidencePackage?.document || !Array.isArray(evidencePackage?.extraction?.claims) ||
@@ -132,6 +214,91 @@ export function runParol6EvidencePipeline({
   const claims = toMatchingClaims(evidencePackage);
   const sourceReport = { claims };
   const matchingReport = buildEvidenceMatchingReport(db, sourceReport, [extractionReport], [], Date.parse(now));
+
+  // Resolve each matching result back to its exact extraction candidate and
+  // normalized Evidence Package claim before verifying the candidate's PDF page.
+  const candidateById = new Map(extractionReport.candidates.map((candidate) => [candidate.candidateId, candidate]));
+  const claimById = new Map(claims.map((claim) => [claim.claimId, claim]));
+  const sourcePageVerification = matchingReport.matches.map((match) => {
+    const candidate = candidateById.get(match.candidateId);
+    const linkedClaim = claimById.get(match.claimId);
+    const linkage = {
+      matchId: match.matchId,
+      candidateId: match.candidateId ?? null,
+      claimId: match.claimId,
+      packageClaimIndex: linkedClaim?.packageClaimIndex ?? null,
+      packageField: linkedClaim?.packageField ?? null,
+      matchingStatus: match.status,
+      claimLinked: Boolean(candidate && linkedClaim),
+    };
+    if (!candidate || !linkedClaim || !document) {
+      return {
+        ...linkage,
+        status: "insufficient_evidence",
+        reasonCodes: [!candidate ? "MATCH_CANDIDATE_NOT_FOUND" : !linkedClaim ? "PACKAGE_CLAIM_LINK_NOT_FOUND" : "SOURCE_DOCUMENT_CONTEXT_NOT_PROVIDED"],
+        details: {},
+        factualVerificationPerformed: false,
+        automaticApproval: false,
+        publicationEligible: false,
+        catalogMutationAllowed: false,
+        catalogMutated: false,
+      };
+    }
+    const verification = verifyEvidenceCandidate({
+      candidate,
+      document,
+      claim: {
+        modelId: linkedClaim.modelId,
+        configurationId: linkedClaim.configurationId,
+      },
+    });
+    const packageClaim = evidencePackage.extraction.claims[linkedClaim.packageClaimIndex];
+    const packageClaimComparison = compareCandidateToPackageClaim(candidate, packageClaim, document);
+    return {
+      ...linkage,
+      ...verification,
+      packageClaimComparison,
+      packageClaimSupported: packageClaimComparison.status === "supported",
+      // Source-page verification and package-claim semantic coverage are separate gates.
+      status: verification.status === "verified" && packageClaimComparison.status !== "supported"
+        ? "insufficient_evidence"
+        : verification.status,
+      reasonCodes: verification.status === "verified" && packageClaimComparison.status !== "supported"
+        ? [...verification.reasonCodes, packageClaimComparison.reasonCode]
+        : verification.reasonCodes,
+    };
+  });
+  const sourcePageVerificationSummary = {
+    total: sourcePageVerification.length,
+    verified: sourcePageVerification.filter((item) => item.status === "verified").length,
+    contradicted: sourcePageVerification.filter((item) => item.status === "contradicted").length,
+    insufficientEvidence: sourcePageVerification.filter((item) => item.status === "insufficient_evidence").length,
+    unlinked: sourcePageVerification.filter((item) => !item.claimLinked).length,
+  };
+
+  // Close routine claim-by-claim review only when BOTH independent automated
+  // gates pass: exact source-page verification and package-claim coverage.
+  // This is a factual evidence resolution, never catalog approval/publication.
+  const verificationByMatchId = new Map(sourcePageVerification.map((item) => [item.matchId, item]));
+  matchingReport.matches = matchingReport.matches.map((match) => {
+    const verification = verificationByMatchId.get(match.matchId);
+    const independentlyVerified = verification?.status === "verified" &&
+      verification.packageClaimSupported === true;
+    return {
+      ...match,
+      preVerificationStatus: match.status,
+      autonomousVerification: verification ?? null,
+      status: independentlyVerified ? "autonomously_verified" : match.status,
+      reviewRequired: !independentlyVerified,
+      catalogMutationAllowed: false,
+    };
+  });
+  matchingReport.counts.autonomouslyVerified = matchingReport.matches.filter(
+    (match) => match.status === "autonomously_verified",
+  ).length;
+  matchingReport.counts.exceptionReviewRequired = matchingReport.matches.filter(
+    (match) => match.reviewRequired === true,
+  ).length;
   const reviewQueue = buildEvidenceMatchingReviewQueue(matchingReport);
 
   const claimCoverage = evidencePackage.extraction.claims.map((claim, index) => {
@@ -193,10 +360,16 @@ export function runParol6EvidencePipeline({
     },
     matchingReport,
     reviewQueue,
+    sourcePageVerification,
+    sourcePageVerificationSummary,
     policy: {
       pilotOnly: true,
       processingOnly: true,
-      humanReviewRequired: true,
+      humanReviewRequired: false,
+      humanReviewRequiredForUnresolvedExceptions: true,
+      routineClaimByClaimHumanReview: false,
+      sourcePageVerificationPerformed: Boolean(document),
+      sourcePageVerificationExceptions: sourcePageVerificationSummary.contradicted + sourcePageVerificationSummary.insufficientEvidence,
       automaticApproval: false,
       automaticPublication: false,
       catalogMutationAllowed: false,

@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { buildParol6ReviewWorkstreams } from "../scripts/parol6-review-workstreams.mjs";
 const queue = { modelId: "parol6", documentId: "source-robotics-parol6-manual-release1-2026-a", counts: { total: 21 },
   items: Array.from({ length: 21 }, (_, i) => ({
-    matchId: "match-" + i, field: i < 14 ? (i === 0 ? "mass" : "scalar-" + i) : ["reach","payload","repeatability","power","operating_temperature","joint_ranges","speed_limits"][i-14],
-    matchingStatus: i < 14 ? "value_match_unverified" : "non_scalar_review",
-    evidenceLocator: "PDF p." + (i < 14 ? 53 : [53,53,53,53,54,54,54][i-14]),
+    matchId: "match-" + i, field: i < 19 ? (i === 0 ? "mass" : "scalar-" + i) : ["reach","payload"][i-19],
+    matchingStatus: i < 19 ? "value_match_unverified" : "non_scalar_review",
+    evidenceLocator: "PDF p." + (i < 19 ? 53 : [53,53][i-19]),
     catalogMutationAllowed: false, automaticApproval: false,
   })) };
-test("separates 14 scalar candidates from 7 contextual candidates and keeps all unapproved", () => {
+test("classifies the current 19 scalar candidates and 2 contextual exceptions without approving them", () => {
   const r = buildParol6ReviewWorkstreams(queue, { status: "NOT_RUN_SOURCE_NOT_IN_REPOSITORY" });
-  assert.equal(r.counts.scalarValueAndUnitReview, 14);
-  assert.equal(r.counts.contextualTechnicalReview, 7);
+  assert.equal(r.counts.scalarValueAndUnitReview, 19);
+  assert.equal(r.counts.contextualTechnicalReview, 2);
   assert.equal(r.counts.locatorReproducibilityNotRun, 21);
   assert.ok([...r.workstreams.scalarValueAndUnitReview, ...r.workstreams.contextualTechnicalReview]
     .every(x => x.factualVerification === "not_performed" && x.humanClaimApproval === "pending" && x.automaticApproval === false));

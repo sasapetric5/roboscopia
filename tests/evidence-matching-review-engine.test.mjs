@@ -112,6 +112,18 @@ test("keeps approximate values, ranges and tolerances for human review", () => {
   const tolerance = buildEvidenceMatchingReport(db, { claims: [{ ...claim, specification: "Pose repeatability", value: "±0.03", unit: "mm" }] }, [{ candidates: [candidate({ field: "repeatability", extractedValue: 0.03, unit: "mm", valueQualifier: true })] }]);
   assert.equal(tolerance.matches[0].status, "non_scalar_review");
 });
+test("boolean table-row qualifier metadata does not block an exact compound value match", () => {
+  const compound = "Limit switches on joints 2 and 3; inductive sensors on joint 1; no joint encoders";
+  const report = buildEvidenceMatchingReport(
+    db,
+    { claims: [{ ...claim, specification: "Position reference", value: compound, unit: "" }] },
+    [{ candidates: [candidate({ field: "position_reference", extractedValue: compound, unit: "", valueQualifier: true })] }],
+  );
+  assert.equal(report.matches[0].status, "value_match_unverified");
+  assert.equal(report.matches[0].valueComparison, "equal");
+  assert.equal(report.matches[0].catalogMutationAllowed, false);
+});
+
 test("does not treat evidence without model identity as an exact match", () => {
   const report = buildEvidenceMatchingReport(db, sourceReport, [{ candidates: [candidate({ modelId: null })] }]);
   assert.equal(report.matches[0].status, "model_identity_unverified");
@@ -169,7 +181,7 @@ test("maps PAROL6 descriptive engineering labels to distinct evidence fields", (
   }
 });
 
-test("preserves PAROL6 payload, reach and software-specific speed qualifiers for human review", () => {
+test("automatically compares exact compound PAROL6 table values while preserving actual qualifiers", () => {
   const cases = [
     ["Payload", "payload", "1 kg near base; 0.5 kg across full workspace; tool included"],
     ["Reach", "reach", "408 mm to flange; 434 mm to standard pneumatic gripper TCP"],
@@ -181,8 +193,9 @@ test("preserves PAROL6 payload, reach and software-specific speed qualifiers for
     const localCandidate = candidate({ field, extractedValue: value, unit: "", valueQualifier: true });
     const report = buildEvidenceMatchingReport(db, { claims: [localClaim] }, [{ candidates: [localCandidate] }]);
     assert.equal(report.matches[0].field, field);
-    assert.equal(report.matches[0].status, "non_scalar_review");
-    assert.equal(report.matches[0].reviewRequired, true);
+    assert.equal(report.matches[0].status, "value_match_unverified");
+    assert.equal(report.matches[0].valueComparison, "equal");
+    assert.equal(report.matches[0].catalogMutationAllowed, false);
   }
 });
 

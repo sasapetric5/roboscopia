@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { extractEvidenceCandidates } from "../scripts/technical-evidence-extraction-engine.mjs";
-import { runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
+import { compareCandidateToPackageClaim, runParol6EvidencePipeline } from "../scripts/parol6-evidence-pipeline.mjs";
 import { buildParol6PdfReproducibilityReport } from "../scripts/parol6-pdf-reproducibility.mjs";
 
 const NOW = "2026-12-04T10:00:00.000Z";
@@ -86,6 +86,100 @@ function acquisitionReceipt(evidencePackage, extractionReport) {
   };
 }
 
+test("resolves exact compound candidate facts against their package claim", async () => {
+  const { evidencePackage } = await fixtures();
+  const materialClaim = evidencePackage.extraction.claims.find((item) => item.field === "Material");
+  const material = {
+    field: "material",
+    extractedValue: "3D-printed PETG, steel shafts and bearings",
+  };
+  assert.equal(compareCandidateToPackageClaim(material, materialClaim).status, "supported");
+
+  const rangeClaim = evidencePackage.extraction.claims.find((item) => item.field === "Joint ranges");
+  for (const row of rangeClaim.tableRows) {
+    const jointRange = {
+      field: "joint_ranges",
+      fieldLabel: row.label,
+      extractedValue: row.value,
+      evidenceLocator: { page: row.page, line: 1 },
+    };
+    const document = { pages: [{ page: 54, text: `${row.label} ${row.value}. The exact limits are on Joint limits and directions.` }] };
+    assert.equal(compareCandidateToPackageClaim(jointRange, rangeClaim, document).status, "supported");
+  }
+  const alteredRange = {
+    field: "joint_ranges",
+    fieldLabel: "Joint 1",
+    extractedValue: "194.9° (±97.4°)",
+    evidenceLocator: { page: 54, line: 1 },
+  };
+  assert.equal(compareCandidateToPackageClaim(alteredRange, rangeClaim, {
+    pages: [{ page: 54, text: "Joint 1 194.9° (±97.4°). The exact limits are on Joint limits and directions." }],
+  }).reasonCode, "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH");
+});
+
+test("does not infer joint-speed values absent from the registered package claim", async () => {
+  const { evidencePackage } = await fixtures();
+  const speedClaim = evidencePackage.extraction.claims.find((item) => item.field === "Speed limits");
+  const jointSpeed = {
+    field: "joint_speed_limits",
+    extractedValue: "132 °/s (15000 steps/s) | 395 °/s² | 57 °/s (6500 steps/s)",
+  };
+  const result = compareCandidateToPackageClaim(jointSpeed, speedClaim);
+  assert.equal(result.status, "not_fully_supported");
+  assert.equal(result.reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
+});
+
+test("separates reach measurement from the joint-axis qualifier number", async () => {
+  const { evidencePackage } = await fixtures();
+  const reachClaim = evidencePackage.extraction.claims.find((item) => item.field === "Reach");
+  const candidate = {
+    field: "reach",
+    extractedValue: "408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1",
+  };
+  const document = { pages: [{ page: 53, text: "Reach 408 mm to the flange, 434 mm to the standard pneumatic gripper's TCP, from the axis of joint 1." }] };
+  assert.equal(compareCandidateToPackageClaim(candidate, reachClaim, document).status, "supported");
+});
+
+test("accepts speed table detail only when the exact row, label and page are registered", async () => {
+  const { evidencePackage } = await fixtures();
+  const speedClaim = evidencePackage.extraction.claims.find((item) => item.field === "Speed limits");
+  const row = speedClaim.tableRows.find((item) => item.label === "Joint 1");
+  const candidate = {
+    field: "joint_speed_limits",
+    fieldLabel: "Joint 1",
+    extractedValue: row.value,
+    evidenceLocator: { page: 54, line: 8 },
+  };
+  const document = { pages: [{ page: 54, text: "The speed limits are set in the PC software, not in the firmware. Joint 1 132 °/s (15000 steps/s) 395 °/s² 57 °/s (6500 steps/s)" }] };
+  assert.equal(compareCandidateToPackageClaim(candidate, speedClaim, document).status, "supported");
+
+  const altered = { ...candidate, extractedValue: row.value.replace("395", "396") };
+  assert.equal(compareCandidateToPackageClaim(altered, speedClaim, document).reasonCode, "PACKAGE_REGISTERED_TABLE_ROW_VALUE_MISMATCH");
+
+  const wrongPage = { ...candidate, evidenceLocator: { page: 55, line: 8 } };
+  assert.equal(compareCandidateToPackageClaim(wrongPage, speedClaim, document).reasonCode, "PACKAGE_SPEED_TABLE_ROW_NOT_REGISTERED");
+});
+
+test("verifies contextual qualifiers on their separately registered PDF pages", async () => {
+  const { evidencePackage } = await fixtures();
+  const payloadClaim = evidencePackage.extraction.claims.find((item) => item.field === "Payload");
+  const payload = { field: "payload", extractedValue: "1 kg near the base, 0.5 kg across the full workspace" };
+  const payloadDoc = { pages: [{ page: 215, text: "Payload 1 kg near the base, 0.5 kg at full reach, the tool included." }] };
+  assert.equal(compareCandidateToPackageClaim(payload, payloadClaim, payloadDoc).status, "supported");
+  const incompletePayload = { ...payload, extractedValue: "1 kg near the base" };
+  assert.equal(
+    compareCandidateToPackageClaim(incompletePayload, payloadClaim, payloadDoc).reasonCode,
+    "CANDIDATE_MISSING_PACKAGE_NUMERIC_FACTS",
+  );
+
+  const repeatabilityClaim = evidencePackage.extraction.claims.find((item) => item.field === "Repeatability");
+  const repeatability = { field: "repeatability", extractedValue: "0.1 mm" };
+  const repeatabilityDoc = { pages: [{ page: 72, text: "The real resolution under load is coarser than the table, which is why repeatability is specified at 0.1 mm." }] };
+  assert.equal(compareCandidateToPackageClaim(repeatability, repeatabilityClaim, repeatabilityDoc).status, "supported");
+
+  assert.equal(compareCandidateToPackageClaim(payload, payloadClaim, { pages: [] }).status, "insufficient_evidence");
+});
+
 test("runs PAROL6 package through extraction, scoped rights, matching and read-only review queue", async () => {
   const { evidencePackage, db, canonicalSource } = await fixtures();
   const extractionReport = extractEvidenceCandidates({
@@ -121,6 +215,11 @@ test("runs PAROL6 package through extraction, scoped rights, matching and read-o
   assert.equal(result.coverage.uncoveredPackageClaims, 0);
   assert.equal(result.coverage.normalizedMatchingClaims, 22);
   assert.equal(result.matchingReport.counts.noMatchingEvidence, 0);
+  assert.equal(result.sourcePageVerification.length, result.matchingReport.matches.length);
+  assert.equal(result.sourcePageVerificationSummary.unlinked, 0);
+  assert.ok(result.sourcePageVerification.every((item) => item.candidateId && item.claimId && Number.isInteger(item.packageClaimIndex)));
+  assert.equal(result.sourcePageVerificationSummary.insufficientEvidence, result.sourcePageVerification.length);
+  assert.equal(result.policy.sourcePageVerificationPerformed, false);
   assert.ok(result.reviewQueue.counts.open > 0);
   assert.equal(result.reviewQueue.policy.automaticApproval, false);
   assert.equal(result.reviewQueue.policy.catalogMutated, false);

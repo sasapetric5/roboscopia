@@ -77,7 +77,7 @@ function numeric(value) {
 function compareValue(claim, candidate, field) {
   const claimText = String(claim.value ?? "").trim();
   const evidenceText = String(candidate.extractedValue ?? "").trim();
-  if (candidate.valueQualifier || /[±≈~]|\b(?:approx(?:imately)?|about)\b|\d\s*[–—-]\s*\d/i.test(claimText + " " + evidenceText)) return "non_scalar_review";
+  if ((typeof candidate.valueQualifier === "string" && candidate.valueQualifier.trim()) || /[±≈~]|\b(?:approx(?:imately)?|about)\b|\d\s*[–—-]\s*\d/i.test(claimText + " " + evidenceText)) return "non_scalar_review";
   const a = numeric(claim.value);
   const b = numeric(candidate.extractedValue);
   const claimUnit = field === "degrees_of_freedom" ? "count" : normUnit(claim.unit);

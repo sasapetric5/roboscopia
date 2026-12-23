@@ -173,7 +173,24 @@ export async function runLocalParol6Pipeline({ pdfPath, outputPath } = {}) {
     byteSize: bytes.length, pageCount: extractionReport.document.pageCount,
     extractionReport,
   });
-  const result = runParol6EvidencePipeline({ evidencePackage, canonicalSource, db, extractionReport, acquisitionReport });
+  const pageText = stdout.replace(/\f+$/g, "").split("\f").map((text, index) => ({
+    page: index + 1,
+    text,
+  }));
+  const result = runParol6EvidencePipeline({
+    evidencePackage,
+    canonicalSource,
+    db,
+    extractionReport,
+    acquisitionReport,
+    document: {
+      bytes,
+      sha256: actualSha,
+      documentId: evidencePackage.id,
+      sourceId: evidencePackage.document.sourceId,
+      pages: pageText,
+    },
+  });
   // Keep configuration identity out of the catalog matcher (the canonical record has no
   // normalized configuration entity yet), but independently verify it for PDF locators.
   const reproducibilityExtractionReport = extractEvidenceCandidates({

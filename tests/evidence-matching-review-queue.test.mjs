@@ -104,13 +104,38 @@ test("fails closed if the matching report permits automatic approval or catalog 
   assert.throws(() => buildEvidenceMatchingReviewQueue(changed), /prohibit automatic approval/);
 });
 
-test("fails closed if any comparison bypasses human review or allows catalog mutation", () => {
+test("fails closed if any comparison bypasses human review without a verified automated resolution", () => {
   const report = baseReport();
   report.matches[0].reviewRequired = false;
   assert.throws(() => buildEvidenceMatchingReviewQueue(report), /human-review or catalog-safety/);
   const changed = baseReport();
   changed.matches[0].catalogMutationAllowed = true;
   assert.throws(() => buildEvidenceMatchingReviewQueue(changed), /human-review or catalog-safety/);
+});
+
+
+test("automatically resolves only matches with both source and package verification gates", () => {
+  const report = baseReport();
+  report.matches[0] = {
+    ...report.matches[0],
+    status: "autonomously_verified",
+    reviewRequired: false,
+    autonomousVerification: {
+      status: "verified",
+      packageClaimSupported: true,
+      automaticApproval: false,
+      catalogMutationAllowed: false,
+    },
+  };
+  const queue = buildEvidenceMatchingReviewQueue(report);
+  assert.equal(queue.counts.automaticallyResolved, 1);
+  assert.equal(queue.counts.open, 1);
+  assert.equal(queue.items[0].status, "resolved");
+  assert.equal(queue.items[0].resolution, "automated_evidence_verification");
+  assert.equal(queue.items[0].reviewRequired, false);
+  assert.equal(queue.items[0].catalogMutationAllowed, false);
+  assert.equal(queue.items[1].status, "open");
+  assert.equal(queue.policy.humanReviewRequired, true);
 });
 
 test("does not mutate the matching report", () => {
