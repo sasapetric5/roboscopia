@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -7,6 +7,7 @@ const THREAD_PREFIX = "parol6-";
 const MAX_JSON_BYTES = 32 * 1024;
 const MAX_SSE_BYTES = 12 * 1024 * 1024 + 128 * 1024;
 const REQUEST_TIMEOUT_MS = 90_000;
+const PROCESS_CAPABILITY_TTL_SECONDS = 120;
 
 function fail(code) {
   throw new Error(code);
@@ -14,6 +15,43 @@ function fail(code) {
 
 function hash(value) {
   return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + canonicalJson(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function createProcessCapability(decision, expected, ownerUserId, threadId, secret, nowSeconds, ttlSeconds) {
+  if (!decision || decision.ok !== true || decision.operation !== "PROCESS" ||
+      decision.sourceId !== expected.sourceId || !ID.test(decision.grantId || "") ||
+      !Number.isSafeInteger(decision.evaluatedAt) || decision.evaluatedAt < 0 ||
+      !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
+      decision.evaluatedAt > nowSeconds + 5 || nowSeconds - decision.evaluatedAt > 60) {
+    fail("PAROL6_LIVE_PROCESS_AUTHORIZATION_DENIED");
+  }
+  const payload = {
+    schemaVersion: "1.0.0",
+    operation: "PROCESS",
+    status: "APPROVED",
+    jobId: expected.jobId,
+    sourceId: expected.sourceId,
+    documentId: expected.documentId,
+    sha256: expected.sha256.toLowerCase(),
+    ownerUserId,
+    deerflowThreadId: threadId,
+    grantId: decision.grantId,
+    evaluatedAt: decision.evaluatedAt,
+    issuedAt: nowSeconds,
+    expiresAt: nowSeconds + ttlSeconds,
+  };
+  const signature = createHmac("sha256", secret).update(canonicalJson(payload), "utf8").digest("hex");
+  return { payload, signature };
 }
 
 function validOwnerRecord(record, expected) {
@@ -216,13 +254,21 @@ export function createDeerFlowGatewayPdfExtractor({
   internalToken,
   assistantId = "roboscopia-parol6-extractor",
   resolveJob,
+  assertProcess,
+  processCapabilitySecret,
+  nowSeconds = () => Math.floor(Date.now() / 1000),
+  capabilityTtlSeconds = PROCESS_CAPABILITY_TTL_SECONDS,
   fetchImpl = globalThis.fetch,
   timeoutMs = REQUEST_TIMEOUT_MS,
 } = {}) {
   const origin = validateBaseUrl(gatewayUrl);
   if (typeof internalToken !== "string" || internalToken.length < 32 ||
-      typeof resolveJob !== "function" || typeof fetchImpl !== "function" ||
-      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(assistantId) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) {
+      typeof processCapabilitySecret !== "string" || processCapabilitySecret.length < 32 ||
+      typeof resolveJob !== "function" || typeof assertProcess !== "function" ||
+      typeof nowSeconds !== "function" || typeof fetchImpl !== "function" ||
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(assistantId) ||
+      !Number.isSafeInteger(capabilityTtlSeconds) || capabilityTtlSeconds < 15 || capabilityTtlSeconds > 180 ||
+      !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 180_000) {
     throw new TypeError("DEERFLOW_GATEWAY_EXECUTOR_CONFIG_INVALID");
   }
 
@@ -282,6 +328,21 @@ export function createDeerFlowGatewayPdfExtractor({
       const thread = await readJson(created);
       if (thread.thread_id !== threadId) fail("DEERFLOW_THREAD_ID_MISMATCH");
 
+      const liveDecision = await assertProcess({
+        jobId: expected.jobId,
+        sourceId: expected.sourceId,
+        documentId: expected.documentId,
+        sha256: expected.sha256,
+        ownerUserId: owner.userId,
+        threadId,
+      });
+      const issuedAt = nowSeconds();
+      if (!Number.isSafeInteger(issuedAt)) fail("DEERFLOW_PROCESS_CAPABILITY_CLOCK_INVALID");
+      const capability = createProcessCapability(
+        liveDecision, expected, owner.userId, threadId, processCapabilitySecret,
+        issuedAt, capabilityTtlSeconds,
+      );
+      const idempotencyKey = "roboscopia-parol6-" + hash(threadId + "\\0" + canonicalJson(capability));
       const prompt = "Run the PAROL6 PDF extraction now. Call parol6_extract_pdf exactly once with the single argument job_id=" +
         expected.jobId + ". Do not call any other tool. Do not quote or summarize the PDF. Return no substitute result; the workflow accepts only the tool result.";
       const stream = await request("/api/langgraph/threads/" + encodeURIComponent(threadId) + "/runs/stream", {
@@ -292,7 +353,10 @@ export function createDeerFlowGatewayPdfExtractor({
         },
         body: JSON.stringify({
           input: { messages: [{ role: "user", content: prompt }] },
+          config: { context: { roboscopia_process_capability: capability } },
           stream_mode: ["messages-tuple"],
+          multitask_strategy: "reject",
+          on_disconnect: "continue",
         }),
       });
       if (!stream.ok) fail("DEERFLOW_AGENT_RUN_REJECTED");
