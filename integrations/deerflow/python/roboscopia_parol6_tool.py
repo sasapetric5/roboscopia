@@ -53,7 +53,7 @@ def _read_private_pdf(root: Path, record: IntakeRecord) -> bytes:
     """Read only <root>/<jobId>/<registered filename>, without following links."""
     if not JOB_ID_RE.fullmatch(record.job_id or ""):
         raise Parol6ToolError("INVALID_PAROL6_JOB_ID")
-    if not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or ""):
+    if (not JOB_ID_RE.fullmatch(record.source_id or "") or not JOB_ID_RE.fullmatch(record.document_id or "")\n            or not _valid_filename(record.file_name) or not SHA256_RE.fullmatch(record.sha256 or "")):
         raise Parol6ToolError("INVALID_REGISTERED_DOCUMENT")
     root_info = root.lstat()
     if stat.S_ISLNK(root_info.st_mode) or not stat.S_ISDIR(root_info.st_mode):
@@ -207,7 +207,7 @@ def create_parol6_pdf_tool(*, intake_root: str, resolve_job: Callable[[str], Int
                 # Cleanup is best-effort but always attempted. The sandbox is
                 # thread-scoped; never delete or release the user's sandbox.
                 cleanup = asyncio.create_task(sandbox.execute_command(
-                    "rm -f /tmp/roboscopia-parol6/input.pdf /tmp/roboscopia-parol6/output.txt",
+                    "rm -f /tmp/roboscopia-parol6/input.pdf /tmp/roboscopia-parol6/output.txt; rmdir /tmp/roboscopia-parol6 2>/dev/null || true",
                     timeout=5,
                 ))
                 try:
